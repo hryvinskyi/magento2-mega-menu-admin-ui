@@ -1,0 +1,114 @@
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+/**
+ * The Menus card: its head with how many menus there are and how many are live, and under it one of three things —
+ * grey rows while the list loads, the failure with Try again (unless trying again cannot help: the session ended or
+ * the role forbids the reading, which the kit words), or the list: a row per menu, or "No menu yet" when the shop
+ * has none, with two ways to start for an admin who may change menus — both open the drawer "New menu", from the seed
+ * recommended. Each state has its own drawing in an exhaustive map.
+ */
+import type { JSX } from 'preact';
+import { Button, canRetry, CardFrame, CardState, failureText, useKit, usePage, type Translator } from '@hryvinskyi/admin-ui';
+import type { MenusScreen } from '../application/menus-screen.ts';
+import type { MenusPageState, MenusStatus } from '../application/menus-state.ts';
+import type { MenusPageActions } from './use-menus-page.ts';
+import { countsOf } from '../domain/model.ts';
+import { MenuRow } from './MenuRow.tsx';
+
+/** The widths of the grey rows' name, line and facts, as the design draws two of them. */
+const SKELETON = [['30%', '62%', '48%'], ['26%', '54%', '40%']] as const;
+
+export interface MenusCardProps {
+    readonly screen: MenusScreen;
+    /** Whether the admin may change menus: the ways to start and each row's menu are offered. */
+    readonly canChange: boolean;
+    readonly actions: MenusPageActions;
+    /** Opens the drawer "New menu". */
+    readonly onStart: () => void;
+}
+
+type Views<T> = { readonly [S in MenusStatus]: (state: MenusPageState<S>) => T };
+
+function drawn<T, S extends MenusStatus>(views: Views<T>, state: MenusPageState<S>): T {
+    return views[state.status](state);
+}
+
+function subtitles(words: Translator): Views<string> {
+    return {
+        loading: () => words.t('menus.card.loading'),
+        failed: () => words.t('menus.card.unavailable'),
+        ready: ({ data }) => {
+            const counts = countsOf(data.menus);
+            return counts.all === 0 ? words.t('menus.card.none') : words.tn('menus.card.count', counts.all, words.n(counts.live));
+        },
+    };
+}
+
+export function MenusCard({ screen, canChange, actions, onStart }: MenusCardProps): JSX.Element {
+    const state = screen.page;
+    const { translator } = usePage();
+    const kit = useKit().translator;
+    const { t } = translator;
+    const bodies: Views<JSX.Element> = {
+        loading: () => (
+            <div class="mega-menu-menus__skeleton" aria-busy="true" aria-label={t('menus.loading')}>
+                {SKELETON.map(([name, line, facts]) => (
+                    <div key={name + line} class="mega-menu-menus__skeleton-row">
+                        <span class="mega-menu-menus__skeleton-tile" />
+                        <span class="mega-menu-menus__skeleton-words">
+                            <span class="mega-menu-menus__skeleton-name" style={{ width: name }} />
+                            <span class="mega-menu-menus__skeleton-line" style={{ width: line }} />
+                            <span class="mega-menu-menus__skeleton-line" style={{ width: facts }} />
+                        </span>
+                    </div>
+                ))}
+            </div>
+        ),
+        failed: ({ failure }) => (
+            <div class="mega-menu-menus__state">
+                <CardState
+                    kind="failed"
+                    title={failureText(failure, kit, t('menus.failed.title'))}
+                    text={t('menus.failed.text')}
+                    action={canRetry(failure) ? { onClick: actions.retry } : undefined}
+                />
+            </div>
+        ),
+        ready: ({ data }) => (data.menus.length === 0 ? (
+            <div class="mega-menu-menus__state">
+                <CardState kind="empty" icon="menu_open" title={t('menus.empty.title')} text={t('menus.empty.text')} />
+                {canChange ? (
+                    <div class="hui-actions mega-menu-menus__starts">
+                        <Button variant="primary" iconEnd="arrow_forward" onClick={onStart}>{t('menus.empty.catalogue')}</Button>
+                        <Button variant="secondary" onClick={onStart}>{t('menus.empty.other')}</Button>
+                    </div>
+                ) : null}
+            </div>
+        ) : (
+            <ul class="mega-menu-menus__rows">
+                {data.menus.map((row) => (
+                    <MenuRow
+                        key={row.id}
+                        row={row}
+                        headers={data.headers}
+                        focus={screen.row !== null && screen.row.id === row.id ? screen.row : null}
+                        canChange={canChange}
+                        sending={screen.sending}
+                        actions={actions}
+                    />
+                ))}
+            </ul>
+        )),
+    };
+    return (
+        <div class="mega-menu-menus__card">
+            <CardFrame icon="menu_open" title={t('menus.card.title')} subtitle={drawn(subtitles(translator), state)}>
+                {drawn(bodies, state)}
+            </CardFrame>
+        </div>
+    );
+}

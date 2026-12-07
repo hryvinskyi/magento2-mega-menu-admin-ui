@@ -1,0 +1,106 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Config:etc/system_file.xsd">
+    <system>
+        <section id="hryvinskyi_mega_menu" translate="label" sortOrder="120" showInDefault="1" showInWebsite="1" showInStore="1">
+            <label>Mega Menu</label>
+            <tab>hryvinskyi</tab>
+            <resource>Hryvinskyi_MegaMenu::config</resource>
+            <group id="general" translate="label comment" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                <label>General</label>
+                <comment>Menus are built in Content › Elements › Mega Menu. This page holds what applies to all of them.</comment>
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="0">
+                    <label>Enabled</label>
+                    <comment>No puts the theme’s own menu back in this scope with the next page. Menus, versions and schedules are kept as they are.</comment>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="theme" translate="label comment" type="label" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Theme</label>
+                    <comment>Read-only. The kind of theme each store view has, and which small script opens and closes its menu. The HTML of the menu is the same for every script.</comment>
+                    <frontend_model>HryvinskyiMegaMenuThemeStatusField</frontend_model>
+                </field>
+                <field id="breakpoints" translate="label comment" type="label" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Breakpoints</label>
+                    <comment>Read-only. The names a menu’s Design and a column’s “hidden on” use for screen sizes, each with the width in pixels at which it starts.</comment>
+                    <frontend_model>HryvinskyiMegaMenuBreakpointsStatusField</frontend_model>
+                </field>
+                <field id="adapter" translate="label comment" type="select" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Open and Close With</label>
+                    <comment>Change this only for a theme the module does not recognise. With None the menu still opens on hover and on focus, through CSS alone.</comment>
+                    <source_model>Hryvinskyi\MegaMenuAdminUi\Model\Config\Source\Adapter</source_model>
+                </field>
+            </group>
+            <group id="catalog" translate="label" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>Categories and Links</label>
+                <field id="include_in_menu" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Respect “Include in Menu”</label>
+                    <comment>A category with Include in Menu set to No is left out of every category group, as it is left out of the theme’s own menu. An item that links to it directly is still shown.</comment>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="unavailable" translate="label comment" type="select" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>A Link to Something That Is Switched Off</label>
+                    <comment>A category or CMS page that is disabled, or not in the store view. Leaving the link out means no visitor lands on “not found”.</comment>
+                    <source_model>Hryvinskyi\MegaMenuAdminUi\Model\Config\Source\Unavailable</source_model>
+                </field>
+                <field id="empty" translate="label comment" type="select" sortOrder="30" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>A Link to a Category Without Products</label>
+                    <comment>A category in which, and below which, nothing can be bought. This is about an item or a link that leads to such a category directly. A category group has its own switch, and tabs always leave such categories out.</comment>
+                    <source_model>Hryvinskyi\MegaMenuAdminUi\Model\Config\Source\EmptyCategory</source_model>
+                </field>
+            </group>
+            <group id="loading" translate="label comment" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
+                <label>Loading</label>
+                <comment>How much of a menu a page carries, and when the rest arrives.</comment>
+                <field id="images" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Pictures in a Panel</label>
+                    <comment>A menu can set its own in its Design. Loading with the page makes the first opening instant and every page heavier.</comment>
+                    <source_model>Hryvinskyi\MegaMenuAdminUi\Model\Config\Source\Images</source_model>
+                </field>
+                <field id="submenus" translate="label comment" type="select" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Submenus</label>
+                    <comment>With the page: every link of a submenu is in the page’s HTML. When first needed: the page carries the bar, and the submenus arrive in one cached request when a visitor heads for the menu, which keeps pages lighter. A menu can set its own in its Design. Where no script opens the menu, submenus always come with the page.</comment>
+                    <source_model>Hryvinskyi\MegaMenuAdminUi\Model\Config\Source\Submenus</source_model>
+                </field>
+                <field id="hover_delay" translate="label comment" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Hover Opens After</label>
+                    <comment>Milliseconds, from 0 to 1000. The wait keeps a pointer on its way across the bar from opening anything.</comment>
+                    <backend_model>Hryvinskyi\MegaMenuAdminUi\Model\Config\Backend\HoverDelay</backend_model>
+                    <validate>validate-digits-range digits-range-0-1000</validate>
+                </field>
+                <field id="page_cache" translate="label comment" type="label" sortOrder="40" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Page Cache</label>
+                    <comment>Read-only. What a publish has to rebuild.</comment>
+                    <frontend_model>HryvinskyiMegaMenuPageCacheStatusField</frontend_model>
+                </field>
+            </group>
+            <group id="versions" translate="label" sortOrder="40" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>Versions</label>
+                <field id="keep" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Keep Published Versions</label>
+                    <comment>A version that is live or scheduled is never removed, whatever is set here.</comment>
+                    <source_model>Hryvinskyi\MegaMenuAdminUi\Model\Config\Source\KeepVersions</source_model>
+                </field>
+                <field id="schedule" translate="label comment" type="label" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Schedule</label>
+                    <comment>Read-only. A campaign version takes over, and hands back, when cron next runs after its time.</comment>
+                    <frontend_model>HryvinskyiMegaMenuScheduleStatusField</frontend_model>
+                </field>
+            </group>
+            <group id="developer" translate="label" sortOrder="50" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>Developer</label>
+                <field id="log" translate="label comment" type="select" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Log Publishing and Switching</label>
+                    <comment>Writes each publish and each scheduled switch to var/log/mega_menu.log, with the cache tags it cleared.</comment>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+            </group>
+        </section>
+    </system>
+</config>

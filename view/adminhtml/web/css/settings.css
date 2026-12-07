@@ -1,0 +1,29 @@
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+/* The read-only rows of the Mega Menu settings: what the module found, in a box with a dot */
+.mega-menu-status {
+    align-items: flex-start;
+    background: #f8f8f8;
+    border: 1px solid #e3e3e3;
+    display: flex;
+    gap: 0.8rem;
+    padding: 0.7rem 1rem;
+}
+
+.mega-menu-status__dot {
+    background: #79a22e;
+    border-radius: 50%;
+    flex: none;
+    height: 0.8rem;
+    margin-top: 0.5rem;
+    width: 0.8rem;
+}
+
+.mega-menu-status__text {
+    font-size: 1.3rem;
+    line-height: 1.5;
+}

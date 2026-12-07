@@ -1,0 +1,129 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <!-- The screens the mega menu's pages link to, each with the permission that opens it -->
+    <virtualType name="HryvinskyiMegaMenuAdminRoutes" type="Hryvinskyi\AdminUi\Model\Page\AdminRoutes">
+        <arguments>
+            <argument name="resources" xsi:type="array">
+                <item name="hryvinskyi_mega_menu/menus/index" xsi:type="const">Hryvinskyi\MegaMenuAdminUi\Model\Admin\AdminResources::VIEW</item>
+                <item name="adminhtml/system_config/edit" xsi:type="const">Hryvinskyi\MegaMenuAdminUi\Model\Admin\AdminResources::CONFIG</item>
+            </argument>
+        </arguments>
+    </virtualType>
+
+    <!--
+        The tabs every page of the module draws under its header. A page adds its tab here with a sort order between
+        those around it; Settings, the module's section under Stores › Configuration, stays last.
+    -->
+    <virtualType name="HryvinskyiMegaMenuModuleNavigation" type="Hryvinskyi\AdminUi\Model\Page\ModuleNavigation">
+        <arguments>
+            <argument name="routes" xsi:type="object">HryvinskyiMegaMenuAdminRoutes</argument>
+            <argument name="items" xsi:type="array">
+                <item name="menus" xsi:type="array">
+                    <item name="label" xsi:type="string" translate="true">Menus</item>
+                    <item name="route" xsi:type="string">hryvinskyi_mega_menu/menus/index</item>
+                    <item name="sortOrder" xsi:type="number">20</item>
+                </item>
+                <item name="settings" xsi:type="array">
+                    <item name="label" xsi:type="string" translate="true">Settings</item>
+                    <item name="route" xsi:type="string">adminhtml/system_config/edit</item>
+                    <item name="params" xsi:type="array">
+                        <item name="section" xsi:type="string">hryvinskyi_mega_menu</item>
+                    </item>
+                    <item name="sortOrder" xsi:type="number">100</item>
+                </item>
+            </argument>
+        </arguments>
+    </virtualType>
+
+    <!--
+        What the admin may do on the module's pages: change menus, and change the settings; every endpoint checks the
+        same permission again
+    -->
+    <virtualType name="HryvinskyiMegaMenuPagePermissions" type="Hryvinskyi\AdminUi\Model\Page\PagePermissions">
+        <arguments>
+            <argument name="resources" xsi:type="array">
+                <item name="menus" xsi:type="const">Hryvinskyi\MegaMenuAdminUi\Model\Admin\AdminResources::MENUS</item>
+                <item name="config" xsi:type="const">Hryvinskyi\MegaMenuAdminUi\Model\Admin\AdminResources::CONFIG</item>
+            </argument>
+        </arguments>
+    </virtualType>
+
+    <!-- What every page's island of the module shares: the module's name, tabs, linked screens and permissions -->
+    <virtualType name="HryvinskyiMegaMenuPageIsland" type="Hryvinskyi\AdminUi\Model\Page\ModuleIsland">
+        <arguments>
+            <argument name="navigation" xsi:type="object">HryvinskyiMegaMenuModuleNavigation</argument>
+            <argument name="routes" xsi:type="object">HryvinskyiMegaMenuAdminRoutes</argument>
+            <argument name="permissions" xsi:type="object">HryvinskyiMegaMenuPagePermissions</argument>
+            <argument name="module" xsi:type="string">Mega Menu</argument>
+            <argument name="rootClass" xsi:type="string">mega-menu-page</argument>
+        </arguments>
+    </virtualType>
+
+    <!-- The Menus page's island: its wording, its document and its built entry -->
+    <virtualType name="HryvinskyiMegaMenuMenusIsland" type="HryvinskyiMegaMenuPageIsland">
+        <arguments>
+            <argument name="phrases" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Menus\MenusPhrases</argument>
+            <argument name="content" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Menus\MenusPageContent</argument>
+            <argument name="name" xsi:type="string">mega-menu-menus</argument>
+            <argument name="entry" xsi:type="string">Hryvinskyi_MegaMenuAdminUi::js/admin-pages/menus.js</argument>
+            <argument name="page" xsi:type="string">menus</argument>
+        </arguments>
+    </virtualType>
+    <type name="Hryvinskyi\MegaMenuAdminUi\Controller\Adminhtml\Menus\Index">
+        <arguments>
+            <argument name="island" xsi:type="object">HryvinskyiMegaMenuMenusIsland</argument>
+        </arguments>
+    </type>
+
+    <!--
+        What the Menus endpoints answer each refusal of the engine with: its status, and a code with only what the
+        refusal says is safe to show
+    -->
+    <type name="Hryvinskyi\MegaMenuAdminUi\Model\Menus\MenuAnswer">
+        <arguments>
+            <argument name="refusals" xsi:type="array">
+                <item name="menu" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Menus\Refusal\MenuRefusalAnswer</item>
+                <item name="unknownMenu" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Menus\Refusal\UnknownMenuAnswer</item>
+                <item name="notExport" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Menus\Refusal\NotAnExportAnswer</item>
+                <item name="invalidExport" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Menus\Refusal\InvalidExportAnswer</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!--
+        The read-only rows of the module's settings section, each the field block with the line it prints; the
+        section's system.xml names these as the fields' frontend models
+    -->
+    <virtualType name="HryvinskyiMegaMenuThemeStatusField"
+                 type="Hryvinskyi\MegaMenuAdminUi\Block\Adminhtml\System\Config\StatusField">
+        <arguments>
+            <argument name="line" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Settings\ThemeLine</argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="HryvinskyiMegaMenuBreakpointsStatusField"
+                 type="Hryvinskyi\MegaMenuAdminUi\Block\Adminhtml\System\Config\StatusField">
+        <arguments>
+            <argument name="line" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Settings\BreakpointsLine</argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="HryvinskyiMegaMenuPageCacheStatusField"
+                 type="Hryvinskyi\MegaMenuAdminUi\Block\Adminhtml\System\Config\StatusField">
+        <arguments>
+            <argument name="line" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Settings\PageCacheLine</argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="HryvinskyiMegaMenuScheduleStatusField"
+                 type="Hryvinskyi\MegaMenuAdminUi\Block\Adminhtml\System\Config\StatusField">
+        <arguments>
+            <argument name="line" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Settings\ScheduleLine</argument>
+        </arguments>
+    </virtualType>
+</config>

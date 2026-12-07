@@ -1,0 +1,31 @@
+{
+    "mega_menu_export": 1,
+    "shop": "staging.example.test",
+    "exported_at": "2026-11-16 09:30:00",
+    "menus": [
+        {
+            "code": "admin-flow-from-staging",
+            "name": "Admin flow from staging",
+            "place": "header",
+            "design": {},
+            "regular": {
+                "v": 1,
+                "kids": [
+                    {
+                        "id": "i_vanished",
+                        "k": "item",
+                        "t": { "*": "Vanished" },
+                        "link": { "k": "cat", "path": "admin-flow-no-such-category", "address": "/admin-flow-no-such-category.html" }
+                    },
+                    {
+                        "id": "i_contact",
+                        "k": "item",
+                        "t": { "*": "Contact" },
+                        "link": { "k": "url", "u": "/contact/" }
+                    }
+                ]
+            },
+            "campaigns": []
+        }
+    ]
+}

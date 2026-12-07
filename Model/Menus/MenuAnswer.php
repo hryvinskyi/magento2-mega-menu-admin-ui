@@ -1,0 +1,77 @@
+<?php
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+declare(strict_types=1);
+
+namespace Hryvinskyi\MegaMenuAdminUi\Model\Menus;
+
+use Hryvinskyi\AdminSetupWizard\Api\Http\JsonAnswerInterface;
+use Hryvinskyi\MegaMenuAdminUi\Model\Menus\Refusal\RefusalAnswerInterface;
+use Magento\Framework\Controller\Result\Json;
+
+/**
+ * Answers a Menus endpoint with JSON
+ *
+ * - What the work returns, with 200.
+ * - A refusal of the engine with the answer its entry in `refusals` gives it: a menu the engine refuses (422 with the
+ *   reason's code and the identifier that is taken), a menu that does not exist (404), a file that is not a menu
+ *   export (422 with the member it starts with), an export with a fault (422 with the place of the fault). The codes
+ *   are the engine's or this module's; the island words them.
+ * - A body that does not hold, with 400 `{"error": the member, or "body"}`; any other failure is logged and answered
+ *   500 `{"error": "error"}`.
+ *
+ * An admin without the endpoint's permission never reaches the work: the admin refuses the request with 403 first.
+ */
+class MenuAnswer
+{
+    /**
+     * @param JsonAnswerInterface $jsonAnswer
+     * @param array<string,RefusalAnswerInterface> $refusals Each kind of refusal with its answer, by name
+     */
+    public function __construct(
+        private readonly JsonAnswerInterface $jsonAnswer,
+        private readonly array $refusals
+    ) {
+    }
+
+    /**
+     * Run an endpoint's work and answer its outcome
+     *
+     * @param string $endpoint The endpoint's name, logged with a failure
+     * @param callable $work Reads the request and calls the engine
+     * @phpstan-param callable(): array<string, mixed> $work
+     * @return Json
+     */
+    public function answer(string $endpoint, callable $work): Json
+    {
+        $status = null;
+        $refusals = $this->refusals;
+        $json = $this->jsonAnswer->answer(
+            $endpoint,
+            static function () use ($work, $refusals, &$status): array {
+                try {
+                    return $work();
+                } catch (\Throwable $failure) {
+                    foreach ($refusals as $refusal) {
+                        $answer = $refusal->answer($failure);
+                        if ($answer !== null) {
+                            $status = $answer['status'];
+
+                            return $answer['body'];
+                        }
+                    }
+                    throw $failure;
+                }
+            }
+        );
+        if (is_int($status)) {
+            $json->setHttpResponseCode($status);
+        }
+
+        return $json;
+    }
+}

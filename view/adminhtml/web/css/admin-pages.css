@@ -1,0 +1,487 @@
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+/*
+ * The mega menu admin pages' own layout, inside the frame every page draws from the admin UI kit (`hui-page`: the
+ * header, the module navigation and the main column). Linked after the kit's stylesheet and drawn in its custom
+ * properties; every rule sits under a class of these pages, so nothing here reaches another admin screen.
+ */
+
+/* ------------------------------------------------------------------------------------------------------------
+ * Menus: the card of menus and its rows
+ * ------------------------------------------------------------------------------------------------------------ */
+
+.mega-menu-menus__rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.mega-menu-menus__row {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 8px 14px;
+    align-items: start;
+    padding: 16px 22px;
+    background: var(--hui-surface);
+    border-top: 1px solid var(--hui-line-faint);
+}
+
+.mega-menu-menus__item:last-child .mega-menu-menus__row {
+    border-bottom-left-radius: var(--hui-radius-card);
+    border-bottom-right-radius: var(--hui-radius-card);
+}
+
+.mega-menu-menus__tile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    background: var(--hui-canvas);
+    border-radius: var(--hui-radius-card);
+    color: var(--hui-ink-soft);
+}
+
+.mega-menu-menus__words {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.mega-menu-menus__title {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
+.mega-menu-menus__name {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--hui-ink);
+}
+
+.mega-menu-menus__where {
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--hui-ink-soft);
+    text-wrap: pretty;
+}
+
+.mega-menu-menus__bar {
+    overflow: hidden;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--hui-ink);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mega-menu-menus__meta {
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--hui-muted);
+    text-wrap: pretty;
+}
+
+/* The shop with no menu, and the list that could not be loaded, in place of the rows. */
+.mega-menu-menus__state {
+    border-top: 1px solid var(--hui-line-faint);
+}
+
+/* Grey rows while the list loads. */
+.mega-menu-menus__skeleton-row {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 14px;
+    align-items: center;
+    padding: 20px 22px;
+    border-top: 1px solid var(--hui-line-faint);
+}
+
+.mega-menu-menus__skeleton-tile {
+    height: 36px;
+    background: var(--hui-line-faint);
+    border-radius: 8px;
+}
+
+.mega-menu-menus__skeleton-words {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.mega-menu-menus__skeleton-name {
+    height: 13px;
+    background: var(--hui-line);
+    border-radius: 6px;
+}
+
+.mega-menu-menus__skeleton-line {
+    height: 11px;
+    background: var(--hui-line-faint);
+    border-radius: 6px;
+}
+
+/* ------------------------------------------------------------------------------------------------------------
+ * Menus: the side column
+ * ------------------------------------------------------------------------------------------------------------ */
+
+/* A panel whose rows run edge to edge under its head. */
+.mega-menu-menus__panel .hui-panel__head {
+    border-bottom: 0;
+}
+
+.mega-menu-menus__panel .hui-panel__body {
+    gap: 0;
+    padding: 0;
+}
+
+.mega-menu-menus__views,
+.mega-menu-menus__upcoming {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.mega-menu-menus__view {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    align-items: baseline;
+    padding: 10px 18px 11px;
+    border-top: 1px solid var(--hui-line-faint);
+}
+
+.mega-menu-menus__view-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--hui-ink);
+}
+
+.mega-menu-menus__view-menu {
+    font-size: 13px;
+    color: var(--hui-ink);
+}
+
+.mega-menu-menus__view-menu[data-own='true'] {
+    color: var(--hui-muted);
+}
+
+.mega-menu-menus__view-theme {
+    grid-column: 1 / -1;
+    font-size: 12px;
+    color: var(--hui-muted);
+}
+
+.mega-menu-menus__panel-note {
+    margin: 0;
+    padding: 10px 18px 14px;
+    border-top: 1px solid var(--hui-line-faint);
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--hui-muted);
+}
+
+.mega-menu-menus__switch {
+    display: grid;
+    grid-template-columns: 86px minmax(0, 1fr);
+    gap: 10px;
+    padding: 10px 18px 11px;
+    border-top: 1px solid var(--hui-line-faint);
+}
+
+.mega-menu-menus__switch-day {
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--hui-ink);
+}
+
+.mega-menu-menus__switch-text {
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--hui-ink-soft);
+}
+
+.mega-menu-menus__panel-none {
+    margin: 0;
+    padding: 12px 18px;
+    border-top: 1px solid var(--hui-line-faint);
+    font-size: 13px;
+    color: var(--hui-muted);
+}
+
+.mega-menu-menus__aside-text {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--hui-ink-soft);
+    text-wrap: pretty;
+}
+
+/* ------------------------------------------------------------------------------------------------------------
+ * Menus: what a person does — the message strip, a row's menu, renaming and deleting in the row, the ways to
+ * start in a shop with no menu, and the drawers "New menu" and "Import a menu"
+ * ------------------------------------------------------------------------------------------------------------ */
+
+/* A row's menu at its end; the row marked while something happens in it. */
+.mega-menu-menus__row {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+}
+
+.mega-menu-menus__actions {
+    display: flex;
+    align-items: center;
+    align-self: center;
+}
+
+.mega-menu-menus__item[data-active='true'] .mega-menu-menus__row,
+.mega-menu-menus__item[data-active='true'] .mega-menu-menus__inline {
+    background: var(--hui-accent-bg);
+}
+
+/* Renaming and the question before a delete, under the row's words. */
+.mega-menu-menus__inline {
+    padding: 0 22px 16px 72px;
+}
+
+.mega-menu-menus__rename {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: flex-end;
+}
+
+.mega-menu-menus__rename-field {
+    flex: 1 1 240px;
+}
+
+.mega-menu-menus__question {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    align-items: flex-start;
+}
+
+.mega-menu-menus__question-text {
+    flex: 1 1 320px;
+}
+
+/* The two ways to start, under "No menu yet". */
+.mega-menu-menus__starts {
+    justify-content: center;
+    padding: 0 22px 56px;
+    margin-top: -36px;
+}
+
+/* The drawers "New menu" and "Import a menu", as wide as the design draws them. */
+.mega-menu-page .hui-drawer {
+    --hui-drawer-width: 520px;
+    --hui-drawer-width-narrow: 460px;
+}
+
+.mega-menu-menus__drawer-text {
+    font-size: 12.5px;
+    color: var(--hui-muted);
+}
+
+/* The drawer's two buttons at the footer's right edge, Cancel before the primary one. */
+.mega-menu-menus__drawer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-left: auto;
+}
+
+.mega-menu-menus__new {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+/* The drawer "Import a menu": the file chosen, what it holds, and each link this shop does not have. */
+.mega-menu-menus__import {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.mega-menu-menus__file {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+    padding: 12px 14px;
+    border: 1px solid var(--hui-line);
+    border-radius: var(--hui-radius-box);
+}
+
+.mega-menu-menus__file[data-refused="true"] {
+    border-color: var(--hui-error);
+}
+
+.mega-menu-menus__file-tile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--hui-radius-box);
+    background: var(--hui-canvas);
+    color: var(--hui-ink-soft);
+}
+
+.mega-menu-menus__file-words {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.mega-menu-menus__file-name {
+    font-family: var(--hui-mono);
+    font-size: 13.5px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.mega-menu-menus__file-meta {
+    font-size: 12.5px;
+    color: var(--hui-muted);
+}
+
+/* The browser's own file control is never drawn: the drawer's button opens it. */
+.mega-menu-menus__file-input {
+    display: none;
+}
+
+.mega-menu-menus__file .hui-button--link {
+    font-size: 13px;
+}
+
+.mega-menu-menus__facts {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 16px;
+    margin: 0;
+    font-size: 13.5px;
+}
+
+.mega-menu-menus__facts dt {
+    color: var(--hui-muted);
+}
+
+.mega-menu-menus__facts dd {
+    margin: 0;
+    color: var(--hui-ink);
+}
+
+.mega-menu-menus__missing {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    list-style: none;
+    border: 1px solid var(--hui-line);
+    border-radius: var(--hui-radius-box);
+}
+
+.mega-menu-menus__miss {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 11px 12px 12px;
+}
+
+.mega-menu-menus__miss + .mega-menu-menus__miss {
+    border-top: 1px solid var(--hui-line-faint);
+}
+
+.mega-menu-menus__miss-words {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.mega-menu-menus__miss-title {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.mega-menu-menus__miss-where {
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--hui-muted);
+}
+
+.mega-menu-menus__miss .hui-segmented {
+    align-self: flex-start;
+}
+
+.mega-menu-menus__miss-effect {
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--hui-ink-soft);
+}
+
+.mega-menu-menus__refusal strong {
+    font-weight: 600;
+}
+
+.mega-menu-menus__stores {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    list-style: none;
+    border: 1px solid var(--hui-line);
+    border-radius: var(--hui-radius-box);
+}
+
+.mega-menu-menus__store {
+    display: grid;
+    grid-template-columns: 20px 76px minmax(0, 1fr);
+    gap: 10px;
+    align-items: baseline;
+    padding: 8px 12px;
+}
+
+.mega-menu-menus__store + .mega-menu-menus__store {
+    border-top: 1px solid var(--hui-line-faint);
+}
+
+.mega-menu-menus__store-box {
+    align-self: center;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--hui-accent);
+}
+
+.mega-menu-menus__store-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--hui-ink);
+    cursor: pointer;
+}
+
+.mega-menu-menus__store-note {
+    grid-column: 3;
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--hui-muted);
+    text-wrap: pretty;
+}
+
+/* This menu would take the place of the one the header shows: said in the warning ink. */
+.mega-menu-menus__store-note[data-tone='takesPlace'] {
+    color: var(--hui-warn-ink);
+}
