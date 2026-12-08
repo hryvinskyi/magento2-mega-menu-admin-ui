@@ -84,8 +84,9 @@
     </type>
 
     <!--
-        What the Menus endpoints answer each refusal of the engine with: its status, and a code with only what the
-        refusal says is safe to show
+        What the endpoints of the module's pages answer each refusal of the engine with: its status, and a code
+        with only what the refusal says is safe to show. One pool serves every endpoint, since which refusals an
+        endpoint can meet is the engine's business, not the page's.
     -->
     <type name="Hryvinskyi\MegaMenuAdminUi\Model\Menus\MenuAnswer">
         <arguments>
@@ -94,6 +95,8 @@
                 <item name="unknownMenu" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Menus\Refusal\UnknownMenuAnswer</item>
                 <item name="notExport" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Menus\Refusal\NotAnExportAnswer</item>
                 <item name="invalidExport" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Menus\Refusal\InvalidExportAnswer</item>
+                <item name="invalidTree" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Editor\Refusal\InvalidTreeAnswer</item>
+                <item name="staleDraft" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Editor\Refusal\StaleDraftAnswer</item>
             </argument>
         </arguments>
     </type>

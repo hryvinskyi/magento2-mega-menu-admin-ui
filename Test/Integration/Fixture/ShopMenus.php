@@ -15,6 +15,7 @@ use Hryvinskyi\MegaMenuApi\Api\MenuRepositoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\NewMenuFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\PublishingInterface;
 use Hryvinskyi\MegaMenuApi\Api\TreeParserInterface;
+use Hryvinskyi\MegaMenuApi\Api\Version\MenuVersionsInterface;
 use Hryvinskyi\MegaMenuApi\Api\Version\VersionEditingInterface;
 use Magento\TestFramework\Helper\Bootstrap;
 
@@ -67,6 +68,24 @@ class ShopMenus
             (string) json_encode(['v' => 1, 'kids' => $kids], JSON_THROW_ON_ERROR)
         );
         self::service(VersionEditingInterface::class)->saveDraft($menuId, $tree, self::ACTOR);
+    }
+
+    /**
+     * The titles of the items of a menu's draft bar, in their order
+     *
+     * @param int $menuId
+     * @return list<string>
+     * @throws \Magento\Framework\Exception\NoSuchEntityException When no menu has the id
+     */
+    public static function draftBar(int $menuId): array
+    {
+        $titles = [];
+        $draft = self::service(MenuVersionsInterface::class)->draftOf($menuId);
+        foreach ($draft->getTree()?->getParts() ?? [] as $part) {
+            $titles[] = $part->getValues()->child('t')->text('*');
+        }
+
+        return $titles;
     }
 
     /**

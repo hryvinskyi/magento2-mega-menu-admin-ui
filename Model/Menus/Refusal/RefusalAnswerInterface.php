@@ -10,7 +10,8 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenuAdminUi\Model\Menus\Refusal;
 
 /**
- * How the Menus endpoints answer one kind of refusal of the engine: its status and what the page may be shown of it
+ * How the module's endpoints answer one kind of refusal of the engine: its status and what a page may be shown of
+ * it
  *
  * The body carries a code the island words, and only what the engine's exception says is safe to show; never the
  * exception's message.

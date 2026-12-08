@@ -14,13 +14,17 @@ use Hryvinskyi\MegaMenuAdminUi\Model\Menus\Refusal\RefusalAnswerInterface;
 use Magento\Framework\Controller\Result\Json;
 
 /**
- * Answers a Menus endpoint with JSON
+ * Answers an endpoint of the module's pages with JSON
  *
  * - What the work returns, with 200.
- * - A refusal of the engine with the answer its entry in `refusals` gives it: a menu the engine refuses (422 with the
- *   reason's code and the identifier that is taken), a menu that does not exist (404), a file that is not a menu
- *   export (422 with the member it starts with), an export with a fault (422 with the place of the fault). The codes
- *   are the engine's or this module's; the island words them.
+ * - A refusal of the engine with the answer its entry in `refusals` gives it — the status, and a code with only
+ *   what the refusal says is safe to show: a menu the engine refuses (422 with the reason's code and the
+ *   identifier that is taken), a menu that does not exist (404), a file that is not a menu export (422 with the
+ *   member it starts with), an export with a fault (422 with the place of the fault), a tree the engine will not
+ *   read (422 with the place of the fault), a draft someone else has saved (409). One pool serves every endpoint
+ *   of the module's pages: which of these an endpoint can meet is the engine's business, not the page's. The
+ *   codes are the engine's or this module's; the island words them.
+ * - A refusal no entry claims travels on as the failure it is, so a new refusal is never reported as an old one.
  * - A body that does not hold, with 400 `{"error": the member, or "body"}`; any other failure is logged and answered
  *   500 `{"error": "error"}`.
  *
@@ -30,7 +34,8 @@ class MenuAnswer
 {
     /**
      * @param JsonAnswerInterface $jsonAnswer
-     * @param array<string,RefusalAnswerInterface> $refusals Each kind of refusal with its answer, by name
+     * @param array<string,RefusalAnswerInterface> $refusals Each kind of refusal of the engine with its answer,
+     *     by name
      */
     public function __construct(
         private readonly JsonAnswerInterface $jsonAnswer,
