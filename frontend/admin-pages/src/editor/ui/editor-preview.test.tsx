@@ -70,15 +70,19 @@ describe('what a person does in the preview', () => {
             ));
         };
 
-        await says({ mega: FROM_THE_PREVIEW, says: 'partClicked', part: 'i_sale' });
-
-        const sale = screen.getByRole('treeitem', { name: /Sale/ });
-        assert.ok(sale.getAttribute('aria-selected') === 'true', 'the part clicked in the preview is the chosen one');
-
         await says({ mega: FROM_THE_PREVIEW, says: 'submenuShown', part: 'i_bags' });
 
         const bags = screen.getByRole('treeitem', { name: /Bags/ });
         assert.ok(bags.getAttribute('aria-current') === 'true', 'the item whose submenu the preview shows is marked');
+
+        await says({ mega: FROM_THE_PREVIEW, says: 'partClicked', part: 'i_sale' });
+
+        // A part chosen in the preview is the screen's choice, so its settings open in the menu's place as they do
+        // when its row is clicked.
+        assert.ok(
+            screen.getByRole('heading', { name: 'Sale' }),
+            'the part clicked in the preview is the one whose settings open'
+        );
         assert.deepEqual(editor.errors, []);
     });
 });

@@ -502,18 +502,18 @@
 }
 
 /* ------------------------------------------------------------------------------------------------------------
- * The editor: the three regions of one menu's screen
+ * The editor: the two columns of one menu's screen
  * ------------------------------------------------------------------------------------------------------------ */
 
 /*
- * The menu's tree, the selected part and the preview stand side by side, the tree and the part at a width their
- * fields need and the preview taking whatever is left. On a narrow page they stand under each other, the preview
- * last: it is the one region a person reads rather than works in.
+ * The menu's column and the preview stand side by side: the column is as wide as the menu's rows and the fields of
+ * one part need, and the preview takes everything else. On a narrow page they stand under each other, the preview
+ * last: it is the one thing a person reads rather than works in.
  */
 .mega-menu-editor {
     display: grid;
-    grid-template-columns: minmax(260px, 1fr) minmax(280px, 1fr) minmax(0, 1.4fr);
-    gap: 16px;
+    grid-template-columns: 372px minmax(0, 1fr);
+    gap: 20px;
     align-items: start;
 }
 
@@ -523,8 +523,14 @@
     }
 }
 
-.mega-menu-editor__tree,
-.mega-menu-editor__form,
+/* The menu's column: one pane at a time, each a card carrying its own edges. */
+.mega-menu-editor__column {
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+    align-content: start;
+}
+
 .mega-menu-editor__preview {
     padding: 16px 18px;
     background: var(--hui-surface);
@@ -541,13 +547,6 @@
     color: var(--hui-muted);
 }
 
-.mega-menu-editor__bar-count,
-.mega-menu-editor__kind {
-    margin: 0;
-    font-size: 14px;
-    color: var(--hui-ink);
-}
-
 /* A region with nothing in it yet: why, in the page's own words. */
 .mega-menu-editor__nothing {
     margin: 0;
@@ -555,6 +554,23 @@
     line-height: 1.5;
     color: var(--hui-muted);
     text-wrap: pretty;
+}
+
+/* Everything the tree's pane holds, as one piece, so the card's own rhythm does not part the rows from the rest. */
+.mega-menu-editor__tree {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+/* The rows run to the pane's edges, so a sentence beside them carries the inset the card's body would have given. */
+.mega-menu-editor__tree-inset {
+    padding: 12px 20px 14px;
+}
+
+/* The sentence under the rows that says how a part is carried with the keyboard. */
+.mega-menu-editor__tree-foot {
+    border-top: 1px solid var(--hui-line-faint);
 }
 
 /* The storefront drawing the saved draft, framed. */
@@ -758,15 +774,19 @@
     border-top: 1px solid var(--hui-line-faint);
 }
 
-/* The button that opens the drawer things are added to the menu with. */
-.mega-menu-editor__actions {
-    margin: 0 0 12px;
-}
-
-/* The drawer that adds to the menu: the search, its results, and the form for what no search can find. */
+/* The pane that adds to the menu: the search, its results, and the form for what no search can find. */
 .mega-menu-editor__add {
     display: grid;
     gap: 14px;
+}
+
+/* What this shop can be searched for, said once above the search. */
+.mega-menu-editor__add-text {
+    margin: 0;
+    color: var(--hui-muted);
+    font-size: 13px;
+    line-height: 1.5;
+    text-wrap: pretty;
 }
 
 .mega-menu-editor__add-where {

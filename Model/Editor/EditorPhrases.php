@@ -21,6 +21,8 @@ use Magento\Framework\Phrase;
  * - `editor.failed.*`: the menu that could not be read, and what that means for visitors;
  * - `editor.readOnly`: what an admin who may see the module but not change menus is told, so a screen that offers
  *   nothing to change says why;
+ * - `editor.pane.back`: the name of the way out of a pane that has taken the menu's place in its column, which shows
+ *   only an arrow, so whoever cannot see it is still told where it leads;
  * - `editor.tree.*`, `editor.form.*`, `editor.preview.*`: the three regions of the screen — the menu's tree, the
  *   selected part, and the storefront drawing the saved draft — and what each says while it holds nothing. The
  *   preview also says how it stands beside the screen (`behind`, and `frozen.*` for each reason the saving has
@@ -72,6 +74,7 @@ class EditorPhrases implements PagePhrasesInterface
             'editor.readOnly' => __(
                 'You may see this menu but not change it. Nothing on this screen is saved.'
             ),
+            'editor.pane.back' => __('Back to the menu'),
             'editor.tree.title' => __('The menu'),
             'editor.tree.count.one' => __('%1 item in the bar'),
             'editor.tree.count.other' => __('%1 items in the bar'),
@@ -86,8 +89,6 @@ class EditorPhrases implements PagePhrasesInterface
             'editor.tree.carry.over' => __('Place %1 of %2 in %3.'),
             'editor.tree.carry.dropped' => __('%1 moved to place %2 of %3 in %4.'),
             'editor.tree.carry.kept' => __('%1 stays where it was.'),
-            'editor.form.title' => __('The selected part'),
-            'editor.form.none' => __('Choose a part of the menu to edit it.'),
             'editor.form.undescribed' => __('This screen has nothing to edit for this part. It stays as it is.'),
             'editor.form.required' => __('Required'),
             'editor.form.unset' => __('Not set'),
@@ -254,7 +255,6 @@ class EditorPhrases implements PagePhrasesInterface
                 'Search the categories and the pages of this shop, or add an address of your own, a title that only '
                 . 'opens its submenu, or the subcategories of a category.'
             ),
-            'editor.add.close' => __('Close'),
             'editor.add.search.label' => __('Search'),
             'editor.add.search.placeholder' => __('A name of a category or of a page'),
             'editor.add.search.prompt' => __('Type a name to see what this shop has.'),

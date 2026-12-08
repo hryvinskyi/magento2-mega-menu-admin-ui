@@ -117,6 +117,7 @@ function draw(part: Part, over: { readonly descriptions?: Descriptions; readonly
             part={part}
             descriptions={over.descriptions ?? sampleDescriptions}
             {...(over.parts === undefined ? {} : { parts: over.parts })}
+            onBack={(): void => undefined}
             onField={over.readOnly === true ? null : (change): void => void changes.push(change)}
         />,
     );
@@ -354,9 +355,10 @@ function Host({ first, selected, seen }: { readonly first: Tree; readonly select
 
     return (
         <FormRegion
-            part={locate(tree.parts, selected)?.part ?? null}
+            part={partOf(tree, selected)}
             descriptions={descriptions}
             parts={tree.parts}
+            onBack={(): void => undefined}
             onField={(change): void => {
                 const result = applyEdit(latest.current, descriptions, { kind: 'setField', change });
                 if (result.ok) {

@@ -5,11 +5,11 @@
  */
 
 /**
- * The drawer a person adds to the menu with: the search over what the shop has, what each result says about itself,
+ * The pane a person adds to the menu with: the search over what the shop has, what each result says about itself,
  * and the three things no search of a shop can find — an address of one's own, a title that leads nowhere, and the
  * subcategories of a category.
  *
- * What the drawer asks for is put through the menu's own model here, so each case shows the menu as it would stand
+ * What the pane asks for is put through the menu's own model here, so each case shows the menu as it would stand
  * after the change rather than only the change that was asked for.
  */
 import assert from 'node:assert/strict';
@@ -25,7 +25,7 @@ import type { FoundPage, FoundThing, ThingSearching } from '../application/ports
 import { applyEdit, type TreeEdit } from '../application/tree-edits.ts';
 import type { StoredObject, StoredValue } from '../domain/stored-values.ts';
 import type { Part, Tree } from '../domain/tree.ts';
-import { AddDrawer } from './AddDrawer.tsx';
+import { AddPane } from './AddPane.tsx';
 
 afterEach(cleanup);
 
@@ -60,7 +60,7 @@ interface Drawn {
     search(words: string, answer?: FoundPage): Promise<void>;
     /** Lets the answer of the search on its way reach the screen. */
     answer(answer: FoundPage): Promise<void>;
-    /** The menu as it stands once the model has made the one change the drawer asked for. */
+    /** The menu as it stands once the model has made the one change the pane asked for. */
     changed(): Tree;
 }
 
@@ -87,7 +87,7 @@ function draw(tree: Tree, selected: string | null = null): Drawn {
     const time = fakeTime();
     const logger: Logger = { error: (): void => undefined };
     drawInPage(
-        <AddDrawer
+        <AddPane
             tree={tree}
             descriptions={descriptions}
             selected={selected}
@@ -95,8 +95,7 @@ function draw(tree: Tree, selected: string | null = null): Drawn {
             searching={searching}
             timers={time.timers}
             onAdd={(edit) => void edits.push(edit)}
-            onClose={() => undefined}
-            returnFocusId="mega-menu-editor-add"
+            onBack={() => undefined}
             logger={logger}
         />
     );
@@ -124,7 +123,7 @@ function draw(tree: Tree, selected: string | null = null): Drawn {
             const edit = edits[0];
             assert.ok(edit !== undefined);
             const change = applyEdit(tree, descriptions, edit);
-            assert.ok(change.ok, 'the model accepted the change the drawer asked for');
+            assert.ok(change.ok, 'the model accepted the change the pane asked for');
 
             return change.tree;
         },
@@ -148,7 +147,7 @@ const result = (name: string): HTMLElement => {
 };
 
 describe('the search over what the shop has', () => {
-    it('asks for the words typed, in the store view the drawer was given', async () => {
+    it('asks for the words typed, in the store view the pane was given', async () => {
         const drawn = draw(bar(item('one')));
 
         await drawn.search('bag');

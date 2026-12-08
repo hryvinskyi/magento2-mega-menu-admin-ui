@@ -5,25 +5,28 @@
  */
 
 /**
- * The editor of one menu: the module's frame, what the screen says about the saving, the drawer things are added
- * with, and the three regions it is made of — the menu's tree, the selected part's form, and the preview of the
- * saved draft.
+ * The editor of one menu: the module's frame, what the screen says about the saving, and the two columns it is made
+ * of — the menu's own column, which holds one of its three panes at a time, and the preview of the saved draft
+ * beside it.
  *
- * Which store view the screen is looking at is the screen's own and not a region's: the preview is drawn for it and
- * the drawer searches the shop in it, so a person reading one shop's catalogue adds that shop's categories.
+ * Which pane the menu's column holds is `LeftColumn`'s to read; this file hands it the three and says what each way
+ * back does. Choosing a part is the screen's selection and nothing more, so a part chosen in the tree, in the form
+ * or by a click in the preview all open the same pane.
+ *
+ * Which store view the screen is looking at is the screen's own and not a pane's: the preview is drawn for it and
+ * the adding searches the shop in it, so a person reading one shop's catalogue adds that shop's categories.
  *
  * The screen opens on neither a tree nor an empty one: the page's document says which menu is open, the draft is
  * read through its own endpoint, and until it answers the screen says it is reading. A draft that could not be read
  * is its own state, with the storefront left alone and the reading offered again.
  *
  * An admin who may see the menu but not change it is told so and shown the menu whole: nothing that changes it is
- * offered, and the regions are handed nothing to change it with. The endpoints ask the same permission again; this
+ * offered, and the panes are handed nothing to change it with. The endpoints ask the same permission again; this
  * is the screen alone.
  */
 import type { JSX } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
 import {
-    Button,
     CardState,
     createPageTranslator,
     Notice,
@@ -50,10 +53,11 @@ import type {
 } from '../application/ports.ts';
 import { chosenPreview } from '../application/preview.ts';
 import { partKind, submenuShape, type Descriptions } from '../domain/kind-descriptions.ts';
-import { AddDrawer } from './AddDrawer.tsx';
+import { AddPane } from './AddPane.tsx';
 import { BlockRegion } from './BlockRegion.tsx';
 import { EditorStrips } from './EditorStrips.tsx';
 import { FormRegion } from './FormRegion.tsx';
+import { LeftColumn } from './LeftColumn.tsx';
 import { PreviewRegion } from './PreviewRegion.tsx';
 import { TreeRegion } from './TreeRegion.tsx';
 import { useEditor, type EditorPorts } from './use-editor.ts';
@@ -95,20 +99,19 @@ interface EditorScreenProps {
 const labelled = (descriptions: Descriptions) => (code: string): string =>
     partKind(descriptions, code)?.label ?? submenuShape(descriptions, code)?.label ?? code;
 
-const ADD = 'mega-menu-editor-add';
-
 function EditorScreen(props: EditorScreenProps): JSX.Element {
     const { shell, facts, ports, stores, searching, frames, messages, logger } = props;
     const { state, actions } = useEditor(facts, ports, logger);
     const { translator } = usePage();
     const { t } = translator;
     const draft = draftOf(state);
+    const chosen = draft === null ? null : selectedPart(draft);
     const edit = actions.edit;
     const listening = useMemo(
         () => (messages === null ? null : { messages, said: actions.heard }),
         [messages, actions]
     );
-    // The store view the screen is looking at: the preview is drawn for it and the drawer searches in it, so the
+    // The store view the screen is looking at: the preview is drawn for it and the adding searches in it, so the
     // catalogue's names and addresses are one shop's wherever they are read.
     const [picked, pickStore] = useState<number | null>(null);
     const [adding, setAdding] = useState(false);
@@ -154,51 +157,53 @@ function EditorScreen(props: EditorScreenProps): JSX.Element {
                                 onDismissRefusal={actions.dismissRefusal}
                             />
                         ) : null}
-                        {edit === null ? null : (
-                            <p class="mega-menu-editor__actions">
-                                <Button id={ADD} variant="primary" icon="add" onClick={() => setAdding(true)}>
-                                    {t('editor.add.open')}
-                                </Button>
-                            </p>
-                        )}
-                        {adding && edit !== null ? (
-                            <AddDrawer
-                                tree={draft.tree}
-                                descriptions={facts.descriptions}
-                                selected={draft.selected}
-                                storeId={lookingAt}
-                                searching={searching}
-                                timers={ports.timers}
-                                onAdd={edit}
-                                onClose={() => setAdding(false)}
-                                returnFocusId={ADD}
-                                logger={logger}
-                            />
-                        ) : null}
                         <div class="mega-menu-editor">
-                            <TreeRegion
-                                tree={draft.tree}
-                                descriptions={facts.descriptions}
-                                selected={draft.selected}
-                                previewed={draft.previewed}
-                                onSelect={actions.select}
-                                onEdit={edit}
+                            <LeftColumn
+                                part={chosen}
+                                adding={adding && edit !== null}
+                                tree={(
+                                    <TreeRegion
+                                        tree={draft.tree}
+                                        descriptions={facts.descriptions}
+                                        selected={draft.selected}
+                                        previewed={draft.previewed}
+                                        onSelect={actions.select}
+                                        onAdd={edit === null ? null : (): void => setAdding(true)}
+                                        onEdit={edit}
+                                    />
+                                )}
+                                settings={chosen === null ? null : (
+                                    <FormRegion
+                                        part={chosen}
+                                        descriptions={facts.descriptions}
+                                        parts={draft.tree.parts}
+                                        onBack={(): void => actions.select(null)}
+                                        onField={edit === null ? null : (change) => edit({ kind: 'setField', change })}
+                                    >
+                                        <BlockRegion
+                                            part={chosen}
+                                            descriptions={facts.descriptions}
+                                            parts={draft.tree.parts}
+                                            onSelect={actions.select}
+                                            onEdit={edit}
+                                            group={group}
+                                        />
+                                    </FormRegion>
+                                )}
+                                additions={edit === null ? null : (
+                                    <AddPane
+                                        tree={draft.tree}
+                                        descriptions={facts.descriptions}
+                                        selected={draft.selected}
+                                        storeId={lookingAt}
+                                        searching={searching}
+                                        timers={ports.timers}
+                                        onAdd={edit}
+                                        onBack={(): void => setAdding(false)}
+                                        logger={logger}
+                                    />
+                                )}
                             />
-                            <FormRegion
-                                part={selectedPart(draft)}
-                                descriptions={facts.descriptions}
-                                parts={draft.tree.parts}
-                                onField={edit === null ? null : (change) => edit({ kind: 'setField', change })}
-                            >
-                                <BlockRegion
-                                    part={selectedPart(draft)}
-                                    descriptions={facts.descriptions}
-                                    parts={draft.tree.parts}
-                                    onSelect={actions.select}
-                                    onEdit={edit}
-                                    group={group}
-                                />
-                            </FormRegion>
                             <PreviewRegion
                                 previews={facts.previews}
                                 stores={stores}

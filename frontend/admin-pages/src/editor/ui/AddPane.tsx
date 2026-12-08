@@ -5,8 +5,11 @@
  */
 
 /**
- * The drawer "Add to the menu": a search over what this shop has to link to, and under it one form for whatever no
+ * The pane "Add to the menu": a search over what this shop has to link to, and under it one form for whatever no
  * search can find — an address of one's own, or a title that leads nowhere.
+ *
+ * It takes the menu's place in the column rather than standing over the page, so the storefront beside it stays
+ * readable while a person looks for what to add, and its head carries the way back to the menu.
  *
  * Each result says what it is, its own name in the store view being looked at, what tells it from another of that
  * name, and whether the menu already leads to it. Beside it stands one button for each way the menu's own model
@@ -20,9 +23,9 @@ import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import {
     Button,
-    Drawer,
     MessageStrip,
     Notice,
+    PaneHead,
     TextInput,
     usePage,
     type Logger,
@@ -43,7 +46,7 @@ import { useAdding } from './use-adding.ts';
 const SEARCH = 'mega-menu-editor-add-search';
 const BY_HAND = 'mega-menu-editor-add-own';
 
-export interface AddDrawerProps {
+export interface AddPaneProps {
     readonly tree: Tree;
     /** What every kind of the shop says about itself. */
     readonly descriptions: Descriptions;
@@ -55,9 +58,8 @@ export interface AddDrawerProps {
     readonly timers: Timers;
     /** Changes the menu. */
     readonly onAdd: (edit: TreeEdit) => void;
-    readonly onClose: () => void;
-    /** The element focus returns to when the drawer closes. */
-    readonly returnFocusId: string;
+    /** Shows the menu again in place of this pane. */
+    readonly onBack: () => void;
     readonly logger: Logger;
 }
 
@@ -69,7 +71,7 @@ interface Adding {
     readonly add: (kind: string, values: StoredObject, name: string) => void;
 }
 
-/** Where the drawer says a thing will land: inside the part chosen on the screen, or at the end of the bar. */
+/** Where the pane says a thing will land: inside the part chosen on the screen, or at the end of the bar. */
 function WhereItLands({ tree, descriptions, selected }: Omit<Adding, 'add'>): JSX.Element {
     const { t } = usePage().translator;
     const chosen = selected === null ? null : locate(tree.parts, selected);
@@ -197,8 +199,8 @@ function ByHandForm({ adding }: { readonly adding: Adding }): JSX.Element | null
     );
 }
 
-export function AddDrawer(props: AddDrawerProps): JSX.Element {
-    const { tree, descriptions, selected, storeId, searching, timers, onAdd, onClose, returnFocusId, logger } = props;
+export function AddPane(props: AddPaneProps): JSX.Element {
+    const { tree, descriptions, selected, storeId, searching, timers, onAdd, logger } = props;
     const { t } = usePage().translator;
     const { state, actions } = useAdding({ searching, timers, storeId }, logger);
     const adding: Adding = {
@@ -216,33 +218,38 @@ export function AddDrawer(props: AddDrawerProps): JSX.Element {
     };
 
     return (
-        <Drawer
-            title={t('editor.add.title')}
-            aside={<span class="mega-menu-editor__add-text">{t('editor.add.text')}</span>}
-            onClose={onClose}
-            returnFocusId={returnFocusId}
-            actions={<Button variant="quiet" onClick={onClose}>{t('editor.add.close')}</Button>}
-        >
-            <div class="mega-menu-editor__add">
-                {state.added === null ? null : (
-                    <MessageStrip tone="success">{t('editor.add.added', state.added)}</MessageStrip>
-                )}
-                <WhereItLands tree={tree} descriptions={descriptions} selected={selected} />
-                <TextInput
-                    id={SEARCH}
-                    type="search"
-                    label={t('editor.add.search.label')}
-                    placeholder={t('editor.add.search.placeholder')}
-                    value={state.words}
-                    disabled={storeId === null}
-                    onInput={actions.type}
+        <section class="hui-card">
+            <div data-pane-head>
+                <PaneHead
+                    onBack={props.onBack}
+                    backLabel={t('editor.pane.back')}
+                    path={t('editor.tree.title')}
+                    title={t('editor.add.title')}
                 />
-                <Found state={state} adding={adding} />
-                {hasMoreThings(state) ? (
-                    <Button variant="quiet" onClick={actions.more}>{t('editor.add.search.more')}</Button>
-                ) : null}
-                <ByHandForm adding={adding} />
             </div>
-        </Drawer>
+            <div class="hui-card__body">
+                <div class="mega-menu-editor__add">
+                    {state.added === null ? null : (
+                        <MessageStrip tone="success">{t('editor.add.added', state.added)}</MessageStrip>
+                    )}
+                    <p class="mega-menu-editor__add-text">{t('editor.add.text')}</p>
+                    <WhereItLands tree={tree} descriptions={descriptions} selected={selected} />
+                    <TextInput
+                        id={SEARCH}
+                        type="search"
+                        label={t('editor.add.search.label')}
+                        placeholder={t('editor.add.search.placeholder')}
+                        value={state.words}
+                        disabled={storeId === null}
+                        onInput={actions.type}
+                    />
+                    <Found state={state} adding={adding} />
+                    {hasMoreThings(state) ? (
+                        <Button variant="quiet" onClick={actions.more}>{t('editor.add.search.more')}</Button>
+                    ) : null}
+                    <ByHandForm adding={adding} />
+                </div>
+            </div>
+        </section>
     );
 }

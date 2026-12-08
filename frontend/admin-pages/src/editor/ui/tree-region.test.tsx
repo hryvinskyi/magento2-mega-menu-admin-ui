@@ -12,6 +12,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/preact';
+import { editorWording } from '../../test/editor-document-fixtures.ts';
 import { editorDescriptions, storedTree, treeOf } from '../../test/editor-fixtures.ts';
 import { drawInPage } from '../../test/editor-harness.tsx';
 import type { TreeEdit } from '../application/tree-edits.ts';
@@ -37,6 +38,8 @@ const withPanel = (): Tree => treeOf(storedTree([
 interface Drawn {
     readonly edits: TreeEdit[];
     readonly selections: (string | null)[];
+    /** How many times the way to add to the menu was asked for. */
+    readonly openings: string[];
 }
 
 function draw(
@@ -45,6 +48,8 @@ function draw(
 ): Drawn {
     const edits: TreeEdit[] = [];
     const selections: (string | null)[] = [];
+    const openings: string[] = [];
+    const mayEdit = options.mayEdit !== false;
     drawInPage(
         <TreeRegion
             tree={tree}
@@ -52,11 +57,12 @@ function draw(
             selected={options.selected ?? null}
             previewed={options.previewed ?? null}
             onSelect={(partId) => void selections.push(partId)}
-            onEdit={options.mayEdit === false ? null : (edit) => void edits.push(edit)}
+            onAdd={mayEdit ? () => void openings.push('asked') : null}
+            onEdit={mayEdit ? (edit) => void edits.push(edit) : null}
         />
     );
 
-    return { edits, selections };
+    return { edits, selections, openings };
 }
 
 const row = (title: string): HTMLElement => screen.getByRole('treeitem', { name: new RegExp(title) });
@@ -162,7 +168,11 @@ describe('a part that an admin may only look at', () => {
 
         assert.deepEqual(drawn.selections, ['b']);
         assert.deepEqual(drawn.edits, []);
-        assert.equal(document.querySelector('[data-slot-index]'), null);
+        assert.ok(document.querySelector('[data-slot-index]') === null);
+        assert.ok(
+            screen.queryByRole('button', { name: editorWording('editor.add.open') }) === null,
+            'and the head of the tree offers them no way to add to the menu'
+        );
     });
 });
 

@@ -231,13 +231,15 @@ describe('the editor with a panel in its bar', () => {
     it('adds the block chosen in the column it was chosen in, shows it in the tree and saves it', async () => {
         const editor = drawEditor(shop());
         await editor.read(treeOf(storedTree([panelItem([{ id: 'colA', k: 'col', w: 12, kids: [] }])])));
-        const rows = (): readonly HTMLElement[] => screen.getAllByRole('treeitem');
+        const rows = (): readonly HTMLElement[] => screen.queryAllByRole('treeitem');
         assert.equal(rows().length, 2);
 
         fireEvent.click(rows()[0] ?? document.body);
         await waitFor(() => assert.ok(group(worded('editor.blocks.numbered', 'A column', 1))));
         choose(adder(group(worded('editor.blocks.numbered', 'A column', 1))), 'links');
 
+        // The part's settings stand where the tree was, so the menu is read again on the way back out of them.
+        fireEvent.click(screen.getByRole('button', { name: worded('editor.pane.back') }));
         await waitFor(() => assert.equal(rows().length, 3));
         assert.match(rows()[2]?.textContent ?? '', /Links/);
         act(() => editor.time.advance(SAVE_AFTER_MS));
