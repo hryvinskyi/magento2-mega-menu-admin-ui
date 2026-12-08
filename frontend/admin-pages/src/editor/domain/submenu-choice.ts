@@ -90,8 +90,9 @@ export function missingFields(
 }
 
 /**
- * The fields of an item to draw: all of them, bar the ones only another shape of submenu requires — those are drawn
- * while the shape that requires them is the one the item holds or is being given, or once the item holds a value.
+ * The fields of a part to draw: all of them, bar the ones only another shape of submenu requires — those are drawn
+ * while the shape that requires them is the one the part holds or is being given, or once the part holds a value. A
+ * part whose kind opens nothing has no shape, so every field of it is drawn, whatever its name.
  */
 export function visibleFields(
     descriptions: Descriptions,
@@ -99,6 +100,9 @@ export function visibleFields(
     values: StoredObject,
     shape: string | null
 ): readonly FieldDescription[] {
+    if (kind.submenuField === null) {
+        return kind.fields;
+    }
     const ofShapes = new Set(descriptions.submenus.flatMap((one) => one.requiredFields));
     const ofThis = new Set(shape === null ? [] : submenuShape(descriptions, shape)?.requiredFields ?? []);
 

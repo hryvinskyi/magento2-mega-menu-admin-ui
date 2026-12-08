@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { editorDescriptions, storedTree, treeOf } from '../../test/editor-fixtures.ts';
-import { fieldOf, partKind } from './kind-descriptions.ts';
+import { fieldOf, partKind, type KindDescription } from './kind-descriptions.ts';
 import type { StoredObject } from './stored-values.ts';
 import { missingFields, offeredShapes, standingOf, visibleFields } from './submenu-choice.ts';
 
@@ -91,6 +91,12 @@ describe('which fields of an item are shown', () => {
         assert.ok(!shown({}, 'mega').includes('src'));
         assert.ok(shown({}, 'tabs').includes('src'));
         assert.ok(shown({ src: { k: 'root' } }, 'mega').includes('src'));
+    });
+
+    it('keeps every field of a part that opens nothing, whatever a shape of submenu names its own required field', () => {
+        const opensNothing: KindDescription = { ...item, code: 'products', submenuField: null, fields: item.fields.filter((one) => one.name !== 'sub') };
+
+        assert.ok(visibleFields(descriptions, opensNothing, {}, null).some((one) => one.name === 'src'));
     });
 
     it('keeps every field no shape asks for', () => {

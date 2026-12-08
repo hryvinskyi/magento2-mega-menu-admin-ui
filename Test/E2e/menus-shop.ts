@@ -45,6 +45,12 @@ export interface MadeMenu {
     readonly code: string;
 }
 
+/** A draft's tree as the engine stores it. */
+export interface DraftDocument {
+    readonly v: 1;
+    readonly kids: readonly Record<string, unknown>[];
+}
+
 /** What a flow asks of the shop when it needs a menu to start from. */
 export interface MenuToMake {
     /** Starts with `Admin flow`; the name is printed in a script, so it holds letters, digits, spaces and brackets only. */
@@ -78,12 +84,19 @@ const CHANGES_FILE = path.join(os.tmpdir(), 'magento-mega-menu-browser-sample.js
 const SETTING_PATH = /^[a-z0-9_]+\/[a-z0-9_]+\/[a-z0-9_]+$/;
 const SETTING_VALUE = /^[A-Za-z0-9_-]*$/;
 const MENU_NAME = /^[A-Za-z0-9 ()-]+$/;
-const LOCK_WAIT_MS = 600_000;
+/**
+ * How long a file of flows waits for the shop. Files take it one after another and the file that lets go is often the
+ * one that takes it again, so a file may wait for a whole run of the others: the wait is longer than that run.
+ */
+const LOCK_WAIT_MS = 2_400_000;
 
 const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** A text as a PHP single-quoted string, whatever it holds. */
+const phpString = (text: string): string => `'${text.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 
 function isAlive(pid: number): boolean {
     try {
@@ -245,6 +258,37 @@ export class MenusShop {
         return { id: parsed['id'], code: parsed['code'] };
     }
 
+    /**
+     * Gives a menu's draft the tree of the document, through the engine's own contract, the way an admin who saved it in
+     * another editor would have. Without a revision the save never counts as stale.
+     */
+    async setDraft(menuId: number, tree: DraftDocument): Promise<void> {
+        this.held();
+        await runInShop(this.magentoRoot, php([
+            '$tree = $objects->get(\\Hryvinskyi\\MegaMenuApi\\Api\\TreeParserInterface::class)',
+            `    ->parse(${phpString(JSON.stringify(tree))});`,
+            `$objects->get(\\Hryvinskyi\\MegaMenuApi\\Api\\Version\\VersionEditingInterface::class)->saveDraft(${String(menuId)}, $tree, 'another admin');`,
+        ].join('\n')));
+    }
+
+    /** The tree a menu's draft holds now, as the document the engine stores. */
+    async draftOf(menuId: number): Promise<DraftDocument> {
+        this.held();
+        const printed = await runInShop(this.magentoRoot, php([
+            '$connection = $objects->get(\\Magento\\Framework\\App\\ResourceConnection::class)->getConnection();',
+            '$select = $connection->select()->from($connection->getTableName(\'hryvinskyi_mega_menu_version\'), [\'tree\'])',
+            `    ->where('menu_id = ?', ${String(menuId)})->where('kind = ?', 'draft');`,
+            'echo (string) $connection->fetchOne($select);',
+        ].join('\n')));
+        const parsed: unknown = JSON.parse(printed.trim());
+
+        if (!isRecord(parsed) || !Array.isArray(parsed['kids'])) {
+            throw new Error(`The shop answered no draft: ${printed}`);
+        }
+
+        return { v: 1, kids: parsed['kids'].filter(isRecord) };
+    }
+
     /** Publishes a menu's draft with the console command, as an operator does. */
     async publish(code: string): Promise<void> {
         this.held();
@@ -348,7 +392,7 @@ export class MenusShop {
                 continue;
             }
             if (Date.now() > until) {
-                throw new Error(`Another run (process ${String(other?.pid)}) has held the shop for ten minutes.`);
+                throw new Error(`Another run (process ${String(other?.pid)}) has held the shop for forty minutes.`);
             }
             await sleep(1_000);
         }

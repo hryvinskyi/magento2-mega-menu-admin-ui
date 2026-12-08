@@ -1,11 +1,12 @@
 import { ADMIN_TAG, expect } from '@hryvinskyi/magento2-e2e';
+import { EditorPage } from './editor-page';
 import { onTheMenusShop, test } from './menus-admin-test';
 import { SENTENCES } from './sentences';
 
 onTheMenusShop();
 
 test(
-    'a menu started from the catalogue for one store view is listed as a draft with the identifier its name comes to, and the page says so',
+    'a menu started from the catalogue for one store view is created with Create and open, which opens its editor with the catalogue’s group in the bar, and is then listed as a draft with the identifier its name comes to',
     { tag: ADMIN_TAG },
     async ({ menusPage }) => {
         await menusPage.openFromMenu();
@@ -18,8 +19,13 @@ test(
 
         await menusPage.newMenu.create.click();
 
-        await expect(menusPage.newMenu.root).toBeHidden();
-        await expect(menusPage.strip).toHaveText(SENTENCES.result.created('Admin flow created'));
+        await menusPage.page.waitForURL(/\/hryvinskyi_mega_menu\/editor\/index\//);
+        const editor = new EditorPage(menusPage.page);
+
+        await editor.expectLoaded();
+        expect(await editor.barNames(), 'the editor opens on the bar the catalogue gave the menu').toHaveLength(1);
+
+        await menusPage.openFromMenu();
         const row = menusPage.row('Admin flow created');
 
         await expect(row.locator('.hui-badge', { hasText: 'admin-flow-created' }), 'the identifier worked out from the name').toBeVisible();

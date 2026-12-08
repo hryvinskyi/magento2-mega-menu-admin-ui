@@ -150,6 +150,22 @@ class EditorPageTest extends AbstractBackendController
         self::assertContains('mega', $this->offered($this->at($item, 'choices'), 'sub'));
     }
 
+    public function testTheDocumentCarriesASignedPreviewAddressForTheStoreViewTheMenuIsEditedFor(): void
+    {
+        $menu = $this->openMenu();
+
+        $previews = $this->at($this->islandPage($this->html(), self::ISLAND), 'data', 'previews');
+
+        self::assertIsArray($previews);
+        self::assertCount(1, $previews, 'a menu placed in one store view has one preview address');
+        self::assertSame(self::DEFAULT_STORE_VIEW, $this->at($previews, 0, 'storeId'));
+        $address = $this->at($previews, 0, 'address');
+        self::assertIsString($address);
+        parse_str((string)parse_url($address, PHP_URL_QUERY), $query);
+        self::assertSame((string)$menu->getId(), $query['menu'] ?? null, $address);
+        self::assertNotSame('', $query['sig'] ?? '', $address);
+    }
+
     public function testTheRevisionTheDocumentCarriesIsTheOneASaveOfTheDraftMustName(): void
     {
         $menu = $this->openMenu();

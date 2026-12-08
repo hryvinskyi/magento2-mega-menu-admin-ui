@@ -38,8 +38,9 @@ export class NewMenuDrawer {
         return this.root.getByRole('alert');
     }
 
+    /** The button that creates the menu and opens its editor. */
     get create(): Locator {
-        return this.root.getByRole('button', { name: 'Create', exact: true });
+        return this.root.getByRole('button', { name: 'Create and open', exact: true });
     }
 
     storeView(name: string): Locator {

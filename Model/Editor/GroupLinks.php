@@ -21,7 +21,7 @@ use Magento\Framework\Exception\NoSuchEntityException;
  * and mints the identifiers the links get, so one part of the menu is changed in the one way the screen changes it
  * and the draft is saved as every other change is. Nothing is stored here.
  *
- * @phpstan-type PartShape array{k: string, values: array<string,mixed>, kids: list<mixed>}
+ * @phpstan-type PartShape array{k: string, values: array<string,mixed>|\stdClass, kids: list<mixed>}
  * @phpstan-type LinksShape array{part: PartShape}
  */
 class GroupLinks
@@ -51,6 +51,9 @@ class GroupLinks
     /**
      * One part and everything inside it, as the screen reads it
      *
+     * A part's fields are a record: with none of its own they travel as the empty object, since an empty PHP array
+     * is printed as `[]`, a list, which the screen does not read as a record.
+     *
      * @param NewPartInterface $part
      * @return PartShape
      */
@@ -58,7 +61,7 @@ class GroupLinks
     {
         return [
             'k' => $part->getKind(),
-            'values' => $part->getValues(),
+            'values' => $part->getValues() === [] ? (object) [] : $part->getValues(),
             'kids' => array_map(fn (NewPartInterface $inside): array => $this->shapeOf($inside), $part->getParts()),
         ];
     }

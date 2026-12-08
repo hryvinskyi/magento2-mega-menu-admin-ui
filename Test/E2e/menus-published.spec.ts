@@ -20,7 +20,9 @@ test(
 
         await menusPage.newMenu.fill({ name: 'Admin flow published', place: 'header', storeViews: [storeView], startFrom: 'catalogue' });
         await menusPage.newMenu.create.click();
-        await expect(menusPage.strip).toHaveText(SENTENCES.result.created('Admin flow published'));
+        await menusPage.page.waitForURL(/\/hryvinskyi_mega_menu\/editor\/index\//);
+        await menusPage.openFromMenu();
+        await expect(menusPage.row('Admin flow published'), 'the menu Create and open made is listed').toBeVisible();
 
         await shop.publish('admin-flow-published');
         await shop.placeInHeader('admin-flow-published');
