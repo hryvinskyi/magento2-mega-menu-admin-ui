@@ -39,7 +39,15 @@ import {
 import type { EditorDocument, EditorFacts } from '../adapters/editor-document.ts';
 import type { Clock, Timers } from '../application/autosave.ts';
 import { draftOf, selectedPart } from '../application/editor-state.ts';
-import type { DraftLoading, DraftSaving, PreviewFrames, PreviewMessages, ThingSearching } from '../application/ports.ts';
+import type {
+    DraftLoading,
+    DraftSaving,
+    GroupConverting,
+    GroupViewing,
+    PreviewFrames,
+    PreviewMessages,
+    ThingSearching,
+} from '../application/ports.ts';
 import { chosenPreview } from '../application/preview.ts';
 import { partKind, submenuShape, type Descriptions } from '../domain/kind-descriptions.ts';
 import { AddDrawer } from './AddDrawer.tsx';
@@ -49,6 +57,7 @@ import { FormRegion } from './FormRegion.tsx';
 import { PreviewRegion } from './PreviewRegion.tsx';
 import { TreeRegion } from './TreeRegion.tsx';
 import { useEditor, type EditorPorts } from './use-editor.ts';
+import type { GroupPorts } from './use-category-group.ts';
 
 export interface EditorIslandProps {
     readonly document: EditorDocument;
@@ -56,6 +65,10 @@ export interface EditorIslandProps {
     readonly saving: DraftSaving;
     /** Looks for what the shop has to link to, for the drawer that adds to the menu. */
     readonly searching: ThingSearching;
+    /** Reads what a category group of the menu holds; nothing when the page carries no such address. */
+    readonly viewingGroups?: GroupViewing | null | undefined;
+    /** Works out the links a category group becomes; nothing when the page carries no such address. */
+    readonly convertingGroups?: GroupConverting | null | undefined;
     /** Reads what a preview frame shows once it has loaded. */
     readonly frames: PreviewFrames;
     /** The messages posted to the page, which is how the render in the preview speaks to the screen. */
@@ -71,6 +84,8 @@ interface EditorScreenProps {
     readonly ports: EditorPorts;
     readonly stores: readonly StoreView[];
     readonly searching: ThingSearching;
+    readonly viewingGroups: GroupViewing | null;
+    readonly convertingGroups: GroupConverting | null;
     readonly frames: PreviewFrames;
     readonly messages: PreviewMessages | null;
     readonly logger: Logger;
@@ -98,6 +113,18 @@ function EditorScreen(props: EditorScreenProps): JSX.Element {
     const [picked, pickStore] = useState<number | null>(null);
     const [adding, setAdding] = useState(false);
     const lookingAt = chosenPreview(facts.previews, picked)?.storeId ?? facts.menu.storeIds[0] ?? null;
+    // What the screen of a category group reaches: its two endpoints, the store view the screen is looking at and
+    // the draft the server last accepted, since a group is read of the saved draft.
+    const viewing = props.viewingGroups ?? null;
+    const converting = props.convertingGroups ?? null;
+    const group = useMemo((): GroupPorts | null => (viewing === null ? null : {
+        viewing,
+        converting: edit === null ? null : converting,
+        storeId: lookingAt,
+        storeName: stores.find((store) => store.id === lookingAt)?.name ?? '',
+        saved: draft?.saved ?? 0,
+        logger,
+    }), [viewing, converting, edit, lookingAt, stores, draft?.saved, logger]);
 
     return (
         <PageShell shell={shell} icon="menu_open">
@@ -169,6 +196,7 @@ function EditorScreen(props: EditorScreenProps): JSX.Element {
                                     parts={draft.tree.parts}
                                     onSelect={actions.select}
                                     onEdit={edit}
+                                    group={group}
                                 />
                             </FormRegion>
                             <PreviewRegion
@@ -189,9 +217,8 @@ function EditorScreen(props: EditorScreenProps): JSX.Element {
     );
 }
 
-export function EditorIsland(
-    { document, loading, saving, searching, frames, messages, timers, clock, logger }: EditorIslandProps
-): JSX.Element {
+export function EditorIsland(props: EditorIslandProps): JSX.Element {
+    const { document, loading, saving, searching, frames, messages, timers, clock, logger } = props;
     const { locale } = useKit();
     const page = useMemo(() => ({
         translator: createPageTranslator(locale, document.phrases, logger),
@@ -207,6 +234,8 @@ export function EditorIsland(
                 ports={ports}
                 stores={document.stores}
                 searching={searching}
+                viewingGroups={props.viewingGroups ?? null}
+                convertingGroups={props.convertingGroups ?? null}
                 frames={frames}
                 messages={messages ?? null}
                 logger={logger}

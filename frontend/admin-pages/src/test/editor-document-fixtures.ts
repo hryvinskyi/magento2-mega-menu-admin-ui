@@ -27,6 +27,8 @@ export const EDITOR_URLS = Object.freeze({
     load: `https://admin.test/admin/hryvinskyi_mega_menu/editor/load/id/${MENU_ID}/key/l1/`,
     save: `https://admin.test/admin/hryvinskyi_mega_menu/editor/save/id/${MENU_ID}/key/s1/`,
     search: `https://admin.test/admin/hryvinskyi_mega_menu/editor/search/id/${MENU_ID}/key/f1/`,
+    group: `https://admin.test/admin/hryvinskyi_mega_menu/editor/group/id/${MENU_ID}/key/g1/`,
+    groupLinks: `https://admin.test/admin/hryvinskyi_mega_menu/editor/groupLinks/id/${MENU_ID}/key/g2/`,
 });
 
 /** The address of one of the page's endpoints, as the page's document answers it. */
@@ -324,6 +326,27 @@ export const EDITOR_PHRASE_KEYS: readonly string[] = Object.freeze([
     'editor.add.own.title',
     'editor.add.own.text',
     'editor.add.own.add',
+    'editor.group.title',
+    'editor.group.inStore',
+    'editor.group.reading',
+    'editor.group.failed',
+    'editor.group.empty',
+    'editor.group.ownTitle',
+    'editor.group.hide',
+    'editor.group.show',
+    'editor.group.leftOutSummary',
+    'editor.group.leftOut.notInMenus',
+    'editor.group.leftOut.nothingToBuy',
+    'editor.group.leftOut.leftOutByHand',
+    'editor.group.leftOut.hasItemOfItsOwn',
+    'editor.group.leftOut.beyondTheLimit',
+    'editor.group.leftOut.other',
+    'editor.group.convert.open',
+    'editor.group.convert.question',
+    'editor.group.convert.confirm',
+    'editor.group.convert.keep',
+    'editor.group.convert.failed',
+    'editor.group.convert.onlyInColumn',
 ]);
 
 /** A phrase as these tests word it: its key, then its placeholders, so filled values show after the key. */

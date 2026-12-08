@@ -36,6 +36,9 @@ use Magento\Framework\Phrase;
  * - `editor.place.*`: what each place a part can stand in is called, which the refusals above name.
  * - `editor.blocks.*`: the lists of a panel — the columns it holds and the blocks a column holds — what each is called,
  *   what adding to it and moving a block say, and why a column that still holds blocks is not taken out.
+ * - `editor.group.*`: the screen of one category group — the subcategories it considers in the store view the
+ *   screen is looking at, what each is left out by, leaving one out by hand, and turning the group into links of
+ *   its own, which asks first and says what is lost;
  * - `editor.add.*`: the drawer a person adds to the menu with — how the search reads while it waits, finds nothing
  *   or cannot be run, what a result already in the menu says, what each way of adding a result is called, where the
  *   thing will land, and the heading over the things no search of the shop can find. What each of those things is
@@ -49,7 +52,7 @@ class EditorPhrases implements PagePhrasesInterface
     public function getPhrases(): array
     {
         return $this->rendered(
-            array_merge($this->page(), $this->saving(), $this->refusals(), $this->adding())
+            array_merge($this->page(), $this->saving(), $this->refusals(), $this->group(), $this->adding())
         );
     }
 
@@ -196,6 +199,44 @@ class EditorPhrases implements PagePhrasesInterface
             'editor.blocks.moveTo' => __('Move to the end of'),
             'editor.blocks.remove' => __('Remove %1'),
             'editor.blocks.removeEmptyFirst' => __('Take out what it holds first, then it can be taken out.'),
+        ];
+    }
+
+    /**
+     * The screen of one category group
+     *
+     * @return array<string,Phrase>
+     */
+    private function group(): array
+    {
+        return [
+            'editor.group.title' => __('The subcategories of this group'),
+            'editor.group.inStore' => __('As %1 shows them. A group follows the catalogue by itself.'),
+            'editor.group.reading' => __('Reading the subcategories…'),
+            'editor.group.failed' => __('The subcategories could not be read. Choose the part again to try again.'),
+            'editor.group.empty' => __('This store view does not have the category this group is over.'),
+            'editor.group.ownTitle' => __('Has a title of its own'),
+            'editor.group.hide' => __('Leave out'),
+            'editor.group.show' => __('Put back'),
+            'editor.group.leftOutSummary' => __('The menu leaves %1 of them out.'),
+            'editor.group.leftOut.notInMenus' => __('Left out: the catalogue keeps it out of menus.'),
+            'editor.group.leftOut.nothingToBuy' => __('Left out: nothing can be bought in it.'),
+            'editor.group.leftOut.leftOutByHand' => __('Left out: you left it out of this group.'),
+            'editor.group.leftOut.hasItemOfItsOwn' => __('Left out: it has an item of its own in the bar.'),
+            'editor.group.leftOut.beyondTheLimit' => __('Left out: the group shows fewer subcategories than this.'),
+            'editor.group.leftOut.other' => __('Left out by the rule "%1".'),
+            'editor.group.convert.open' => __('Turn into links of my own'),
+            'editor.group.convert.question' => __(
+                'The subcategories this group shows in %2 — %1 of them — become links of their own, with the titles '
+                . 'and badges typed here. The group then stops following the catalogue: a category added to it '
+                . 'later will not appear by itself. Nothing is lost until the menu is saved.'
+            ),
+            'editor.group.convert.confirm' => __('Turn into links'),
+            'editor.group.convert.keep' => __('Keep the group'),
+            'editor.group.convert.failed' => __('The links could not be worked out. Try again.'),
+            'editor.group.convert.onlyInColumn' => __(
+                'A group becomes links of its own only inside a column, because a link stands in a block.'
+            ),
         ];
     }
 

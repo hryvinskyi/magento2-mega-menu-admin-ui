@@ -13,6 +13,9 @@
  * the one screen for both and the panel's list says so. A block's own fields are the form's. Every change goes
  * through the one way the screen changes the menu, which is nothing at all for an admin who may only look: the lists
  * are then drawn whole, with nothing to add, move or take out.
+ *
+ * A kind of block with a screen of its own beside its form draws it here; the only one of those is the category
+ * group, whose subcategories the shop answers rather than the tree (`CategoryGroupRegion`).
  */
 import type { JSX } from 'preact';
 import type { TreeEdit } from '../application/tree-edits.ts';
@@ -21,6 +24,8 @@ import type { Descriptions } from '../domain/kind-descriptions.ts';
 import type { Part } from '../domain/tree.ts';
 import { BlockControls } from './BlockControls.tsx';
 import { BlockList } from './BlockList.tsx';
+import { CategoryGroupRegion } from './CategoryGroupRegion.tsx';
+import type { GroupPorts } from './use-category-group.ts';
 
 export interface BlockRegionProps {
     /** The chosen part; null when none is. */
@@ -31,9 +36,12 @@ export interface BlockRegionProps {
     readonly onSelect: (partId: string) => void;
     /** Changes the menu; null when the admin may not change it. */
     readonly onEdit: ((edit: TreeEdit) => void) | null;
+    /** What the screen of a category group reaches; nothing when the page carries no group endpoints. */
+    readonly group?: GroupPorts | null | undefined;
 }
 
-export function BlockRegion({ part, descriptions, parts, onSelect, onEdit }: BlockRegionProps): JSX.Element | null {
+export function BlockRegion(props: BlockRegionProps): JSX.Element | null {
+    const { part, descriptions, parts, onSelect, onEdit } = props;
     if (part === null) {
         return null;
     }
@@ -51,6 +59,13 @@ export function BlockRegion({ part, descriptions, parts, onSelect, onEdit }: Blo
             {onEdit === null || !standsInList(descriptions, parts, part.id) ? null : (
                 <BlockControls part={part} descriptions={descriptions} parts={parts} onEdit={onEdit} />
             )}
+            <CategoryGroupRegion
+                part={part}
+                descriptions={descriptions}
+                parts={parts}
+                group={props.group}
+                onEdit={onEdit}
+            />
         </div>
     );
 }

@@ -17,6 +17,7 @@
  * each, and a save that fails as a request (nothing came back, the deadline passed) is the fourth thing and rejects.
  * A save is sent once; it is never repeated on its own.
  */
+import type { NewPart } from '../domain/category-group.ts';
 import type { StoredObject } from '../domain/stored-values.ts';
 import type { Tree } from '../domain/tree.ts';
 
@@ -97,6 +98,38 @@ export interface ThingSearching {
      * is no page of things. How many a page holds is the server's.
      */
     find(words: string, storeId: number, page: number, signal: AbortSignal): Promise<FoundPage>;
+}
+
+/**
+ * One subcategory a category group considers, as the server answers it for one store view. Which rule leaves a
+ * subcategory out is the server's: it travels as the rule's own name, which the screen words, so a rule a later
+ * version of the engine adds is still shown rather than swallowed.
+ */
+export interface GroupEntry {
+    readonly categoryId: number;
+    /** The title the menu will print for it. */
+    readonly title: string;
+    /** The title typed for it in this group, in the store view asked about; empty when it has none. */
+    readonly ownTitle: string;
+    readonly badge: string;
+    /** The rule that leaves it out of the menu; empty for a subcategory the menu prints. */
+    readonly leftOut: string;
+}
+
+export interface GroupViewing {
+    /**
+     * The subcategories of one category group of this menu, in the catalogue's order, as one store view shows them;
+     * rejects when the answer is no list of subcategories.
+     */
+    read(partId: string, storeId: number, signal: AbortSignal): Promise<readonly GroupEntry[]>;
+}
+
+export interface GroupConverting {
+    /**
+     * The links a category group of this menu becomes, worked out for one store view; rejects when the answer is no
+     * part, and when the engine refuses the group the conversion.
+     */
+    linksOf(partId: string, storeId: number, signal: AbortSignal): Promise<NewPart>;
 }
 
 /** A message another document posted to this page, as the editor is handed one. */

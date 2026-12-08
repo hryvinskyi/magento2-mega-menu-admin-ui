@@ -6,7 +6,8 @@
 
 /**
  * The editor page's document: the module's frame, the page's phrases, the addresses of the endpoints of the menu
- * being edited (`load`, `save`, `search`), and the page's own facts — which menu is open, which draft of it is edited with the
+ * being edited (`load`, `save`, `search`, and `group` with `groupLinks` for one category group), and the page's own
+ * facts — which menu is open, which draft of it is edited with the
  * revision a save must name, whether this admin may change it, what every kind of the shop says about itself, and the
  * signed address of the preview for each store view the menu serves.
  *
@@ -20,7 +21,7 @@ import type { StorePreview } from '../application/preview.ts';
 import type { Descriptions } from '../domain/kind-descriptions.ts';
 import { parseDescriptions } from './described-kinds.ts';
 
-export type EditorEndpointName = 'load' | 'save' | 'search';
+export type EditorEndpointName = 'load' | 'save' | 'search' | 'group' | 'groupLinks';
 
 /** The menu the editor is open on. */
 export interface EditorMenu {
@@ -96,7 +97,7 @@ export function parseEditorFacts(value: unknown, path: string): EditorFacts {
 }
 
 export const parseEditorDocument = (value: unknown): EditorDocument => parsePageDocument(value, {
-    urls: ['load', 'save', 'search'],
+    urls: ['load', 'save', 'search', 'group', 'groupLinks'],
     permissions: [],
     data: parseEditorFacts,
 });

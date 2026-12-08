@@ -14,7 +14,8 @@ use Magento\Framework\App\RequestInterface;
 
 /**
  * Reads what a request of the editor names: the menu, in the address, and in the body the printed tree and the
- * revision of a save, or the words, the store view and the page of a search
+ * revision of a save, the words, the store view and the page of a search, or the part and the store view a
+ * category group is read for
  *
  * A member that is missing or of another type refuses the request with the member's name as its reason, so the
  * endpoint answers 400 and nothing of a save or of a search is guessed. Only shapes are checked here: whether the
@@ -27,6 +28,8 @@ use Magento\Framework\App\RequestInterface;
 class EditorRequest
 {
     private const MENU = 'id';
+    private const PART = 'partId';
+    private const PART_ID = '/^[A-Za-z0-9_-]{1,40}$/D';
     private const TREE = 'tree';
     private const REVISION = 'revision';
     private const WORDS = 'words';
@@ -50,6 +53,23 @@ class EditorRequest
         }
 
         $this->refuse(self::MENU);
+    }
+
+    /**
+     * Read the part of the menu a request is about, as the tree identifies one
+     *
+     * @param array<mixed> $body
+     * @return string
+     * @throws InvalidWizardRequestException When the body carries no part, or not an identifier a tree may hold
+     */
+    public function partId(array $body): string
+    {
+        $partId = $body[self::PART] ?? null;
+        if (!is_string($partId) || preg_match(self::PART_ID, $partId) !== 1) {
+            $this->refuse(self::PART);
+        }
+
+        return $partId;
     }
 
     /**

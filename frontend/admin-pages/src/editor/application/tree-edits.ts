@@ -5,14 +5,16 @@
  */
 
 /**
- * Every change the screen makes to the menu, as one thing with four shapes, and the one way it is made: through the
+ * Every change the screen makes to the menu, as one thing with five shapes, and the one way it is made: through the
  * kinds' own rules, onto the screen, and then to the saving.
  *
- * Whatever the screen offers — a drag, a part added, a part taken out, a field typed — it hands over one of these,
+ * Whatever the screen offers — a drag, a part added, a part taken out, a field typed, a part put in the place of
+ * another — it hands over one of these,
  * so the refusal of a kind is said in one place and the saving is asked for in one place. A change the kinds refuse
  * changes nothing, and a change that leaves the menu as it was asks for no save: a part dropped back where it stood
  * writes no draft.
  */
+import { replaceWithPart, type NewPart } from '../domain/category-group.ts';
 import { insertPart, movePart, removePart, setPartField, type FieldChange, type Insertion, type Move } from '../domain/tree-moves.ts';
 import type { Descriptions } from '../domain/kind-descriptions.ts';
 import type { Change } from '../domain/tree-changes.ts';
@@ -25,11 +27,13 @@ interface Edits {
     move: { readonly move: Move };
     remove: { readonly partId: string };
     setField: { readonly change: FieldChange };
+    /** A part the server worked out put in the place of another, which keeps its identifier. */
+    replace: { readonly partId: string; readonly part: NewPart };
 }
 
 export type TreeEditKind = keyof Edits;
 
-/** One change to the menu's tree, of the four the model allows. */
+/** One change to the menu's tree, of the five the model allows. */
 export type TreeEdit<K extends TreeEditKind = TreeEditKind> = { [P in K]: { readonly kind: P } & Edits[P] }[K];
 
 const edits: {
@@ -39,6 +43,7 @@ const edits: {
     move: (tree, descriptions, edit) => movePart(tree, descriptions, edit.move),
     remove: (tree, _descriptions, edit) => removePart(tree, edit.partId),
     setField: (tree, descriptions, edit) => setPartField(tree, descriptions, edit.change),
+    replace: (tree, descriptions, edit) => replaceWithPart(tree, descriptions, edit.partId, edit.part),
 };
 
 /** The tree `edit` makes of `tree`, or why the kinds refuse it. */

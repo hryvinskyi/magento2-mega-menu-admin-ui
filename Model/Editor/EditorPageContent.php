@@ -11,6 +11,8 @@ namespace Hryvinskyi\MegaMenuAdminUi\Model\Editor;
 
 use Hryvinskyi\AdminUi\Api\Page\KeyedAdminUrlInterface;
 use Hryvinskyi\AdminUi\Api\Page\PageContentInterface;
+use Hryvinskyi\MegaMenuAdminUi\Controller\Adminhtml\Editor\Group;
+use Hryvinskyi\MegaMenuAdminUi\Controller\Adminhtml\Editor\GroupLinks;
 use Hryvinskyi\MegaMenuAdminUi\Controller\Adminhtml\Editor\Load;
 use Hryvinskyi\MegaMenuAdminUi\Controller\Adminhtml\Editor\Save;
 use Hryvinskyi\MegaMenuAdminUi\Controller\Adminhtml\Editor\Search;
@@ -18,8 +20,9 @@ use Magento\Framework\App\RequestInterface;
 
 /**
  * What the editor's page hands its island besides its wording and the module's frame: the addresses of the
- * endpoints of the menu being edited, and the document itself (EditorDocument), so the screen draws without a round
- * trip
+ * endpoints of the menu being edited — reading and saving its draft, searching what the shop has to link to, and
+ * reading a category group of it or the links it would become — and the document itself (EditorDocument), so the
+ * screen draws without a round trip
  *
  * Every address names that one menu, as the page's own address does, so no request of the screen can reach another
  * menu. The page links to no other screen: the module's tabs are part of the frame.
@@ -54,6 +57,8 @@ class EditorPageContent implements PageContentInterface
             'load' => $this->urls->getUrl(Load::ROUTE, $menu),
             'save' => $this->urls->getUrl(Save::ROUTE, $menu),
             'search' => $this->urls->getUrl(Search::ROUTE, $menu),
+            'group' => $this->urls->getUrl(Group::ROUTE, $menu),
+            'groupLinks' => $this->urls->getUrl(GroupLinks::ROUTE, $menu),
         ];
     }
 

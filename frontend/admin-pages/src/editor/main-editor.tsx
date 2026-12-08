@@ -14,6 +14,7 @@ import { createPageClient, startIsland, type Logger } from '@hryvinskyi/admin-ui
 import { browserClock, browserTimers } from './adapters/browser-time.ts';
 import { pageEditorClient } from './adapters/editor-client.ts';
 import { parseEditorDocument } from './adapters/editor-document.ts';
+import { pageGroupClient } from './adapters/editor-groups.ts';
 import { pageThingSearch } from './adapters/editor-search.ts';
 import { framedPages, windowMessages } from './adapters/preview.ts';
 import { EditorIsland } from './ui/EditorIsland.tsx';
@@ -33,6 +34,7 @@ startIsland({
             fetch: (url, init) => window.fetch(url, init),
         });
         const client = pageEditorClient(json, document.url);
+        const groups = pageGroupClient(json, document.url);
 
         return (
             <EditorIsland
@@ -40,6 +42,8 @@ startIsland({
                 loading={client}
                 saving={client}
                 searching={pageThingSearch(json, document.url)}
+                viewingGroups={groups}
+                convertingGroups={groups}
                 frames={framedPages}
                 messages={windowMessages(window)}
                 timers={browserTimers(window)}
