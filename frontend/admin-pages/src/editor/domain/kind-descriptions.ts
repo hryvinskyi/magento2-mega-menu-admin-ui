@@ -1,0 +1,140 @@
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+/**
+ * What every kind of part, every shape of submenu and every kind of reference says about itself, as the editor reads
+ * it: the fields a part has, the places it may stand in, what it starts out with, and what opens under it.
+ *
+ * Nothing here is written by the screen. The server answers each description from the kind itself, so a kind another
+ * module brings is edited without a line of this island changing, and a kind that describes itself as nothing is in
+ * none of these lists: a part of it keeps every field it arrived with and no form is drawn for it.
+ *
+ * The two closed sets — where a part may stand, and what a field holds — are published here because they are what a
+ * screen must be able to draw. A value outside them is a part of the engine newer than this screen, and what reads
+ * the server's answer leaves that field out of the description rather than guess at it.
+ */
+import type { StoredObject } from './stored-values.ts';
+
+/** Where in a menu's tree a part stands. */
+export type Place = 'top' | 'dropdown' | 'panel' | 'column' | 'block';
+
+export const PLACES: readonly Place[] = Object.freeze(['top', 'dropdown', 'panel', 'column', 'block']);
+
+export const isPlace = (value: string): value is Place => PLACES.some((place) => place === value);
+
+/** What one field of a part holds. */
+export type FieldType =
+    | 'text'
+    | 'flag'
+    | 'number'
+    | 'choice'
+    | 'titles'
+    | 'reference'
+    | 'rule'
+    | 'screens'
+    | 'widths'
+    | 'record'
+    | 'records';
+
+export const FIELD_TYPES: readonly FieldType[] = Object.freeze([
+    'text',
+    'flag',
+    'number',
+    'choice',
+    'titles',
+    'reference',
+    'rule',
+    'screens',
+    'widths',
+    'record',
+    'records',
+]);
+
+export const isFieldType = (value: string): value is FieldType => FIELD_TYPES.some((type) => type === value);
+
+/** One of the values a field offers, with the wording an admin reads it under. */
+export interface FieldChoice {
+    readonly value: string;
+    readonly label: string;
+}
+
+/**
+ * One field of a part, as the kind that owns it describes it. The limits belong to the types that have them: every
+ * other type answers null for a limit and an empty list for a list.
+ */
+export interface FieldDescription {
+    readonly name: string;
+    readonly label: string;
+    readonly type: FieldType;
+    readonly required: boolean;
+    readonly maxLength: number | null;
+    readonly minimum: number | null;
+    readonly maximum: number | null;
+    readonly choices: readonly FieldChoice[];
+    readonly referenceKinds: readonly string[];
+    readonly fields: readonly FieldDescription[];
+    readonly keyField: string | null;
+}
+
+/** What one kind of part says about itself. */
+export interface KindDescription {
+    readonly code: string;
+    readonly label: string;
+    readonly fields: readonly FieldDescription[];
+    /** The places a part of this kind may stand in. */
+    readonly places: readonly Place[];
+    /** The place the parts inside it stand in; null when it holds none, or when the submenu field below decides. */
+    readonly placeOfChildren: Place | null;
+    /** The field whose value names what opens under the part; null when no field does. */
+    readonly submenuField: string | null;
+    readonly startingValues: StoredObject;
+    /** The codes of the kinds a new part of this kind starts out holding. */
+    readonly startingChildren: readonly string[];
+}
+
+/** What one shape of submenu says about itself. */
+export interface SubmenuDescription {
+    readonly code: string;
+    readonly label: string;
+    /** The places an item standing there may open this shape from. */
+    readonly places: readonly Place[];
+    /** It opens while fewer than this many parts stand above the item; null when no depth closes it. */
+    readonly maxDepth: number | null;
+    /** The fields the item needs besides its own required ones. */
+    readonly requiredFields: readonly string[];
+    readonly placeOfChildren: Place | null;
+    readonly startingChildren: readonly string[];
+}
+
+/** What one kind of reference says about itself; its fields stand beside the one naming its kind. */
+export interface ReferenceDescription {
+    readonly code: string;
+    readonly label: string;
+    readonly fields: readonly FieldDescription[];
+}
+
+/** Everything the kinds of a shop say about themselves. */
+export interface Descriptions {
+    readonly parts: readonly KindDescription[];
+    readonly submenus: readonly SubmenuDescription[];
+    readonly references: readonly ReferenceDescription[];
+}
+
+/** What the kind named `code` says about itself; null for a kind that describes itself as nothing. */
+export const partKind = (descriptions: Descriptions, code: string): KindDescription | null =>
+    descriptions.parts.find((kind) => kind.code === code) ?? null;
+
+/** What the shape of submenu named `code` says about itself; null for one that describes itself as nothing. */
+export const submenuShape = (descriptions: Descriptions, code: string): SubmenuDescription | null =>
+    descriptions.submenus.find((submenu) => submenu.code === code) ?? null;
+
+/** What the kind of reference named `code` says about itself; null for one that describes itself as nothing. */
+export const referenceKind = (descriptions: Descriptions, code: string): ReferenceDescription | null =>
+    descriptions.references.find((reference) => reference.code === code) ?? null;
+
+/** The field of this kind named `name`; null for a field the kind does not describe. */
+export const fieldOf = (kind: KindDescription, name: string): FieldDescription | null =>
+    kind.fields.find((field) => field.name === name) ?? null;
