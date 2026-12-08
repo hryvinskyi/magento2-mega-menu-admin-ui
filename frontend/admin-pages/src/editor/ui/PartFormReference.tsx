@@ -17,14 +17,15 @@ import { useState } from 'preact/hooks';
 import { SelectInput, usePage, type SelectOption } from '@hryvinskyi/admin-ui';
 import { isComplete, isObject } from '../domain/field-values.ts';
 import { referenceKind } from '../domain/kind-descriptions.ts';
-import type { StoredObject } from '../domain/stored-values.ts';
+import { REFERENCE_KIND_FIELD, type StoredObject } from '../domain/stored-values.ts';
 import type { ControlProps } from './PartFormTypes.ts';
 
 export function ReferenceControl({ id, field, value, descriptions, readOnly, onChange, Nested }: ControlProps): JSX.Element {
     const { translator } = usePage();
     const [typed, setTyped] = useState<StoredObject | null>(null);
     const shown = typed ?? (isObject(value) ? value : null);
-    const code = shown !== null && typeof shown['k'] === 'string' ? shown['k'] : '';
+    const held = shown === null ? undefined : shown[REFERENCE_KIND_FIELD];
+    const code = typeof held === 'string' ? held : '';
     const accepted = field.referenceKinds.length > 0 ? field.referenceKinds : descriptions.references.map((one) => one.code);
     const options: SelectOption[] = accepted.map((one) => ({ value: one, label: referenceKind(descriptions, one)?.label ?? one }));
     if (code === '') {
@@ -51,7 +52,7 @@ export function ReferenceControl({ id, field, value, descriptions, readOnly, onC
                 disabled={readOnly}
                 onChange={(chosen) => {
                     if (chosen !== '' && chosen !== code) {
-                        settle({ k: chosen });
+                        settle({ [REFERENCE_KIND_FIELD]: chosen });
                     }
                 }}
             />

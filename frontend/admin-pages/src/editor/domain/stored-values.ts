@@ -12,6 +12,9 @@
  * every other one, which is how a part no form of the screen knows comes back from a save unchanged.
  */
 
+/** The field of a reference that names its kind, as the stored form writes it. */
+export const REFERENCE_KIND_FIELD = 'k';
+
 /** Anything one field of a part may hold. */
 export type StoredValue = string | number | boolean | null | readonly StoredValue[] | StoredObject;
 

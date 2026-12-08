@@ -104,7 +104,7 @@ class EditorPageTest extends AbstractBackendController
                 'storeIds' => $this->at($page, 'data', 'menu', 'storeIds'),
             ]
         );
-        foreach (['load', 'save'] as $endpoint) {
+        foreach (['load', 'save', 'search'] as $endpoint) {
             $address = $this->at($page, 'urls', $endpoint);
             self::assertIsString($address, $endpoint);
             self::assertStringContainsString('/editor/' . $endpoint . '/id/' . $menu->getId() . '/', $address);

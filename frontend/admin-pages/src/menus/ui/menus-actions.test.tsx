@@ -19,6 +19,7 @@ import { answered, mainMenu, menuRow, menusData, noMenuData, URLS, withMenu } fr
 afterEach(cleanup);
 
 const NEW_MENU = 'menus.action.new %1 %2 %3';
+const EDITOR = 'https://admin.test/admin/hryvinskyi_mega_menu/editor/index/key/e1/';
 const IMPORT = 'menus.action.import %1 %2 %3';
 
 const dialog = (): HTMLElement => screen.getByRole('dialog');
@@ -80,6 +81,20 @@ describe('the drawer "New menu"', () => {
         assert.deepEqual(errors, []);
     });
 
+    it('offers "Create and open" when the page has an editor, and goes to the new menu\'s editor once it is created', async () => {
+        const { script, opened } = drawMenus(menusData({ editor: EDITOR }));
+        fireEvent.click(screen.getByRole('button', { name: NEW_MENU }));
+        fireEvent.input(nameInput(), { target: { value: 'Winter sale' } });
+        fireEvent.click(within(dialog()).getByRole('checkbox', { name: 'Polski' }));
+        assert.equal(within(dialog()).queryByRole('button', { name: 'menus.create.submit %1 %2 %3' }), null);
+
+        fireEvent.click(within(dialog()).getByRole('button', { name: 'menus.create.submitOpen %1 %2 %3' }));
+        await waitFor(() => assert.equal(script.requests.length, 1));
+        script.answer(answered(withMenu(menusData({ editor: EDITOR }), menuRow({ id: 7, name: 'Winter sale', code: 'winter-sale' })), { id: 7 }));
+
+        await waitFor(() => assert.deepEqual(opened, [`${EDITOR}?id=7`]));
+    });
+
     it('ties a fault to its field and sends nothing while there is one', () => {
         const { script } = drawMenus(menusData());
         fireEvent.click(screen.getByRole('button', { name: NEW_MENU }));
@@ -132,6 +147,56 @@ describe('the drawer "New menu"', () => {
         script.answer(menusData());
 
         await waitFor(() => assert.deepEqual([disabled(NEW_MENU), disabled(IMPORT)], [false, false]));
+    });
+});
+
+describe('a row of the list', () => {
+    const more = (name: string): HTMLElement => within(rowOf(name)).getByRole('button', { name: `menus.row.more ${name} %2 %3` });
+    const words = (name: string): Element => {
+        const found = rowOf(name).querySelector('.mega-menu-menus__words');
+        assert.ok(found, `the words of the row named ${name}`);
+        return found;
+    };
+
+    it('opens the editor of its menu when it is pressed, and its name is a link to the same address', () => {
+        const { opened } = drawMenus(menusData({ editor: EDITOR }));
+
+        fireEvent.click(words('Main menu'));
+        fireEvent.click(words('Spare menu'));
+
+        assert.deepEqual(opened, [`${EDITOR}?id=1`, `${EDITOR}?id=4`]);
+        const name = screen.getByText('Main menu', { selector: '.mega-menu-menus__name' });
+        assert.equal(name.getAttribute('href'), `${EDITOR}?id=1`);
+    });
+
+    it('opens the editor for an admin who may not change menus, who has no menu of actions in the row', () => {
+        const { opened } = drawMenus(menusData({ editor: EDITOR, may: { change: false } }));
+
+        fireEvent.click(words('Main menu'));
+
+        assert.deepEqual(opened, [`${EDITOR}?id=1`]);
+        assert.equal(within(rowOf('Main menu')).queryByRole('button', { name: /menus\.row\.more/ }), null);
+    });
+
+    it('does not open the editor when the row\'s menu is opened or one of its actions is chosen', () => {
+        const { opened } = drawMenus(menusData({ editor: EDITOR }));
+
+        fireEvent.click(more('Main menu'));
+        fireEvent.click(within(rowOf('Main menu')).getByRole('menu'));
+        fireEvent.click(within(rowOf('Main menu')).getByRole('menuitem', { name: /menus\.row\.rename/ }));
+
+        assert.ok(within(rowOf('Main menu')).getByLabelText('menus.rename.name %1 %2 %3'), 'the action ran');
+        assert.deepEqual(opened, []);
+    });
+
+    it('opens nothing, and does not link its name, while the page has no editor', () => {
+        const { opened } = drawMenus(menusData());
+
+        fireEvent.click(words('Main menu'));
+
+        assert.deepEqual(opened, []);
+        const name = screen.getByText('Main menu', { selector: '.mega-menu-menus__name' });
+        assert.equal(name.closest('a'), null);
     });
 });
 

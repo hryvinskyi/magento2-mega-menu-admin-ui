@@ -17,7 +17,7 @@ import { createLatestRequest, type Logger } from '@hryvinskyi/admin-ui';
 import type { LinkChoice } from '../domain/menu-import.ts';
 import type { MenuRow } from '../domain/model.ts';
 import type { NewMenuForm } from '../domain/new-menu.ts';
-import { deleteMenu, duplicateMenu, saveRename, submitNewMenu, type MenuActionDeps } from '../application/menu-actions.ts';
+import { deleteMenu, duplicateMenu, openEditor, saveRename, submitNewMenu, type MenuActionDeps } from '../application/menu-actions.ts';
 import { chooseImportFile, exportEveryMenu, exportMenu, runImport, type TransferDeps } from '../application/menu-transfers.ts';
 import { reloadMenus } from '../application/menus-state.ts';
 import { openScreen, screenReducer, type MenusScreen } from '../application/menus-screen.ts';
@@ -43,6 +43,8 @@ export interface MenusPageActions {
     closeDrawer(): void;
     changeForm(form: NewMenuForm): void;
     submit(): void;
+    /** Opens the editor of a row's menu. */
+    openEditor(row: MenuRow): void;
     /** Opens a row's menu, or closes the one open (null). */
     toggleMenu(id: number | null): void;
     startRename(id: number): void;
@@ -113,6 +115,7 @@ export function useMenusPage(
             },
             changeForm: (form) => dispatch({ type: 'formChanged', form }),
             submit: () => void submitNewMenu(deps),
+            openEditor: (row) => openEditor(deps, row),
             toggleMenu: (id) => dispatch({ type: 'rowMenu', id }),
             startRename: (id) => dispatch({ type: 'renameOpened', id }),
             typeRename: (name) => dispatch({ type: 'renameTyped', name }),

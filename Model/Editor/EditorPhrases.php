@@ -34,6 +34,12 @@ use Magento\Framework\Phrase;
  *   again is then the only one and loses what is on the screen;
  * - `editor.refused.*`: why the kinds refused a change, one line per reason they give;
  * - `editor.place.*`: what each place a part can stand in is called, which the refusals above name.
+ * - `editor.blocks.*`: the lists of a panel — the columns it holds and the blocks a column holds — what each is called,
+ *   what adding to it and moving a block say, and why a column that still holds blocks is not taken out.
+ * - `editor.add.*`: the drawer a person adds to the menu with — how the search reads while it waits, finds nothing
+ *   or cannot be run, what a result already in the menu says, what each way of adding a result is called, where the
+ *   thing will land, and the heading over the things no search of the shop can find. What each of those things is
+ *   called comes from the kind itself, not from here.
  */
 class EditorPhrases implements PagePhrasesInterface
 {
@@ -42,7 +48,9 @@ class EditorPhrases implements PagePhrasesInterface
      */
     public function getPhrases(): array
     {
-        return $this->rendered(array_merge($this->page(), $this->saving(), $this->refusals()));
+        return $this->rendered(
+            array_merge($this->page(), $this->saving(), $this->refusals(), $this->adding())
+        );
     }
 
     /**
@@ -83,12 +91,18 @@ class EditorPhrases implements PagePhrasesInterface
             'editor.form.pending' => __('To open %1, fill in what it needs first. Nothing changes until then.'),
             'editor.form.titles.storeView' => __('Store view'),
             'editor.form.titles.allStoreViews' => __('All store views'),
-            'editor.form.titles.empty' => __('Left empty, the name of whatever this leads to is shown, where it leads anywhere.'),
+            'editor.form.titles.empty' => __(
+                'Left empty, the name of whatever this leads to is shown, where it leads anywhere.'
+            ),
             'editor.form.titles.other' => __('Code of another store view'),
             'editor.form.titles.add' => __('Add store view'),
-            'editor.form.reference.incomplete' => __('Fill in the rest to apply it. Until then the part keeps what it had.'),
+            'editor.form.reference.incomplete' => __(
+                'Fill in the rest to apply it. Until then the part keeps what it had.'
+            ),
             'editor.form.fixed.notYet' => __('This screen does not edit this yet. It stays as it is.'),
-            'editor.form.fixed.unknown' => __('This screen does not know this kind of field. Its value stays as it is.'),
+            'editor.form.fixed.unknown' => __(
+                'This screen does not know this kind of field. Its value stays as it is.'
+            ),
             'editor.form.records.add' => __('Add an entry'),
             'editor.form.records.remove' => __('Remove'),
             'editor.form.records.empty' => __('Nothing here yet.'),
@@ -168,6 +182,56 @@ class EditorPhrases implements PagePhrasesInterface
             'editor.place.panel' => __('a panel'),
             'editor.place.column' => __('a column'),
             'editor.place.block' => __('a block'),
+            'editor.blocks.title.panel' => __('Columns'),
+            'editor.blocks.title.column' => __('Blocks'),
+            'editor.blocks.note.panel' => __(
+                'These columns are what this item opens. When it opens as tabs, every tab shows the same columns, '
+                . 'repeated for each subcategory the tabs come from.'
+            ),
+            'editor.blocks.empty' => __('Nothing here yet.'),
+            'editor.blocks.add.panel' => __('Add a column'),
+            'editor.blocks.add.column' => __('Add a block'),
+            'editor.blocks.choose' => __('Choose one'),
+            'editor.blocks.numbered' => __('%1 %2'),
+            'editor.blocks.moveTo' => __('Move to the end of'),
+            'editor.blocks.remove' => __('Remove %1'),
+            'editor.blocks.removeEmptyFirst' => __('Take out what it holds first, then it can be taken out.'),
+        ];
+    }
+
+    /**
+     * The drawer a person adds to the menu with
+     *
+     * @return array<string,Phrase>
+     */
+    private function adding(): array
+    {
+        return [
+            'editor.add.open' => __('Add to the menu'),
+            'editor.add.title' => __('Add to the menu'),
+            'editor.add.text' => __(
+                'Search the categories and the pages of this shop, or add an address of your own, a title that only '
+                . 'opens its submenu, or the subcategories of a category.'
+            ),
+            'editor.add.close' => __('Close'),
+            'editor.add.search.label' => __('Search'),
+            'editor.add.search.placeholder' => __('A name of a category or of a page'),
+            'editor.add.search.prompt' => __('Type a name to see what this shop has.'),
+            'editor.add.search.searching' => __('Searching…'),
+            'editor.add.search.none' => __('Nothing of this shop is named like that.'),
+            'editor.add.search.failed' => __('The search could not be run. Try again.'),
+            'editor.add.search.more' => __('Show more'),
+            'editor.add.inMenu' => __('Already in this menu'),
+            'editor.add.way' => __('Add as %1'),
+            'editor.add.added' => __('%1 was added to the menu.'),
+            'editor.add.nowhere' => __('There is nowhere in this menu for that.'),
+            'editor.add.into' => __(
+                'It is added inside %1, or at the end of the bar when nothing of its kind stands there.'
+            ),
+            'editor.add.intoBar' => __('It is added at the end of the bar.'),
+            'editor.add.own.title' => __('Anything else'),
+            'editor.add.own.text' => __('An address of your own, or a title that only opens its submenu.'),
+            'editor.add.own.add' => __('Add'),
         ];
     }
 

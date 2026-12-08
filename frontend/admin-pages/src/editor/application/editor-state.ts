@@ -9,8 +9,9 @@
  * The screen opens on neither a tree nor an empty one — the document carries no tree, so the editor reads the draft
  * through its own endpoint and says so while it waits.
  *
- * Once a draft is on the screen it holds four things and nothing else: the tree as the person has it, which part is
- * selected, the revision the next save must name, and where the saving stands. Everything else is read from those —
+ * Once a draft is on the screen it holds five things and nothing else: the tree as the person has it, which part is
+ * selected, which part's submenu the preview shows, the revision the next save must name, and where the saving
+ * stands. Everything else is read from those —
  * which part the selection names, whether the screen is ahead of the saved draft, whether the saving has stopped —
  * so no second copy of a fact can disagree with the first.
  *
@@ -51,6 +52,8 @@ export interface DraftOnScreen {
     readonly tree: Tree;
     /** The identifier of the selected part; null when none is. */
     readonly selected: string | null;
+    /** The identifier of the part whose submenu the preview is showing; null when it shows none. */
+    readonly previewed: string | null;
     /** The revision the next save must name. */
     readonly revision: number;
     /** The tree's own counter as it stood when the server last accepted a save of it. */
@@ -77,6 +80,8 @@ interface EditorEvents {
     read: { readonly tree: Tree; readonly revision: number };
     unread: { readonly failure: RequestFailure };
     selected: { readonly partId: string | null };
+    /** The preview is showing the submenu of a part, or of none. */
+    previewShows: { readonly partId: string | null };
     changed: { readonly tree: Tree };
     changeRefused: { readonly refusal: Refusal };
     refusalDismissed: Record<never, never>;
@@ -104,6 +109,7 @@ const handlers: { readonly [K in EditorEventType]: (state: EditorState, event: E
         draft: {
             tree: event.tree,
             selected: null,
+            previewed: null,
             revision: event.revision,
             saved: event.tree.revision,
             standing: { kind: 'fresh' },
@@ -112,6 +118,7 @@ const handlers: { readonly [K in EditorEventType]: (state: EditorState, event: E
     }),
     unread: (_state, event) => ({ status: 'failed', failure: event.failure }),
     selected: (state, event) => inDraft(state, (draft) => ({ ...draft, selected: event.partId, refusal: null })),
+    previewShows: (state, event) => inDraft(state, (draft) => ({ ...draft, previewed: event.partId })),
     changed: (state, event) => inDraft(state, (draft) => ({ ...draft, tree: event.tree, refusal: null })),
     changeRefused: (state, event) => inDraft(state, (draft) => ({ ...draft, refusal: event.refusal })),
     refusalDismissed: (state) => inDraft(state, (draft) => ({ ...draft, refusal: null })),

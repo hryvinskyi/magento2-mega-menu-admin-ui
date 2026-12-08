@@ -13,12 +13,13 @@ use Hryvinskyi\AdminSetupWizard\Api\Exception\InvalidWizardRequestException;
 use Magento\Framework\App\RequestInterface;
 
 /**
- * Reads what a request of the editor names: the menu, in the address, and the printed tree and the revision, in the
- * body
+ * Reads what a request of the editor names: the menu, in the address, and in the body the printed tree and the
+ * revision of a save, or the words, the store view and the page of a search
  *
  * A member that is missing or of another type refuses the request with the member's name as its reason, so the
- * endpoint answers 400 and nothing of a save is guessed. Only shapes are checked here: whether the tree reads back
- * and whether the revision is still the draft's are the engine's to say.
+ * endpoint answers 400 and nothing of a save or of a search is guessed. Only shapes are checked here: whether the
+ * tree reads back, whether the revision is still the draft's and whether the shop has the store view are the
+ * engine's to say.
  *
  * The menu travels in the address, as a segment of the path, so that every address the page prints names the menu
  * it was opened for and no body can send a save to another one. An address carries everything as text.
@@ -28,6 +29,10 @@ class EditorRequest
     private const MENU = 'id';
     private const TREE = 'tree';
     private const REVISION = 'revision';
+    private const WORDS = 'words';
+    private const STORE_VIEW = 'storeId';
+    private const PAGE = 'page';
+    private const FIRST_PAGE = 1;
     private const WHOLE_NUMBER = '/^[0-9]+$/D';
 
     /**
@@ -79,6 +84,57 @@ class EditorRequest
         }
 
         return $revision;
+    }
+
+    /**
+     * Read the words a search looks for, as a person typed them
+     *
+     * @param array<mixed> $body
+     * @return string
+     * @throws InvalidWizardRequestException When the body carries no words, or not as text
+     */
+    public function words(array $body): string
+    {
+        $words = $body[self::WORDS] ?? null;
+        if (!is_string($words)) {
+            $this->refuse(self::WORDS);
+        }
+
+        return $words;
+    }
+
+    /**
+     * Read the store view a search is about, whose names and addresses it answers
+     *
+     * @param array<mixed> $body
+     * @return int
+     * @throws InvalidWizardRequestException When the body carries no store view, or not as a whole number
+     */
+    public function storeId(array $body): int
+    {
+        $storeId = $body[self::STORE_VIEW] ?? null;
+        if (!is_int($storeId) || $storeId < 0) {
+            $this->refuse(self::STORE_VIEW);
+        }
+
+        return $storeId;
+    }
+
+    /**
+     * Read the page of the matches a search asks for, counted from the first
+     *
+     * @param array<mixed> $body
+     * @return int
+     * @throws InvalidWizardRequestException When the body carries no page, or one before the first
+     */
+    public function page(array $body): int
+    {
+        $page = $body[self::PAGE] ?? null;
+        if (!is_int($page) || $page < self::FIRST_PAGE) {
+            $this->refuse(self::PAGE);
+        }
+
+        return $page;
     }
 
     /**

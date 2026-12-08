@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenuAdminUi\Test\Unit\Model\Menus;
 
+use Hryvinskyi\AdminUi\Api\Page\AdminRoutesInterface;
 use Hryvinskyi\AdminUi\Api\Page\StoreViewListInterface;
 use Hryvinskyi\Clock\Api\UtcClockInterface;
 use Hryvinskyi\MegaMenuAdminUi\Model\Menus\AdminDates;
@@ -82,6 +83,13 @@ class MenusDocumentTest extends TestCase
      * @var bool
      */
     private bool $mayChange = true;
+
+    /**
+     * The keyed address of the editor the admin's role may open; null when it may not
+     *
+     * @var string|null
+     */
+    private ?string $editor = 'https://admin.test/admin/hryvinskyi_mega_menu/editor/index/key/e1/';
 
     /**
      * Each kind of menu, as its row reads: whether it is live, how far its draft is ahead, where it is placed, and
@@ -426,6 +434,29 @@ class MenusDocumentTest extends TestCase
     }
 
     /**
+     * @return array<string, array{0: string|null}>
+     */
+    public static function editors(): array
+    {
+        return [
+            'an admin who may open the editor is given its keyed address' => [
+                'https://admin.test/admin/hryvinskyi_mega_menu/editor/index/key/e1/',
+            ],
+            'an admin who may not is given none, so the page has nothing to open' => [null],
+        ];
+    }
+
+    #[DataProvider('editors')]
+    public function testTheEditorsAddressIsTheOneTheAdminsRoleMayOpenOrNone(?string $address): void
+    {
+        $this->editor = $address;
+
+        $document = $this->document([$this->menu(MenuInterface::PLACE_HEADER, [self::ENGLISH])]);
+
+        self::assertSame($address, $document['editor']);
+    }
+
+    /**
      * A menu as the repository answers it
      *
      * @param string $place
@@ -557,6 +588,11 @@ class MenusDocumentTest extends TestCase
             fn (string $resource): bool => $resource === 'Hryvinskyi_MegaMenu::menus' && $this->mayChange
         );
 
+        $routes = $this->createStub(AdminRoutesInterface::class);
+        $routes->method('url')->willReturnCallback(
+            fn (string $route): ?string => $route === 'hryvinskyi_mega_menu/editor/index' ? $this->editor : null
+        );
+
         $dates = new AdminDates($this->timezone());
         $storeViews = new StoreViews($this->storeList(), $this->families(), $this->storeManager());
         $switches = new SwitchFacts($dates);
@@ -570,6 +606,7 @@ class MenusDocumentTest extends TestCase
             $switches,
             $storeViews,
             $authorization,
+            $routes,
             $clock
         ))->build();
     }

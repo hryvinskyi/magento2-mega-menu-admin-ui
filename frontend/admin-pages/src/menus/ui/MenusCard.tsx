@@ -16,6 +16,7 @@ import { Button, canRetry, CardFrame, CardState, failureText, useKit, usePage, t
 import type { MenusScreen } from '../application/menus-screen.ts';
 import type { MenusPageState, MenusStatus } from '../application/menus-state.ts';
 import type { MenusPageActions } from './use-menus-page.ts';
+import { editorAddress } from '../domain/editor-address.ts';
 import { countsOf } from '../domain/model.ts';
 import { MenuRow } from './MenuRow.tsx';
 
@@ -97,6 +98,7 @@ export function MenusCard({ screen, canChange, actions, onStart }: MenusCardProp
                         headers={data.headers}
                         focus={screen.row !== null && screen.row.id === row.id ? screen.row : null}
                         canChange={canChange}
+                        editor={editorAddress(data, row.id)}
                         sending={screen.sending}
                         actions={actions}
                     />

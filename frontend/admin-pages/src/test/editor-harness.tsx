@@ -14,7 +14,17 @@ import type { ComponentChildren } from 'preact';
 import { render, type RenderResult } from '@testing-library/preact';
 import { createTranslator, KitProvider, PageProvider, type Kit, type Logger, type Page } from '@hryvinskyi/admin-ui';
 import { parseEditorDocument, type EditorFacts } from '../editor/adapters/editor-document.ts';
-import type { DraftLoading, DraftSaving, FrameFinding, LoadedDraft, PreviewFrames, SaveAnswer } from '../editor/application/ports.ts';
+import { windowMessages } from '../editor/adapters/preview.ts';
+import type {
+    DraftLoading,
+    DraftSaving,
+    FoundPage,
+    FrameFinding,
+    LoadedDraft,
+    PreviewFrames,
+    SaveAnswer,
+    ThingSearching,
+} from '../editor/application/ports.ts';
 import type { Tree } from '../editor/domain/tree.ts';
 import { EditorIsland } from '../editor/ui/EditorIsland.tsx';
 import { DRAFT_REVISION, editorDocument, editorPhrases } from './editor-document-fixtures.ts';
@@ -127,6 +137,9 @@ export function drawEditor(data: unknown): DrawnEditor {
             return new Promise<SaveAnswer>((resolve, reject) => void saving.push({ resolve, reject }));
         },
     };
+    const searching: ThingSearching = {
+        find: (): Promise<FoundPage> => Promise.resolve({ things: [], more: false }),
+    };
     let found: FrameFinding = 'drawn';
     const frames: PreviewFrames = { read: (): FrameFinding => found };
     const time = fakeTime();
@@ -137,7 +150,9 @@ export function drawEditor(data: unknown): DrawnEditor {
                 document={document}
                 loading={loading}
                 saving={writing}
+                searching={searching}
                 frames={frames}
+                messages={windowMessages(window)}
                 timers={time.timers}
                 clock={time.clock}
                 logger={logger}

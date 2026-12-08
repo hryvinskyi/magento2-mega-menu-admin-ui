@@ -17,8 +17,9 @@ import { useEffect, useMemo, useReducer, useRef } from 'preact/hooks';
 import { createLatestRequest, type Logger } from '@hryvinskyi/admin-ui';
 import type { EditorFacts } from '../adapters/editor-document.ts';
 import { createAutosave, type Clock, type Timers } from '../application/autosave.ts';
-import { editorReducer, openEditor, readDraft, type EditorState } from '../application/editor-state.ts';
+import { editorReducer, openEditor, readDraft, type EditorEvent, type EditorState } from '../application/editor-state.ts';
 import type { DraftLoading, DraftSaving } from '../application/ports.ts';
+import type { PreviewSaying, PreviewSayingKind } from '../application/preview-messages.ts';
 import { editDraft, type TreeEdit } from '../application/tree-edits.ts';
 
 const UNREADABLE = 'The menu could not be read.';
@@ -32,10 +33,20 @@ export interface EditorPorts {
     readonly clock: Clock;
 }
 
+/** What each thing the preview says becomes on the screen: clicking a part chooses it, as clicking its row does. */
+const fromThePreview: {
+    readonly [K in PreviewSayingKind]: (saying: PreviewSaying<K>) => EditorEvent;
+} = {
+    partClicked: (saying) => ({ type: 'selected', partId: saying.partId }),
+    submenuShown: (saying) => ({ type: 'previewShows', partId: saying.partId }),
+};
+
 /** What a person can do on the screen. */
 export interface EditorActions {
     /** Selects a part, or nothing. */
     select(partId: string | null): void;
+    /** What a person did in the preview of the draft, which the preview says. */
+    heard(saying: PreviewSaying): void;
     /** Changes the menu; null when the admin may not change it. */
     readonly edit: ((edit: TreeEdit) => void) | null;
     /** Reads the draft again, losing what is on the screen. */
@@ -83,6 +94,8 @@ export function useEditor(facts: EditorFacts, ports: EditorPorts, logger: Logger
 
     const actions = useMemo((): EditorActions => ({
         select: (partId: string | null): void => dispatch({ type: 'selected', partId }),
+        heard: <K extends PreviewSayingKind>(saying: PreviewSaying<K>): void =>
+            dispatch(fromThePreview[saying.kind](saying)),
         edit: autosave === null
             ? null
             : (edit: TreeEdit): void => editDraft(

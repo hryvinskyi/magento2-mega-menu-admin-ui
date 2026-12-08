@@ -11,6 +11,7 @@
  */
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
+import { useState } from 'preact/hooks';
 import { act, cleanup, fireEvent, render, screen, type RenderResult } from '@testing-library/preact';
 import { KitProvider, PageProvider } from '@hryvinskyi/admin-ui';
 import { DRAFT_REVISION, EDITOR_STORES, editorWording } from '../../test/editor-document-fixtures.ts';
@@ -49,10 +50,27 @@ function drawn(previews: readonly StorePreview[] = PREVIEWS): Drawn {
     const time = fakeTime();
     let finding: FrameFinding = 'drawn';
     const frames: PreviewFrames = { read: (): FrameFinding => finding };
+    // Which store view is being looked at belongs to the screen the region stands in, so the test holds it as that
+    // screen does and hands it down.
+    const Screen = ({ draft }: { readonly draft: DraftOnScreen }) => {
+        const [picked, pick] = useState<number | null>(null);
+
+        return (
+            <PreviewRegion
+                previews={previews}
+                stores={EDITOR_STORES}
+                draft={draft}
+                frames={frames}
+                timers={time.timers}
+                picked={picked}
+                onPick={pick}
+            />
+        );
+    };
     const tree = (draft: DraftOnScreen) => (
         <KitProvider kit={testKit()}>
             <PageProvider page={testPage()}>
-                <PreviewRegion previews={previews} stores={EDITOR_STORES} draft={draft} frames={frames} timers={time.timers} />
+                <Screen draft={draft} />
             </PageProvider>
         </KitProvider>
     );

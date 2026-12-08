@@ -16,6 +16,9 @@
  *
  * Reading a tree is one thing and changing it another: an admin who may only look is handed no way to change the
  * menu, so no part can be picked up for them and the key that would pick one up chooses it.
+ *
+ * It also holds where each row is, which is how focus is put back on a part that was carried and how the chosen
+ * part is brought into view wherever it was chosen from.
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { tabAfterKey, type Translator } from '@hryvinskyi/admin-ui';
@@ -93,6 +96,12 @@ export function useTreeGesture(deps: TreeGestureDeps): TreeGesture {
         refocus.current = null;
         element?.focus();
     });
+    // A part is chosen in the tree, in the form, or by a click in the preview, where its row may be out of sight.
+    useEffect(() => {
+        if (selected !== null) {
+            elements.current.get(selected)?.scrollIntoView({ block: 'nearest' });
+        }
+    }, [selected]);
     useEffect(() => (): void => {
         if (drawing.current !== null) {
             clearTimeout(drawing.current);

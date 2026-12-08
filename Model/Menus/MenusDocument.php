@@ -9,7 +9,9 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenuAdminUi\Model\Menus;
 
+use Hryvinskyi\AdminUi\Api\Page\AdminRoutesInterface;
 use Hryvinskyi\Clock\Api\UtcClockInterface;
+use Hryvinskyi\MegaMenuAdminUi\Controller\Adminhtml\Editor\Index as EditorPage;
 use Hryvinskyi\MegaMenuAdminUi\Model\Admin\AdminResources;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\SwitchInterface;
@@ -30,7 +32,8 @@ use Magento\Framework\AuthorizationInterface;
  * - `seeds`: what a new menu can start from, in the order offered, the first recommended; a seed that copies takes
  *   any menu of `menus`;
  * - `may`: whether the admin may change menus;
- * - `editor`: the address of the editor, null while there is none;
+ * - `editor`: the keyed address of the editor a row opens, to which the page appends the menu's `id`; null when the
+ *   admin's role may not open the editor;
  * - `import`: the largest file an import reads, in bytes (`maxBytes`), so the page refuses a larger one before it
  *   reads or sends it.
  *
@@ -55,7 +58,7 @@ use Magento\Framework\AuthorizationInterface;
  *     upcoming: list<UpcomingShape>,
  *     seeds: list<SeedShape>,
  *     may: array{change: bool},
- *     editor: null,
+ *     editor: string|null,
  *     import: array{maxBytes: int}
  * }
  */
@@ -75,6 +78,7 @@ class MenusDocument
      * @param SwitchFacts $switches
      * @param StoreViews $storeViews
      * @param AuthorizationInterface $authorization
+     * @param AdminRoutesInterface $routes The screens the module's pages open, each with the permission that opens it
      * @param UtcClockInterface $clock
      */
     public function __construct(
@@ -86,6 +90,7 @@ class MenusDocument
         private readonly SwitchFacts $switches,
         private readonly StoreViews $storeViews,
         private readonly AuthorizationInterface $authorization,
+        private readonly AdminRoutesInterface $routes,
         private readonly UtcClockInterface $clock
     ) {
     }
@@ -95,6 +100,7 @@ class MenusDocument
      *
      * @return DocumentShape
      * @throws \Magento\Framework\Exception\NoSuchEntityException When a menu was removed while it was read
+     * @throws \InvalidArgumentException When the editor's route is not one the module's pages list
      */
     public function build(): array
     {
@@ -131,7 +137,7 @@ class MenusDocument
             ),
             'seeds' => $this->seeds(),
             'may' => ['change' => $mayChange],
-            'editor' => null,
+            'editor' => $this->routes->url(EditorPage::ROUTE),
             'import' => ['maxBytes' => MenuImportInterface::MAX_BYTES],
         ];
     }

@@ -13,6 +13,7 @@ use Hryvinskyi\AdminUi\Api\Page\KeyedAdminUrlInterface;
 use Hryvinskyi\AdminUi\Api\Page\PageContentInterface;
 use Hryvinskyi\MegaMenuAdminUi\Controller\Adminhtml\Editor\Load;
 use Hryvinskyi\MegaMenuAdminUi\Controller\Adminhtml\Editor\Save;
+use Hryvinskyi\MegaMenuAdminUi\Controller\Adminhtml\Editor\Search;
 use Magento\Framework\App\RequestInterface;
 
 /**
@@ -52,6 +53,7 @@ class EditorPageContent implements PageContentInterface
         return [
             'load' => $this->urls->getUrl(Load::ROUTE, $menu),
             'save' => $this->urls->getUrl(Save::ROUTE, $menu),
+            'search' => $this->urls->getUrl(Search::ROUTE, $menu),
         ];
     }
 

@@ -198,6 +198,14 @@ class MenusIndexTest extends AbstractBackendController
         );
     }
 
+    public function testThePageCarriesTheAddressOfTheEditorSoARowCanOpenIt(): void
+    {
+        $editor = $this->at($this->openPage(), 'data', 'editor');
+
+        self::assertIsString($editor);
+        self::assertStringContainsString('/hryvinskyi_mega_menu/editor/index/', $editor);
+    }
+
     /**
      * Each row of the document as the page lists it, its place reduced to its code and its store views' names
      *

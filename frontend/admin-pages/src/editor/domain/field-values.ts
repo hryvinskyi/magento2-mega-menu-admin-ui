@@ -15,7 +15,7 @@
  */
 import { phrase, type Phrase } from '@hryvinskyi/admin-ui';
 import { referenceKind, type Descriptions, type FieldDescription, type FieldType } from './kind-descriptions.ts';
-import type { StoredObject, StoredValue } from './stored-values.ts';
+import { REFERENCE_KIND_FIELD, type StoredObject, type StoredValue } from './stored-values.ts';
 
 /** The store view code a title is kept under for every store view that has none of its own. */
 export const DEFAULT_STORE_VIEW = '*';
@@ -105,7 +105,7 @@ const wholeByType: { readonly [T in FieldType]: Whole } = {
         typeof value === 'string' && (field.choices.length === 0 || field.choices.some((choice) => choice.value === value)),
     titles: (_descriptions, _field, value) => isObject(value),
     reference: (descriptions, field, value) => {
-        const kind = isObject(value) ? value['k'] : undefined;
+        const kind = isObject(value) ? value[REFERENCE_KIND_FIELD] : undefined;
         if (!isObject(value) || typeof kind !== 'string') {
             return false;
         }

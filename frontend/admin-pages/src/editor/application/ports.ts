@@ -17,6 +17,7 @@
  * each, and a save that fails as a request (nothing came back, the deadline passed) is the fourth thing and rejects.
  * A save is sent once; it is never repeated on its own.
  */
+import type { StoredObject } from '../domain/stored-values.ts';
 import type { Tree } from '../domain/tree.ts';
 
 /** A draft as it was read: its tree, and the revision a save of it must name. */
@@ -66,4 +67,49 @@ export interface FramedPage {
 export interface PreviewFrames {
     /** What a loaded frame shows. */
     read(frame: FramedPage): FrameFinding;
+}
+
+/**
+ * One thing of the shop a menu could link to, as the server found it. The reference is the whole of what goes into
+ * the tree, so a screen adds it without knowing what a reference of that kind holds.
+ */
+export interface FoundThing {
+    /** The code of the kind of reference that found it. */
+    readonly kind: string;
+    /** What that kind reads under. */
+    readonly label: string;
+    readonly reference: StoredObject;
+    /** Its own name in the store view that was searched. */
+    readonly name: string;
+    /** What tells it from another thing of the same name; empty when nothing does. */
+    readonly path: string;
+}
+
+/** One page of what a search found, and whether another page follows it. */
+export interface FoundPage {
+    readonly things: readonly FoundThing[];
+    readonly more: boolean;
+}
+
+export interface ThingSearching {
+    /**
+     * What the shop has whose name holds the words, in one store view, one page at a time; rejects when the answer
+     * is no page of things. How many a page holds is the server's.
+     */
+    find(words: string, storeId: number, page: number, signal: AbortSignal): Promise<FoundPage>;
+}
+
+/** A message another document posted to this page, as the editor is handed one. */
+export interface PostedMessage {
+    /** The origin of the document that posted it. */
+    readonly origin: string;
+    /** The window it was posted from, which is how one frame of this page is told from another. */
+    readonly source: unknown;
+    /** What was posted, unread. */
+    readonly data: unknown;
+}
+
+export interface PreviewMessages {
+    /** Hears every message posted to this page until the function it answers with is called. */
+    listen(heard: (posted: PostedMessage) => void): () => void;
 }

@@ -22,10 +22,11 @@ type Json = Record<string, unknown>;
 /** The menu every fixture here is the editor of. */
 export const MENU_ID = 7;
 
-/** The addresses the page's document gives: reading the draft, and saving it. */
+/** The addresses the page's document gives: reading the draft, saving it, and searching what it may link to. */
 export const EDITOR_URLS = Object.freeze({
     load: `https://admin.test/admin/hryvinskyi_mega_menu/editor/load/id/${MENU_ID}/key/l1/`,
     save: `https://admin.test/admin/hryvinskyi_mega_menu/editor/save/id/${MENU_ID}/key/s1/`,
+    search: `https://admin.test/admin/hryvinskyi_mega_menu/editor/search/id/${MENU_ID}/key/f1/`,
 });
 
 /** The address of one of the page's endpoints, as the page's document answers it. */
@@ -292,6 +293,37 @@ export const EDITOR_PHRASE_KEYS: readonly string[] = Object.freeze([
     'editor.place.panel',
     'editor.place.column',
     'editor.place.block',
+    'editor.blocks.title.panel',
+    'editor.blocks.title.column',
+    'editor.blocks.note.panel',
+    'editor.blocks.empty',
+    'editor.blocks.add.panel',
+    'editor.blocks.add.column',
+    'editor.blocks.choose',
+    'editor.blocks.numbered',
+    'editor.blocks.moveTo',
+    'editor.blocks.remove',
+    'editor.blocks.removeEmptyFirst',
+    'editor.add.open',
+    'editor.add.title',
+    'editor.add.text',
+    'editor.add.close',
+    'editor.add.search.label',
+    'editor.add.search.placeholder',
+    'editor.add.search.prompt',
+    'editor.add.search.searching',
+    'editor.add.search.none',
+    'editor.add.search.failed',
+    'editor.add.search.more',
+    'editor.add.inMenu',
+    'editor.add.way',
+    'editor.add.added',
+    'editor.add.nowhere',
+    'editor.add.into',
+    'editor.add.intoBar',
+    'editor.add.own.title',
+    'editor.add.own.text',
+    'editor.add.own.add',
 ]);
 
 /** A phrase as these tests word it: its key, then its placeholders, so filled values show after the key. */

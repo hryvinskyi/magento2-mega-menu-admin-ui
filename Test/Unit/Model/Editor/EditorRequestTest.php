@@ -16,8 +16,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * A request of the editor that does not name a menu, a printed tree and a revision is refused with the member that
- * is wrong, so nothing of a save is guessed
+ * A request of the editor that does not name a menu, a printed tree and a revision, or the words, the store view and
+ * the page of a search, is refused with the member that is wrong, so nothing of a save or of a search is guessed
  *
  * The menu travels in the address, where everything is text, so a run of digits is the menu of that number and
  * anything else is no menu at all.
@@ -60,6 +60,37 @@ class EditorRequestTest extends TestCase
             $read->tree($body);
 
             return $read->revision($body);
+        }));
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, string}>
+     */
+    public static function badSearches(): array
+    {
+        return [
+            'a body carrying no words' => [['storeId' => 1, 'page' => 1], 'words'],
+            'a body carrying no store view' => [['words' => 'bags', 'page' => 1], 'storeId'],
+            'a body asking for a page before the first one' => [
+                ['words' => 'bags', 'storeId' => 1, 'page' => 0],
+                'page',
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     */
+    #[DataProvider('badSearches')]
+    public function testASearchThatDoesNotHoldIsRefusedWithTheMemberThatIsWrong(array $body, string $member): void
+    {
+        $read = new EditorRequest();
+
+        self::assertSame($member, $this->refusalOf(static function () use ($read, $body): int {
+            $read->words($body);
+            $read->storeId($body);
+
+            return $read->page($body);
         }));
     }
 

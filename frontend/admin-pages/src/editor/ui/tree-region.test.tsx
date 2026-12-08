@@ -91,6 +91,21 @@ describe('choosing a part', () => {
         assert.deepEqual(drawn.selections, ['c']);
     });
 
+    it('is brought into view, so that a part chosen anywhere else is never left off the screen', () => {
+        const brought: string[] = [];
+        const scrollIntoView = Element.prototype.scrollIntoView;
+        Element.prototype.scrollIntoView = function (this: Element): void {
+            brought.push(this.getAttribute('data-part-id') ?? '');
+        };
+        try {
+            draw(threeItems(), { selected: 'c' });
+        } finally {
+            Element.prototype.scrollIntoView = scrollIntoView;
+        }
+
+        assert.deepEqual(brought, ['c']);
+    });
+
     it('is marked on its row, and so is the part the preview shows', () => {
         draw(threeItems(), { selected: 'b', previewed: 'c' });
 

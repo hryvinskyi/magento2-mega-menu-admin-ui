@@ -15,8 +15,10 @@
  *   refusal's code as the reason.
  * - A rename to the name the menu has sends nothing and leaves the rename.
  * - A menu created while the page has an editor is opened there, unless the drawer was closed meanwhile.
+ * - A row opens its menu in the editor when the page has one; otherwise it opens nothing.
  */
-import { addressOf, settle, type RequestFailure } from '@hryvinskyi/admin-ui';
+import { settle, type RequestFailure } from '@hryvinskyi/admin-ui';
+import { editorAddress } from '../domain/editor-address.ts';
 import type { MenuRow, MenusData } from '../domain/model.ts';
 import { checkNewMenu, hasFault, newMenuRequest, NO_FAULTS, type NameFault, type NewMenuFaults } from '../domain/new-menu.ts';
 import { copiedResult, deletedResult, renameCheck, type ActionResult, type RenameCheck, type RenameCheckCode } from '../domain/row-actions.ts';
@@ -95,8 +97,9 @@ export async function submitNewMenu(deps: MenuActionDeps): Promise<void> {
             const result: ActionResult = { code: 'created', name: nameOf(data, id, form.name.trim()) };
             const stillOpen = createDrawerOf(deps.current())?.serial === serial;
             deps.dispatch({ type: 'created', serial, data, result });
-            if (stillOpen && data.editor !== null) {
-                deps.open(addressOf(data.editor, new Map([['id', String(id)]])));
+            const editor = editorAddress(data, id);
+            if (stillOpen && editor !== null) {
+                deps.open(editor);
             }
         },
         refused: (refused) => {
@@ -172,4 +175,13 @@ export function deleteMenu(deps: MenuActionDeps, row: MenuRow): Promise<void> {
         refused: refusedRow(deps),
         failed: failedRow(deps),
     });
+}
+
+/** Opens a menu in the editor; nothing when the page has none to open it in. */
+export function openEditor(deps: MenuActionDeps, row: MenuRow): void {
+    const screen = deps.current();
+    const editor = screen.page.status === 'ready' ? editorAddress(screen.page.data, row.id) : null;
+    if (editor !== null) {
+        deps.open(editor);
+    }
 }

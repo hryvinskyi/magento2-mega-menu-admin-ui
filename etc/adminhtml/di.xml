@@ -84,6 +84,13 @@
         </arguments>
     </type>
 
+    <!-- The Menus document takes the editor's keyed address from the module's screens, so only a role that may open it is given one -->
+    <type name="Hryvinskyi\MegaMenuAdminUi\Model\Menus\MenusDocument">
+        <arguments>
+            <argument name="routes" xsi:type="object">HryvinskyiMegaMenuAdminRoutes</argument>
+        </arguments>
+    </type>
+
     <!--
         The editor page's island: its wording, its document and its built entry. The editor is reached from a row of
         the Menus page rather than from a tab of its own, so it draws the Menus tab as the one it belongs under.

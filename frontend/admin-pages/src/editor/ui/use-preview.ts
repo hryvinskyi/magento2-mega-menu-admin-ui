@@ -15,6 +15,9 @@
  * What the person is told about the page belongs to the frame it was learned from: it is read against the frame's own
  * key, so a frame drawn again starts with nothing said about it, and a frame that never arrives is said not to be
  * shown here once the wait for it is over.
+ *
+ * Which store view is being looked at is the screen's, not this hook's: it is handed in and handed back, because the
+ * drawer that adds to the menu searches the shop in the same store view.
  */
 import { useEffect, useState } from 'preact/hooks';
 import type { Timers } from '../application/autosave.ts';
@@ -54,9 +57,10 @@ export function usePreview(
     previews: readonly StorePreview[],
     draft: DraftOnScreen,
     frames: PreviewFrames,
-    timers: Timers
+    timers: Timers,
+    picked: number | null = null,
+    pick?: (storeId: number) => void
 ): PreviewControls {
-    const [picked, setPicked] = useState<number | null>(null);
     const [drawnFrom, setDrawnFrom] = useState(draft.revision);
     const [settled, setSettled] = useState<Settled | null>(null);
     const chosen = chosenPreview(previews, picked);
@@ -82,7 +86,7 @@ export function usePreview(
 
     return {
         chosen,
-        choose: setPicked,
+        choose: (storeId: number): void => pick?.(storeId),
         frameKey,
         standing: previewStanding(draft, drawnFrom),
         verdict: settled?.frameKey === frameKey ? settled.verdict : 'loading',

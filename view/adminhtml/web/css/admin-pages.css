@@ -246,6 +246,21 @@
     background: var(--hui-accent-bg);
 }
 
+/* A row that opens its menu in the editor: the whole row is pressable, its name is the link. */
+.mega-menu-menus__row[data-openable='true'] {
+    cursor: pointer;
+}
+
+.mega-menu-menus__link {
+    color: var(--hui-ink);
+    text-decoration: none;
+}
+
+.mega-menu-menus__row[data-openable='true']:hover .mega-menu-menus__link,
+.mega-menu-menus__link:focus-visible {
+    text-decoration: underline;
+}
+
 /* Renaming and the question before a delete, under the row's words. */
 .mega-menu-menus__inline {
     padding: 0 22px 16px 72px;
@@ -700,4 +715,129 @@
     padding: 8px 10px;
     border: 1px dashed var(--hui-line);
     border-radius: var(--hui-radius-box);
+}
+
+/* The blocks of a panel under the chosen part's form: a list of columns, a list of blocks in each, and what the chosen part offers. */
+.mega-menu-blocks {
+    display: grid;
+    gap: 14px;
+    margin-top: 16px;
+}
+
+.mega-menu-blocks__list {
+    display: grid;
+    gap: 8px;
+}
+
+.mega-menu-blocks__items {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.mega-menu-blocks__items .mega-menu-blocks__list {
+    margin-top: 6px;
+    padding-left: 12px;
+    border-left: 2px solid var(--hui-line-faint);
+}
+
+.mega-menu-blocks__item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.mega-menu-blocks__controls {
+    display: grid;
+    gap: 10px;
+    justify-items: start;
+    padding-top: 12px;
+    border-top: 1px solid var(--hui-line-faint);
+}
+
+/* The button that opens the drawer things are added to the menu with. */
+.mega-menu-editor__actions {
+    margin: 0 0 12px;
+}
+
+/* The drawer that adds to the menu: the search, its results, and the form for what no search can find. */
+.mega-menu-editor__add {
+    display: grid;
+    gap: 14px;
+}
+
+.mega-menu-editor__add-where {
+    margin: 0;
+    color: var(--hui-muted);
+    font-size: 13px;
+}
+
+.mega-menu-editor__add-results {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.mega-menu-editor__add-result {
+    display: grid;
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid var(--hui-line-faint);
+    border-radius: var(--hui-radius-box);
+}
+
+.mega-menu-editor__add-words {
+    display: grid;
+    gap: 2px;
+}
+
+.mega-menu-editor__add-what,
+.mega-menu-editor__add-path {
+    color: var(--hui-muted);
+    font-size: 13px;
+}
+
+.mega-menu-editor__add-held {
+    justify-self: start;
+    padding: 1px 6px;
+    border-radius: var(--hui-radius-pill);
+    background: var(--hui-subtle);
+    color: var(--hui-muted);
+    font-size: 13px;
+}
+
+.mega-menu-editor__add-ways {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.mega-menu-editor__add-nowhere {
+    color: var(--hui-muted);
+    font-size: 13px;
+}
+
+.mega-menu-editor__add-own {
+    display: grid;
+    gap: 10px;
+    justify-items: start;
+    padding-top: 12px;
+    border-top: 1px solid var(--hui-line-faint);
+}
+
+.mega-menu-editor__add-own-title {
+    margin: 0;
+    font-size: 14px;
+}
+
+.mega-menu-editor__add-own-text {
+    margin: 0;
+    color: var(--hui-muted);
+    font-size: 13px;
 }

@@ -5,8 +5,12 @@
  */
 
 /**
- * The editor of one menu: the module's frame, what the screen says about the saving, and the three regions it is
- * made of — the menu's tree, the selected part's form, and the preview of the saved draft.
+ * The editor of one menu: the module's frame, what the screen says about the saving, the drawer things are added
+ * with, and the three regions it is made of — the menu's tree, the selected part's form, and the preview of the
+ * saved draft.
+ *
+ * Which store view the screen is looking at is the screen's own and not a region's: the preview is drawn for it and
+ * the drawer searches the shop in it, so a person reading one shop's catalogue adds that shop's categories.
  *
  * The screen opens on neither a tree nor an empty one: the page's document says which menu is open, the draft is
  * read through its own endpoint, and until it answers the screen says it is reading. A draft that could not be read
@@ -17,8 +21,9 @@
  * is the screen alone.
  */
 import type { JSX } from 'preact';
-import { useMemo } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import {
+    Button,
     CardState,
     createPageTranslator,
     Notice,
@@ -34,8 +39,11 @@ import {
 import type { EditorDocument, EditorFacts } from '../adapters/editor-document.ts';
 import type { Clock, Timers } from '../application/autosave.ts';
 import { draftOf, selectedPart } from '../application/editor-state.ts';
-import type { DraftLoading, DraftSaving, PreviewFrames } from '../application/ports.ts';
+import type { DraftLoading, DraftSaving, PreviewFrames, PreviewMessages, ThingSearching } from '../application/ports.ts';
+import { chosenPreview } from '../application/preview.ts';
 import { partKind, submenuShape, type Descriptions } from '../domain/kind-descriptions.ts';
+import { AddDrawer } from './AddDrawer.tsx';
+import { BlockRegion } from './BlockRegion.tsx';
 import { EditorStrips } from './EditorStrips.tsx';
 import { FormRegion } from './FormRegion.tsx';
 import { PreviewRegion } from './PreviewRegion.tsx';
@@ -46,8 +54,12 @@ export interface EditorIslandProps {
     readonly document: EditorDocument;
     readonly loading: DraftLoading;
     readonly saving: DraftSaving;
+    /** Looks for what the shop has to link to, for the drawer that adds to the menu. */
+    readonly searching: ThingSearching;
     /** Reads what a preview frame shows once it has loaded. */
     readonly frames: PreviewFrames;
+    /** The messages posted to the page, which is how the render in the preview speaks to the screen. */
+    readonly messages?: PreviewMessages | null | undefined;
     readonly timers: Timers;
     readonly clock: Clock;
     readonly logger: Logger;
@@ -58,7 +70,9 @@ interface EditorScreenProps {
     readonly facts: EditorFacts;
     readonly ports: EditorPorts;
     readonly stores: readonly StoreView[];
+    readonly searching: ThingSearching;
     readonly frames: PreviewFrames;
+    readonly messages: PreviewMessages | null;
     readonly logger: Logger;
 }
 
@@ -66,12 +80,24 @@ interface EditorScreenProps {
 const labelled = (descriptions: Descriptions) => (code: string): string =>
     partKind(descriptions, code)?.label ?? submenuShape(descriptions, code)?.label ?? code;
 
-function EditorScreen({ shell, facts, ports, stores, frames, logger }: EditorScreenProps): JSX.Element {
+const ADD = 'mega-menu-editor-add';
+
+function EditorScreen(props: EditorScreenProps): JSX.Element {
+    const { shell, facts, ports, stores, searching, frames, messages, logger } = props;
     const { state, actions } = useEditor(facts, ports, logger);
     const { translator } = usePage();
     const { t } = translator;
     const draft = draftOf(state);
     const edit = actions.edit;
+    const listening = useMemo(
+        () => (messages === null ? null : { messages, said: actions.heard }),
+        [messages, actions]
+    );
+    // The store view the screen is looking at: the preview is drawn for it and the drawer searches in it, so the
+    // catalogue's names and addresses are one shop's wherever they are read.
+    const [picked, pickStore] = useState<number | null>(null);
+    const [adding, setAdding] = useState(false);
+    const lookingAt = chosenPreview(facts.previews, picked)?.storeId ?? facts.menu.storeIds[0] ?? null;
 
     return (
         <PageShell shell={shell} icon="menu_open">
@@ -101,11 +127,33 @@ function EditorScreen({ shell, facts, ports, stores, frames, logger }: EditorScr
                                 onDismissRefusal={actions.dismissRefusal}
                             />
                         ) : null}
+                        {edit === null ? null : (
+                            <p class="mega-menu-editor__actions">
+                                <Button id={ADD} variant="primary" icon="add" onClick={() => setAdding(true)}>
+                                    {t('editor.add.open')}
+                                </Button>
+                            </p>
+                        )}
+                        {adding && edit !== null ? (
+                            <AddDrawer
+                                tree={draft.tree}
+                                descriptions={facts.descriptions}
+                                selected={draft.selected}
+                                storeId={lookingAt}
+                                searching={searching}
+                                timers={ports.timers}
+                                onAdd={edit}
+                                onClose={() => setAdding(false)}
+                                returnFocusId={ADD}
+                                logger={logger}
+                            />
+                        ) : null}
                         <div class="mega-menu-editor">
                             <TreeRegion
                                 tree={draft.tree}
                                 descriptions={facts.descriptions}
                                 selected={draft.selected}
+                                previewed={draft.previewed}
                                 onSelect={actions.select}
                                 onEdit={edit}
                             />
@@ -114,13 +162,24 @@ function EditorScreen({ shell, facts, ports, stores, frames, logger }: EditorScr
                                 descriptions={facts.descriptions}
                                 parts={draft.tree.parts}
                                 onField={edit === null ? null : (change) => edit({ kind: 'setField', change })}
-                            />
+                            >
+                                <BlockRegion
+                                    part={selectedPart(draft)}
+                                    descriptions={facts.descriptions}
+                                    parts={draft.tree.parts}
+                                    onSelect={actions.select}
+                                    onEdit={edit}
+                                />
+                            </FormRegion>
                             <PreviewRegion
                                 previews={facts.previews}
                                 stores={stores}
                                 draft={draft}
                                 frames={frames}
                                 timers={ports.timers}
+                                listening={listening}
+                                picked={picked}
+                                onPick={pickStore}
                             />
                         </div>
                     </>
@@ -130,7 +189,9 @@ function EditorScreen({ shell, facts, ports, stores, frames, logger }: EditorScr
     );
 }
 
-export function EditorIsland({ document, loading, saving, frames, timers, clock, logger }: EditorIslandProps): JSX.Element {
+export function EditorIsland(
+    { document, loading, saving, searching, frames, messages, timers, clock, logger }: EditorIslandProps
+): JSX.Element {
     const { locale } = useKit();
     const page = useMemo(() => ({
         translator: createPageTranslator(locale, document.phrases, logger),
@@ -145,7 +206,9 @@ export function EditorIsland({ document, loading, saving, frames, timers, clock,
                 facts={document.data}
                 ports={ports}
                 stores={document.stores}
+                searching={searching}
                 frames={frames}
+                messages={messages ?? null}
                 logger={logger}
             />
         </PageProvider>

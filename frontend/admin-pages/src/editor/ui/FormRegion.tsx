@@ -12,7 +12,7 @@
  * part keeps every field it arrived with. Setting a field is the one thing this region does to the menu, and it is
  * nothing at all for an admin who may only look.
  */
-import type { JSX } from 'preact';
+import type { ComponentChildren, JSX } from 'preact';
 import { usePage } from '@hryvinskyi/admin-ui';
 import { partKind, type Descriptions } from '../domain/kind-descriptions.ts';
 import type { FieldChange } from '../domain/tree-moves.ts';
@@ -28,6 +28,8 @@ export interface FormRegionProps {
     readonly parts?: readonly Part[] | undefined;
     /** Sets one field of a part; null when the admin may not change the menu. */
     readonly onField: ((change: FieldChange) => void) | null;
+    /** What stands under the form inside the region: whatever else the chosen part offers. */
+    readonly children?: ComponentChildren;
 }
 
 const HEADING = 'mega-menu-editor-form-title';
@@ -55,6 +57,7 @@ export function FormRegion(props: FormRegionProps): JSX.Element {
                     onField={props.onField}
                 />
             )}
+            {props.children}
         </section>
     );
 }

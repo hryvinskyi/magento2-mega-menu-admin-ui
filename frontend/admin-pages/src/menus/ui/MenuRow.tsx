@@ -14,6 +14,10 @@
  * offered when the document says this menu allows it — and the row is marked while something happens in it. Renaming
  * happens in the row, under it: the name, Rename (offered for a new name only) and Cancel; deleting asks there first,
  * with what deleting this menu does. Escape leaves a rename and a question, and the focus goes back to the row's menu.
+ *
+ * The row opens its menu in the editor, for an admin who may only read as much as for one who may change: its name is
+ * the link, and pressing anywhere else on the row goes to the same address. A press on a control of the row — a link,
+ * a button, an open menu — is that control's own and opens nothing more. With no editor to open the row is plain text.
  */
 import type { JSX } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
@@ -24,6 +28,11 @@ import { deleteLine, nameFaultLine } from './menu-sentences.ts';
 import { FieldFault, faultId } from './FieldFault.tsx';
 import { barLine, metaLine, whereLine } from './row-lines.ts';
 import type { MenusPageActions } from './use-menus-page.ts';
+
+/** What inside a row answers a press by itself, so the row does not open the editor on top of it. */
+const CONTROLS = 'a, button, input, select, textarea, [role="menu"]';
+
+const isControl = (target: EventTarget | null): boolean => target instanceof Element && target.closest(CONTROLS) !== null;
 
 const PLACE_ICONS = { header: 'menu_open', manual: 'widgets' } as const satisfies Readonly<Record<PlaceCode, string>>;
 
@@ -173,11 +182,13 @@ export interface MenuRowProps {
     readonly focus: RowFocus | null;
     /** Whether the admin may change menus: the row's menu is offered. */
     readonly canChange: boolean;
+    /** Where the row's menu is edited; null while the page has no editor to open. */
+    readonly editor: string | null;
     readonly sending: boolean;
     readonly actions: MenusPageActions;
 }
 
-export function MenuRow({ row, headers, focus, canChange, sending, actions }: MenuRowProps): JSX.Element {
+export function MenuRow({ row, headers, focus, canChange, editor, sending, actions }: MenuRowProps): JSX.Element {
     const { translator } = usePage();
     const { t, tn } = translator;
     const entries: readonly MenuAction[] = canChange
@@ -191,11 +202,21 @@ export function MenuRow({ row, headers, focus, canChange, sending, actions }: Me
         : [];
     return (
         <li class="mega-menu-menus__item" data-active={focus === null ? undefined : 'true'}>
-            <div class="mega-menu-menus__row">
+            <div
+                class="mega-menu-menus__row"
+                data-openable={editor === null ? undefined : 'true'}
+                onClick={(event) => {
+                    if (!isControl(event.target)) {
+                        actions.openEditor(row);
+                    }
+                }}
+            >
                 <span class="mega-menu-menus__tile"><Icon name={PLACE_ICONS[row.place.code]} size={20} /></span>
                 <span class="mega-menu-menus__words">
                     <span class="mega-menu-menus__title">
-                        <span class="mega-menu-menus__name">{row.name}</span>
+                        {editor === null
+                            ? <span class="mega-menu-menus__name">{row.name}</span>
+                            : <a class="mega-menu-menus__name mega-menu-menus__link" href={editor}>{row.name}</a>}
                         <Badge variant="code">{row.code}</Badge>
                         <Badge variant={row.live ? 'on' : 'off'}>{t(row.live ? 'menus.row.live' : 'menus.row.draft')}</Badge>
                         {row.changes === 0 ? null : <Badge variant="warn">{tn('menus.row.changes', row.changes)}</Badge>}
