@@ -19,7 +19,15 @@ import {
     editorData,
     offeredValue,
 } from '../../test/editor-document-fixtures.ts';
-import { fieldOf, partKind, type Descriptions, type FieldDescription, type KindDescription } from '../domain/kind-descriptions.ts';
+import {
+    fieldOf,
+    glyphOf,
+    groupOf,
+    partKind,
+    type Descriptions,
+    type FieldDescription,
+    type KindDescription,
+} from '../domain/kind-descriptions.ts';
 import { parseDescriptions } from './described-kinds.ts';
 
 /** The place a member of the document stands, as the kit's readers name it. */
@@ -157,4 +165,37 @@ describe('a document that is no description', () => {
             );
         });
     }
+});
+
+describe('the glyph a kind is drawn with and the section each field stands in', () => {
+    it('are read from the document, in the order the kind lists its fields', () => {
+        const described = parseDescriptions(editorData({
+            partKinds: [describedKind({
+                code: 'item',
+                icon: 'label',
+                fields: [
+                    describedField({ name: 't', type: 'titles', group: 'Title and link' }),
+                    describedField({ name: 'link', type: 'reference', group: 'Title and link' }),
+                    describedField({ name: 'badge', group: 'Emphasis' }),
+                    describedField({ name: 'cond', type: 'rule', group: 'Display' }),
+                ],
+            })],
+        }), '$');
+        const item = partKind(described, 'item');
+
+        assert.ok(item !== null, 'the shop has a kind "item"');
+        assert.equal(glyphOf(item), 'label');
+        assert.deepEqual(
+            item.fields.map((one) => groupOf(one)),
+            ['Title and link', 'Title and link', 'Emphasis', 'Display'],
+        );
+    });
+
+    it('are an empty glyph and one unnamed section for a document that carries neither', () => {
+        const item = kind('item');
+
+        assert.equal(glyphOf(item), '', 'a kind the engine describes without a glyph');
+        assert.deepEqual(item.fields.map((one) => groupOf(one)), item.fields.map(() => ''));
+        assert.ok(item.fields.length > 0, 'the kind has fields to stand in that section');
+    });
 });

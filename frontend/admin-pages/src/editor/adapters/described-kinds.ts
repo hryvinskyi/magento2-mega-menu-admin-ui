@@ -18,6 +18,8 @@
  *
  * - a field whose type this screen cannot draw is left out, and so is everything inside it, so a part of that kind
  *   still opens and keeps every field it arrived with;
+ * - a glyph or a section the document does not carry is read as none, so a shop whose engine is older than this
+ *   screen draws its parts without glyphs and its fields in one unnamed section;
  * - a place this screen does not know is left out of the places a kind stands in, which can only ever make the
  *   screen offer less than the engine allows;
  * - the kinds of reference a field takes are the engine's own names and are carried whole, since a field the screen
@@ -54,6 +56,15 @@ import { readStored, type StoredObject, type StoredValue } from '../domain/store
 /** Where a field of the kind itself stands: inside no record. */
 const OWN = '';
 
+/**
+ * A text the document may not carry at all, as the empty one it then means.
+ *
+ * An engine older than this screen says nothing of the glyph a kind is drawn with, nor of the sections a kind puts
+ * its fields in. Both read as the empty text, which is a kind with no glyph of its own and one unnamed section, so
+ * such a shop is still edited rather than refused.
+ */
+const told = (value: unknown, path: string): string => (value === undefined ? '' : text(value, path));
+
 /** One field of a kind, with the record it stands inside and without the fields and values that stand under it. */
 interface FieldRow {
     readonly inside: string;
@@ -83,6 +94,7 @@ function fieldRow(value: unknown, path: string): FieldRow | null {
         field: {
             name: filledText(fields['name'], at(path, 'name')),
             label: text(fields['label'], at(path, 'label')),
+            group: told(fields['group'], at(path, 'group')),
             type,
             required: bool(fields['required'], at(path, 'required')),
             maxLength: nullable(fields['maxLength'], at(path, 'maxLength'), wholeNumber),
@@ -174,6 +186,7 @@ function partKind(value: unknown, path: string): KindDescription {
     return {
         code: filledText(fields['code'], at(path, 'code')),
         label: text(fields['label'], at(path, 'label')),
+        icon: told(fields['icon'], at(path, 'icon')),
         fields: describedFields(fields, path),
         places: places(fields['places'], at(path, 'places')),
         placeOfChildren: placeOfChildren(fields['placeOfChildren'], at(path, 'placeOfChildren')),

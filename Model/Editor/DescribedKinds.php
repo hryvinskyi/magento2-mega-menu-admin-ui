@@ -27,7 +27,8 @@ use Hryvinskyi\MegaMenuApi\Api\Tree\Place;
  *
  * - the **fields** of a kind are one list, each field saying in `in` the record it stands inside — empty for a
  *   field of the kind itself, `pic` for a field of the record `pic`, `pic.inner` for a field of the record `inner`
- *   of that record. A record nested however deeply has a place of its own in that one list;
+ *   of that record — and in `group` the section of the form it stands in. A record nested however deeply has a
+ *   place of its own in that one list;
  * - the **values a field offers** are a list of their own, each naming the field it belongs to by the same `in` and
  *   its name, in the order the field offers them. They are kept apart from the field so that a value which reads
  *   like a number stays a value rather than becoming the key of an object, which no order can be trusted of.
@@ -40,6 +41,7 @@ use Hryvinskyi\MegaMenuApi\Api\Tree\Place;
  *     in: string,
  *     name: string,
  *     label: string,
+ *     group: string,
  *     type: string,
  *     required: bool,
  *     maxLength: int|null,
@@ -52,6 +54,7 @@ use Hryvinskyi\MegaMenuApi\Api\Tree\Place;
  * @phpstan-type KindShape array{
  *     code: string,
  *     label: string,
+ *     icon: string,
  *     places: list<string>,
  *     placeOfChildren: string|null,
  *     submenuField: string|null,
@@ -102,6 +105,7 @@ class DescribedKinds
             fn (KindDescriptionInterface $kind): array => [
                 'code' => $kind->getCode(),
                 'label' => $kind->getLabel(),
+                'icon' => $kind->getIcon(),
                 'places' => $this->places($kind->getPlaces()),
                 'placeOfChildren' => $kind->getPlaceOfChildren()?->value,
                 'submenuField' => $kind->getSubmenuField(),
@@ -168,6 +172,7 @@ class DescribedKinds
                 'in' => $in,
                 'name' => $field->getName(),
                 'label' => $field->getLabel(),
+                'group' => $field->getGroup(),
                 'type' => $field->getType()->value,
                 'required' => $field->isRequired(),
                 'maxLength' => $field->getMaxLength(),

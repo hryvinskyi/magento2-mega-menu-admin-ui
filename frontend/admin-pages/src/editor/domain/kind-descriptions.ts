@@ -69,6 +69,11 @@ export interface FieldDescription {
     readonly name: string;
     readonly label: string;
     readonly type: FieldType;
+    /**
+     * The wording of the section of the part's form this field stands in; empty for the section with no heading.
+     * Absent from the description of an engine older than this screen, which says nothing of sections at all.
+     */
+    readonly group?: string;
     readonly required: boolean;
     readonly maxLength: number | null;
     readonly minimum: number | null;
@@ -83,6 +88,11 @@ export interface FieldDescription {
 export interface KindDescription {
     readonly code: string;
     readonly label: string;
+    /**
+     * The name of the glyph a part of this kind is drawn with; empty for a kind with none of its own. Absent from
+     * the description of an engine older than this screen, which names no glyph at all.
+     */
+    readonly icon?: string;
     readonly fields: readonly FieldDescription[];
     /** The places a part of this kind may stand in. */
     readonly places: readonly Place[];
@@ -134,6 +144,19 @@ export const submenuShape = (descriptions: Descriptions, code: string): SubmenuD
 /** What the kind of reference named `code` says about itself; null for one that describes itself as nothing. */
 export const referenceKind = (descriptions: Descriptions, code: string): ReferenceDescription | null =>
     descriptions.references.find((reference) => reference.code === code) ?? null;
+
+/**
+ * The glyph a part of this kind is drawn with, empty where it has none: a kind that names none, and a kind an
+ * engine older than this screen described, which named no glyph for any kind.
+ */
+export const glyphOf = (kind: KindDescription): string => kind.icon ?? '';
+
+/**
+ * The section of a part's form this field stands in, empty for the section a screen prints with no heading: a
+ * field that names none, a field inside a record, and every field of an engine older than this screen, which put
+ * the fields of a kind in no sections at all.
+ */
+export const groupOf = (field: FieldDescription): string => field.group ?? '';
 
 /** The field of this kind named `name`; null for a field the kind does not describe. */
 export const fieldOf = (kind: KindDescription, name: string): FieldDescription | null =>

@@ -158,20 +158,22 @@ class EditorDocumentTest extends TestCase
                 'item',
                 'Item',
                 [
-                    $this->field('t', 'Title', FieldType::Titles),
+                    $this->field('t', 'Title', FieldType::Titles, group: 'Title and link'),
                     $this->field(
                         'link',
                         'Leads to',
                         FieldType::Reference,
                         required: true,
-                        accepts: ['cat', 'url']
+                        accepts: ['cat', 'url'],
+                        group: 'Title and link'
                     ),
-                    $this->field('badge', 'Badge', FieldType::Text, maxLength: 40),
+                    $this->field('badge', 'Badge', FieldType::Text, maxLength: 40, group: 'Emphasis'),
                 ],
                 [Place::TopLevel, Place::Dropdown],
                 submenuField: 'sub',
                 startingValues: ['sub' => 'none'],
-                startingChildren: ['col']
+                startingChildren: ['col'],
+                icon: 'label'
             ),
         ];
 
@@ -181,6 +183,7 @@ class EditorDocumentTest extends TestCase
             [
                 'code' => 'item',
                 'label' => 'Item',
+                'icon' => 'label',
                 'places' => ['top', 'dropdown'],
                 'placeOfChildren' => null,
                 'submenuField' => 'sub',
@@ -191,6 +194,7 @@ class EditorDocumentTest extends TestCase
                         'in' => '',
                         'name' => 't',
                         'label' => 'Title',
+                        'group' => 'Title and link',
                         'type' => 'titles',
                         'required' => false,
                         'maxLength' => null,
@@ -203,6 +207,7 @@ class EditorDocumentTest extends TestCase
                         'in' => '',
                         'name' => 'link',
                         'label' => 'Leads to',
+                        'group' => 'Title and link',
                         'type' => 'reference',
                         'required' => true,
                         'maxLength' => null,
@@ -215,6 +220,7 @@ class EditorDocumentTest extends TestCase
                         'in' => '',
                         'name' => 'badge',
                         'label' => 'Badge',
+                        'group' => 'Emphasis',
                         'type' => 'text',
                         'required' => false,
                         'maxLength' => 40,
@@ -482,6 +488,7 @@ class EditorDocumentTest extends TestCase
      * @param string|null $submenuField
      * @param array<string, mixed> $startingValues
      * @param list<string> $startingChildren
+     * @param string $icon The glyph a screen draws a part of the kind with
      * @return KindDescriptionInterface
      */
     private function kind(
@@ -492,11 +499,13 @@ class EditorDocumentTest extends TestCase
         ?Place $placeOfChildren = null,
         ?string $submenuField = null,
         array $startingValues = [],
-        array $startingChildren = []
+        array $startingChildren = [],
+        string $icon = ''
     ): KindDescriptionInterface {
         $kind = $this->createStub(KindDescriptionInterface::class);
         $kind->method('getCode')->willReturn($code);
         $kind->method('getLabel')->willReturn($label);
+        $kind->method('getIcon')->willReturn($icon);
         $kind->method('getFields')->willReturn($fields);
         $kind->method('getPlaces')->willReturn($places);
         $kind->method('getPlaceOfChildren')->willReturn($placeOfChildren);
@@ -566,6 +575,7 @@ class EditorDocumentTest extends TestCase
      * @param list<string> $accepts
      * @param list<FieldDescriptionInterface> $fields
      * @param string|null $keyField
+     * @param string $group The section of a part's form the field stands in
      * @return FieldDescriptionInterface
      */
     private function field(
@@ -579,11 +589,13 @@ class EditorDocumentTest extends TestCase
         array $choices = [],
         array $accepts = [],
         array $fields = [],
-        ?string $keyField = null
+        ?string $keyField = null,
+        string $group = ''
     ): FieldDescriptionInterface {
         $field = $this->createStub(FieldDescriptionInterface::class);
         $field->method('getName')->willReturn($name);
         $field->method('getLabel')->willReturn($label);
+        $field->method('getGroup')->willReturn($group);
         $field->method('getType')->willReturn($type);
         $field->method('isRequired')->willReturn($required);
         $field->method('getMaxLength')->willReturn($maxLength);
