@@ -258,3 +258,8 @@
 "Developer","Developer"
 "Log Publishing and Switching","Log Publishing and Switching"
 "Writes each publish and each scheduled switch to var/log/mega_menu.log, with the cache tags it cleared.","Writes each publish and each scheduled switch to var/log/mega_menu.log, with the cache tags it cleared."
+"Loading the menu…","Loading the menu…"
+"The menu could not be loaded. Reload the page to try again.","The menu could not be loaded. Reload the page to try again."
+"The menu could not be loaded","The menu could not be loaded"
+"The storefront is not affected: it keeps showing the menu as it was last published.","The storefront is not affected: it keeps showing the menu as it was last published."
+"You may see this menu but not change it. Nothing on this screen is saved.","You may see this menu but not change it. Nothing on this screen is saved."

@@ -13,6 +13,7 @@
         <arguments>
             <argument name="resources" xsi:type="array">
                 <item name="hryvinskyi_mega_menu/menus/index" xsi:type="const">Hryvinskyi\MegaMenuAdminUi\Model\Admin\AdminResources::VIEW</item>
+                <item name="hryvinskyi_mega_menu/editor/index" xsi:type="const">Hryvinskyi\MegaMenuAdminUi\Model\Admin\AdminResources::VIEW</item>
                 <item name="adminhtml/system_config/edit" xsi:type="const">Hryvinskyi\MegaMenuAdminUi\Model\Admin\AdminResources::CONFIG</item>
             </argument>
         </arguments>
@@ -80,6 +81,25 @@
     <type name="Hryvinskyi\MegaMenuAdminUi\Controller\Adminhtml\Menus\Index">
         <arguments>
             <argument name="island" xsi:type="object">HryvinskyiMegaMenuMenusIsland</argument>
+        </arguments>
+    </type>
+
+    <!--
+        The editor page's island: its wording, its document and its built entry. The editor is reached from a row of
+        the Menus page rather than from a tab of its own, so it draws the Menus tab as the one it belongs under.
+    -->
+    <virtualType name="HryvinskyiMegaMenuEditorIsland" type="HryvinskyiMegaMenuPageIsland">
+        <arguments>
+            <argument name="phrases" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Editor\EditorPhrases</argument>
+            <argument name="content" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Editor\EditorPageContent</argument>
+            <argument name="name" xsi:type="string">mega-menu-editor</argument>
+            <argument name="entry" xsi:type="string">Hryvinskyi_MegaMenuAdminUi::js/admin-pages/editor.js</argument>
+            <argument name="page" xsi:type="string">menus</argument>
+        </arguments>
+    </virtualType>
+    <type name="Hryvinskyi\MegaMenuAdminUi\Controller\Adminhtml\Editor\Index">
+        <arguments>
+            <argument name="island" xsi:type="object">HryvinskyiMegaMenuEditorIsland</argument>
         </arguments>
     </type>
 

@@ -11,6 +11,7 @@ namespace Hryvinskyi\MegaMenuAdminUi\Test\Integration\Controller\Adminhtml\Menus
 
 use Hryvinskyi\Clock\Test\Integration\Fixture\FixedUtcTime;
 use Hryvinskyi\MegaMenuAdminUi\Test\Integration\Fixture\AsksAsTheMenusPage;
+use Hryvinskyi\MegaMenuAdminUi\Test\Integration\Fixture\ReadsAnIslandPage;
 use Hryvinskyi\MegaMenuAdminUi\Test\Integration\Fixture\ShopMenus;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
 use Magento\Framework\App\Request\Http as HttpRequest;
@@ -32,6 +33,7 @@ use Magento\TestFramework\TestCase\AbstractBackendController;
 class MenusIndexTest extends AbstractBackendController
 {
     use AsksAsTheMenusPage;
+    use ReadsAnIslandPage;
 
     private const PAGE = 'backend/hryvinskyi_mega_menu/menus/index';
     private const ISLAND = 'mega-menu-menus';
@@ -238,19 +240,9 @@ class MenusIndexTest extends AbstractBackendController
         $response = $this->httpResponse();
         $html = (string) $response->getBody();
         self::assertSame(200, $response->getHttpResponseCode());
-        $xpath = $this->parse($html);
-        $root = $this->element($xpath, '//div[@data-role="' . self::ISLAND . '"]');
-        self::assertStringContainsString('mega-menu-page', $root->getAttribute('class'));
-        self::assertNotSame('', $root->getAttribute('data-failed-text'));
         self::assertStringContainsString('Hryvinskyi_MegaMenuAdminUi/js/admin-pages/menus', $html);
-        $document = json_decode(
-            $this->element($xpath, '//script[@data-role="' . self::ISLAND . '-config"]')->textContent,
-            true
-        );
-        $page = $this->at($document, 'page');
-        self::assertIsArray($page);
 
-        return $page;
+        return $this->islandPage($html, self::ISLAND);
     }
 
     /**
@@ -271,35 +263,5 @@ class MenusIndexTest extends AbstractBackendController
             ],
             $nav
         ));
-    }
-
-    /**
-     * @param string $html
-     * @return \DOMXPath
-     */
-    private function parse(string $html): \DOMXPath
-    {
-        $document = new \DOMDocument();
-        $errors = libxml_use_internal_errors(true);
-        $document->loadHTML($html);
-        libxml_clear_errors();
-        libxml_use_internal_errors($errors);
-
-        return new \DOMXPath($document);
-    }
-
-    /**
-     * @param \DOMXPath $xpath
-     * @param string $query
-     * @return \DOMElement
-     */
-    private function element(\DOMXPath $xpath, string $query): \DOMElement
-    {
-        $nodes = $xpath->query($query);
-        self::assertInstanceOf(\DOMNodeList::class, $nodes);
-        $node = $nodes->item(0);
-        self::assertInstanceOf(\DOMElement::class, $node, $query);
-
-        return $node;
     }
 }
