@@ -7,7 +7,8 @@
 /**
  * The editor page's document: the module's frame, the page's phrases, the addresses of the two endpoints of the menu
  * being edited (`load`, `save`), and the page's own facts — which menu is open, which draft of it is edited with the
- * revision a save must name, whether this admin may change it, and what every kind of the shop says about itself.
+ * revision a save must name, whether this admin may change it, what every kind of the shop says about itself, and the
+ * signed address of the preview for each store view the menu serves.
  *
  * Every field is read, nothing is cast: the first wrong one stops the read with the place of it, and the page shows
  * its own failure line rather than a screen that saves against a revision nobody answered. Whether the admin may
@@ -15,6 +16,7 @@
  * again, so nothing here decides anything.
  */
 import { at, bool, filledText, items, parsePageDocument, record, text, wholeNumber, type PageDocument } from '@hryvinskyi/admin-ui';
+import type { StorePreview } from '../application/preview.ts';
 import type { Descriptions } from '../domain/kind-descriptions.ts';
 import { parseDescriptions } from './described-kinds.ts';
 
@@ -43,6 +45,8 @@ export interface EditorFacts {
     /** Whether this admin may change the menu. */
     readonly mayChange: boolean;
     readonly descriptions: Descriptions;
+    /** The signed address of the preview for each store view the menu serves; none when the shop has no preview. */
+    readonly previews: readonly StorePreview[];
 }
 
 export type EditorDocument = PageDocument<EditorEndpointName, never, EditorFacts>;
@@ -70,6 +74,15 @@ const editorDraft = (value: unknown, path: string): EditorDraft => {
 /** Whether the admin may change the menu, as the document says it. */
 const mayChange = (value: unknown, path: string): boolean => bool(record(value, path)['change'], at(path, 'change'));
 
+const storePreview = (value: unknown, path: string): StorePreview => {
+    const fields = record(value, path);
+
+    return {
+        storeId: wholeNumber(fields['storeId'], at(path, 'storeId')),
+        address: filledText(fields['address'], at(path, 'address')),
+    };
+};
+
 export function parseEditorFacts(value: unknown, path: string): EditorFacts {
     const fields = record(value, path);
 
@@ -78,6 +91,7 @@ export function parseEditorFacts(value: unknown, path: string): EditorFacts {
         draft: editorDraft(fields['draft'], at(path, 'draft')),
         mayChange: mayChange(fields['may'], at(path, 'may')),
         descriptions: parseDescriptions(value, path),
+        previews: items(fields['previews'], at(path, 'previews'), storePreview),
     };
 }
 

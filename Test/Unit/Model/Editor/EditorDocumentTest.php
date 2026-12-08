@@ -12,6 +12,8 @@ namespace Hryvinskyi\MegaMenuAdminUi\Test\Unit\Model\Editor;
 use Hryvinskyi\AdminUi\Api\Page\StoreViewListInterface;
 use Hryvinskyi\MegaMenuAdminUi\Model\Editor\DescribedKinds;
 use Hryvinskyi\MegaMenuAdminUi\Model\Editor\EditorDocument;
+use Hryvinskyi\MegaMenuAdminUi\Model\Editor\EditorOrigin;
+use Hryvinskyi\MegaMenuAdminUi\Model\Editor\PreviewAddresses;
 use Hryvinskyi\MegaMenuAdminUi\Model\Editor\StartingValues;
 use Hryvinskyi\MegaMenuAdminUi\Model\Menus\StoreViews;
 use Hryvinskyi\MegaMenuApi\Api\Data\Editing\FieldChoiceInterface;
@@ -23,10 +25,12 @@ use Hryvinskyi\MegaMenuApi\Api\Data\Editing\SubmenuDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\VersionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Editing\KindDescriptionsInterface;
+use Hryvinskyi\MegaMenuApi\Api\Preview\PreviewAddressInterface;
 use Hryvinskyi\MegaMenuApi\Api\MenuRepositoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Storefront\ThemeFamiliesInterface;
 use Hryvinskyi\MegaMenuApi\Api\Tree\Place;
 use Hryvinskyi\MegaMenuApi\Api\Version\MenuVersionsInterface;
+use Magento\Framework\App\Request\Http;
 use Magento\Framework\AuthorizationInterface;
 use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
@@ -70,6 +74,13 @@ class EditorDocumentTest extends TestCase
      * @var bool
      */
     private bool $mayChange = true;
+
+    /**
+     * What writes the preview addresses; none in a shop that has no storefront to render a draft
+     *
+     * @var PreviewAddressInterface|null
+     */
+    private ?PreviewAddressInterface $addresses = null;
 
     public function testTheDocumentNamesTheMenuAndTheDraftBeingEdited(): void
     {
@@ -117,6 +128,27 @@ class EditorDocumentTest extends TestCase
         $document = $this->document($this->menu([self::ENGLISH]));
 
         self::assertSame(['change' => $mayChange], $document['may']);
+    }
+
+    public function testAPreviewAddressIsCarriedForEachStoreViewTheMenuServesBesideTheMenuAndNotInsideIt(): void
+    {
+        $writer = $this->createStub(PreviewAddressInterface::class);
+        $writer->method('urlOf')->willReturnCallback(
+            static fn (int $menuId, int $storeId, string $origin): string
+                => "https://shop.test/preview/$menuId/$storeId?o=$origin"
+        );
+        $this->addresses = $writer;
+
+        $document = $this->document($this->menu([self::TRADE, self::ENGLISH]));
+
+        self::assertSame(
+            [
+                ['storeId' => self::ENGLISH, 'address' => 'https://shop.test/preview/7/1?o=https://admin.shop.test'],
+                ['storeId' => self::TRADE, 'address' => 'https://shop.test/preview/7/2?o=https://admin.shop.test'],
+            ],
+            $document['previews']
+        );
+        self::assertArrayNotHasKey('previews', $document['menu'], 'the document’s depth has no room for it there');
     }
 
     public function testAKindOfPartIsCarriedWithItsPlacesWhatItStartsWithAndEveryFieldItHas(): void
@@ -614,8 +646,21 @@ class EditorDocumentTest extends TestCase
             $versions,
             new StoreViews($this->storeList(), $this->families(), $this->storeManager()),
             new DescribedKinds($kinds, new StartingValues()),
-            $authorization
+            $authorization,
+            new PreviewAddresses($this->editorOrigin(), $this->addresses)
         ))->build(self::MENU);
+    }
+
+    /**
+     * @return EditorOrigin
+     */
+    private function editorOrigin(): EditorOrigin
+    {
+        $request = $this->createStub(Http::class);
+        $request->method('isSecure')->willReturn(true);
+        $request->method('getHttpHost')->willReturn('admin.shop.test');
+
+        return new EditorOrigin($request);
     }
 
     /**

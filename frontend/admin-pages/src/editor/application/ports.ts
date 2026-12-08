@@ -48,3 +48,22 @@ export interface DraftSaving {
     /** Saves the tree against the revision the draft was read at. */
     save(tree: Tree, revision: number, signal: AbortSignal): Promise<SaveAnswer>;
 }
+
+/** What a preview frame that has finished loading shows, as far as the editor is allowed to read it. */
+export type FrameFinding =
+    /** A page the storefront drew. */
+    | 'drawn'
+    /** The storefront's own sentence that the mega menu is switched off in this store view. */
+    | 'switchedOff'
+    /** The browser gives this page no document of the frame: the storefront refused to be framed, or it is another origin. */
+    | 'unreadable';
+
+/** The part of a frame the editor reads: the document it shows, which is nothing when the browser keeps it back. */
+export interface FramedPage {
+    readonly contentDocument: { querySelector(selector: string): unknown } | null;
+}
+
+export interface PreviewFrames {
+    /** What a loaded frame shows. */
+    read(frame: FramedPage): FrameFinding;
+}

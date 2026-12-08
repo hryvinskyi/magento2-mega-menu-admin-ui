@@ -22,7 +22,12 @@ use Magento\Framework\Phrase;
  * - `editor.readOnly`: what an admin who may see the module but not change menus is told, so a screen that offers
  *   nothing to change says why;
  * - `editor.tree.*`, `editor.form.*`, `editor.preview.*`: the three regions of the screen — the menu's tree, the
- *   selected part, and the storefront drawing the saved draft — and what each says while it holds nothing;
+ *   selected part, and the storefront drawing the saved draft — and what each says while it holds nothing. The
+ *   preview also says how it stands beside the screen (`behind`, and `frozen.*` for each reason the saving has
+ *   stopped) and why it cannot be shown (`unavailable` in a shop with no preview, `off` for a store view that shows no
+ *   mega menu, `refused` when the browser keeps the storefront out of the frame);
+ * - `editor.form.*` also words the selected part's form: its controls, a field the screen shows without editing,
+ *   why a typed value is not written yet (`editor.form.problem.*`), and what an empty title falls back to;
  * - `editor.save.*`: where the saving of the draft stands. The draft saves itself as a person works, so each of the
  *   three answers a save can give has its own line: it saved, the engine will not read the tree and names the place
  *   of the fault, or someone else has saved the menu — the one line that offers a way on, since reading the menu
@@ -59,10 +64,62 @@ class EditorPhrases implements PagePhrasesInterface
             'editor.tree.title' => __('The menu'),
             'editor.tree.count.one' => __('%1 item in the bar'),
             'editor.tree.count.other' => __('%1 items in the bar'),
+            'editor.tree.label' => __('The parts of the menu'),
+            'editor.tree.hint' => __(
+                'The arrow keys move between parts and Enter chooses one. Space picks a part up; the arrow keys '
+                . 'then choose a place, Space puts it down and Escape puts it back.'
+            ),
+            'editor.tree.empty' => __('The bar has no items yet.'),
+            'editor.tree.previewed' => __('Shown in the preview'),
+            'editor.tree.carry.picked' => __('Picked up %1. Place %2 of %3 in %4.'),
+            'editor.tree.carry.over' => __('Place %1 of %2 in %3.'),
+            'editor.tree.carry.dropped' => __('%1 moved to place %2 of %3 in %4.'),
+            'editor.tree.carry.kept' => __('%1 stays where it was.'),
             'editor.form.title' => __('The selected part'),
             'editor.form.none' => __('Choose a part of the menu to edit it.'),
+            'editor.form.undescribed' => __('This screen has nothing to edit for this part. It stays as it is.'),
+            'editor.form.required' => __('Required'),
+            'editor.form.unset' => __('Not set'),
+            'editor.form.pending' => __('To open %1, fill in what it needs first. Nothing changes until then.'),
+            'editor.form.titles.storeView' => __('Store view'),
+            'editor.form.titles.allStoreViews' => __('All store views'),
+            'editor.form.titles.empty' => __('Left empty, the name of whatever this leads to is shown, where it leads anywhere.'),
+            'editor.form.titles.other' => __('Code of another store view'),
+            'editor.form.titles.add' => __('Add store view'),
+            'editor.form.reference.incomplete' => __('Fill in the rest to apply it. Until then the part keeps what it had.'),
+            'editor.form.fixed.notYet' => __('This screen does not edit this yet. It stays as it is.'),
+            'editor.form.fixed.unknown' => __('This screen does not know this kind of field. Its value stays as it is.'),
+            'editor.form.records.add' => __('Add an entry'),
+            'editor.form.records.remove' => __('Remove'),
+            'editor.form.records.empty' => __('Nothing here yet.'),
+            'editor.form.problem.required' => __('This is required.'),
+            'editor.form.problem.tooLong' => __('At most %1 characters.'),
+            'editor.form.problem.notNumber' => __('Enter a whole number.'),
+            'editor.form.problem.belowMinimum' => __('The number must be at least %1.'),
+            'editor.form.problem.aboveMaximum' => __('The number must be at most %1.'),
             'editor.preview.title' => __('Preview'),
             'editor.preview.unavailable' => __('The preview is not available in this shop.'),
+            'editor.preview.store' => __('Store view'),
+            'editor.preview.behind' => __('The preview is a moment behind your changes.'),
+            'editor.preview.frozen.stale' => __(
+                'The preview is frozen at the last saved draft: someone else has saved this menu, so your changes '
+                . 'are not saved any more.'
+            ),
+            'editor.preview.frozen.tree' => __(
+                'The preview is frozen at the last saved draft: the menu is not complete at %1, so your latest '
+                . 'changes are not saved yet.'
+            ),
+            'editor.preview.frozen.failed' => __(
+                'The preview is frozen at the last saved draft: your latest changes could not be saved.'
+            ),
+            'editor.preview.off' => __(
+                'The mega menu is switched off in this store view, so the preview has nothing to show.'
+            ),
+            'editor.preview.refused' => __(
+                'The storefront did not show the preview here. This usually means the admin and the storefront are '
+                . 'not on the same address, and the storefront only lets a page of its own address frame it. The '
+                . 'rest of the editor works as before.'
+            ),
         ];
     }
 

@@ -29,11 +29,12 @@ import {
     usePage,
     type Logger,
     type ModuleShell,
+    type StoreView,
 } from '@hryvinskyi/admin-ui';
 import type { EditorDocument, EditorFacts } from '../adapters/editor-document.ts';
 import type { Clock, Timers } from '../application/autosave.ts';
 import { draftOf, selectedPart } from '../application/editor-state.ts';
-import type { DraftLoading, DraftSaving } from '../application/ports.ts';
+import type { DraftLoading, DraftSaving, PreviewFrames } from '../application/ports.ts';
 import { partKind, submenuShape, type Descriptions } from '../domain/kind-descriptions.ts';
 import { EditorStrips } from './EditorStrips.tsx';
 import { FormRegion } from './FormRegion.tsx';
@@ -45,6 +46,8 @@ export interface EditorIslandProps {
     readonly document: EditorDocument;
     readonly loading: DraftLoading;
     readonly saving: DraftSaving;
+    /** Reads what a preview frame shows once it has loaded. */
+    readonly frames: PreviewFrames;
     readonly timers: Timers;
     readonly clock: Clock;
     readonly logger: Logger;
@@ -54,6 +57,8 @@ interface EditorScreenProps {
     readonly shell: ModuleShell;
     readonly facts: EditorFacts;
     readonly ports: EditorPorts;
+    readonly stores: readonly StoreView[];
+    readonly frames: PreviewFrames;
     readonly logger: Logger;
 }
 
@@ -61,7 +66,7 @@ interface EditorScreenProps {
 const labelled = (descriptions: Descriptions) => (code: string): string =>
     partKind(descriptions, code)?.label ?? submenuShape(descriptions, code)?.label ?? code;
 
-function EditorScreen({ shell, facts, ports, logger }: EditorScreenProps): JSX.Element {
+function EditorScreen({ shell, facts, ports, stores, frames, logger }: EditorScreenProps): JSX.Element {
     const { state, actions } = useEditor(facts, ports, logger);
     const { translator } = usePage();
     const { t } = translator;
@@ -98,7 +103,8 @@ function EditorScreen({ shell, facts, ports, logger }: EditorScreenProps): JSX.E
                         ) : null}
                         <div class="mega-menu-editor">
                             <TreeRegion
-                                parts={draft.tree.parts}
+                                tree={draft.tree}
+                                descriptions={facts.descriptions}
                                 selected={draft.selected}
                                 onSelect={actions.select}
                                 onEdit={edit}
@@ -106,9 +112,16 @@ function EditorScreen({ shell, facts, ports, logger }: EditorScreenProps): JSX.E
                             <FormRegion
                                 part={selectedPart(draft)}
                                 descriptions={facts.descriptions}
+                                parts={draft.tree.parts}
                                 onField={edit === null ? null : (change) => edit({ kind: 'setField', change })}
                             />
-                            <PreviewRegion address={null} />
+                            <PreviewRegion
+                                previews={facts.previews}
+                                stores={stores}
+                                draft={draft}
+                                frames={frames}
+                                timers={ports.timers}
+                            />
                         </div>
                     </>
                 )}
@@ -117,7 +130,7 @@ function EditorScreen({ shell, facts, ports, logger }: EditorScreenProps): JSX.E
     );
 }
 
-export function EditorIsland({ document, loading, saving, timers, clock, logger }: EditorIslandProps): JSX.Element {
+export function EditorIsland({ document, loading, saving, frames, timers, clock, logger }: EditorIslandProps): JSX.Element {
     const { locale } = useKit();
     const page = useMemo(() => ({
         translator: createPageTranslator(locale, document.phrases, logger),
@@ -127,7 +140,14 @@ export function EditorIsland({ document, loading, saving, timers, clock, logger 
 
     return (
         <PageProvider page={page}>
-            <EditorScreen shell={document.shell} facts={document.data} ports={ports} logger={logger} />
+            <EditorScreen
+                shell={document.shell}
+                facts={document.data}
+                ports={ports}
+                stores={document.stores}
+                frames={frames}
+                logger={logger}
+            />
         </PageProvider>
     );
 }

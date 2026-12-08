@@ -1,0 +1,53 @@
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+/**
+ * The preview inside the editor's island, as the document the server prints draws it: the frame is drawn from the
+ * addresses that document carries, with the store views named as the page lists them, and a preview that cannot be
+ * shown leaves the rest of the screen working.
+ */
+import assert from 'node:assert/strict';
+import { afterEach, describe, it } from 'node:test';
+import { cleanup, fireEvent, screen } from '@testing-library/preact';
+import { editorData, editorWording, storedBar } from '../../test/editor-document-fixtures.ts';
+import { treeOf } from '../../test/editor-fixtures.ts';
+import { drawEditor } from '../../test/editor-harness.tsx';
+
+afterEach(cleanup);
+
+const worded = (key: string): string => editorWording(key);
+
+const ENGLISH = 'https://shop.test/en/mega_menu/preview/index/?menu=7&store=1&sig=a1';
+const GERMAN = 'https://shop.test/de/mega_menu/preview/index/?menu=7&store=2&sig=b2';
+
+describe('the preview in the editor', () => {
+    it('is drawn from the document’s addresses for the store views the menu serves, named as the page lists them', async () => {
+        const editor = drawEditor(editorData({
+            previews: [{ storeId: 1, address: ENGLISH }, { storeId: 2, address: GERMAN }],
+        }));
+
+        await editor.read(treeOf(storedBar()));
+
+        assert.equal(editor.container.querySelector('iframe')?.getAttribute('src'), ENGLISH);
+        const picker = screen.getByRole('combobox', { name: worded('editor.preview.store') });
+        assert.deepEqual([...picker.querySelectorAll('option')].map((option) => option.textContent), ['English', 'Deutsch']);
+        assert.deepEqual([...editor.missing], [], 'every phrase the island asked for is one the page ships');
+    });
+
+    it('says the storefront would not show it, while the tree beside it goes on working', async () => {
+        const editor = drawEditor(editorData({ previews: [{ storeId: 1, address: ENGLISH }] }));
+        editor.frameShows('unreadable');
+        await editor.read(treeOf(storedBar()));
+
+        const frame = editor.container.querySelector('iframe');
+        assert.ok(frame !== null);
+        fireEvent.load(frame);
+
+        assert.ok(screen.getByText(worded('editor.preview.refused')));
+        assert.ok(screen.getByText('editor.tree.count.other 2 %2 %3'), 'the menu is still on the screen');
+        assert.deepEqual(editor.errors, []);
+    });
+});

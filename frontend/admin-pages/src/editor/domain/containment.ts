@@ -58,6 +58,10 @@ export function placeInside(descriptions: Descriptions, kind: string, values: St
     return submenuUnder(descriptions, described, values)?.placeOfChildren ?? null;
 }
 
+/** Whether a shape of submenu opens from an item standing in `place` with `depth` parts above it. */
+export const opensIn = (submenu: SubmenuDescription, place: Place, depth: number): boolean =>
+    submenu.places.includes(place) && (submenu.maxDepth === null || depth < submenu.maxDepth);
+
 /** Why `part` may not stand in `place` with `depth` parts above it; null when it may. */
 export function standingRefusal(
     descriptions: Descriptions,
@@ -79,9 +83,10 @@ export function standingRefusal(
     if (submenu === null) {
         return { code: 'kind-not-described', kind: textOf(part.values, kind.submenuField) ?? part.kind };
     }
-    const opens = submenu.places.includes(place) && (submenu.maxDepth === null || depth < submenu.maxDepth);
 
-    return opens ? null : { code: 'submenu-may-not-open-here', partId: part.id, submenu: submenu.code, place };
+    return opensIn(submenu, place, depth)
+        ? null
+        : { code: 'submenu-may-not-open-here', partId: part.id, submenu: submenu.code, place };
 }
 
 /** Why `part`, or something inside it, may not stand in `place` with `depth` parts above it; null when all of them may. */

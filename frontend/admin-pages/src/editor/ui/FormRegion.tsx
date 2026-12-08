@@ -17,12 +17,15 @@ import { usePage } from '@hryvinskyi/admin-ui';
 import { partKind, type Descriptions } from '../domain/kind-descriptions.ts';
 import type { FieldChange } from '../domain/tree-moves.ts';
 import type { Part } from '../domain/tree.ts';
+import { PartForm } from './PartForm.tsx';
 
 export interface FormRegionProps {
     /** The selected part; null when none is selected. */
     readonly part: Part | null;
     /** What every kind of the shop says about itself. */
     readonly descriptions: Descriptions;
+    /** The bar the part stands in, which says what may open under an item where it stands; without it every shape is offered. */
+    readonly parts?: readonly Part[] | undefined;
     /** Sets one field of a part; null when the admin may not change the menu. */
     readonly onField: ((change: FieldChange) => void) | null;
 }
@@ -37,9 +40,21 @@ export function FormRegion(props: FormRegionProps): JSX.Element {
     return (
         <section class="mega-menu-editor__form" aria-labelledby={HEADING}>
             <h2 class="mega-menu-editor__region-title" id={HEADING}>{translator.t('editor.form.title')}</h2>
-            {part === null
-                ? <p class="mega-menu-editor__nothing">{translator.t('editor.form.none')}</p>
-                : <p class="mega-menu-editor__kind">{kind === null ? part.kind : kind.label}</p>}
+            {part === null ? <p class="mega-menu-editor__nothing">{translator.t('editor.form.none')}</p> : null}
+            {part === null ? null : <p class="mega-menu-editor__kind">{kind === null ? part.kind : kind.label}</p>}
+            {part === null || kind !== null ? null : (
+                <p class="mega-menu-editor__nothing">{translator.t('editor.form.undescribed')}</p>
+            )}
+            {part === null || kind === null ? null : (
+                <PartForm
+                    key={part.id}
+                    part={part}
+                    kind={kind}
+                    descriptions={props.descriptions}
+                    parts={props.parts}
+                    onField={props.onField}
+                />
+            )}
         </section>
     );
 }

@@ -27,7 +27,10 @@ use Magento\Framework\AuthorizationInterface;
  * - `may`: whether the admin may change the menu. It is what the screen draws from, never what decides: every
  *   endpoint checks the same permission again;
  * - `partKinds`, `submenuShapes`, `referenceKinds`: the descriptions (DescribedKinds), so the screen draws a form
- *   for a kind nobody wrote a line of the editor for.
+ *   for a kind nobody wrote a line of the editor for;
+ * - `previews`: one signed address for each store view the menu is edited for (PreviewAddresses), at which the
+ *   storefront draws the saved draft. It stands beside `menu` and not inside it, because the document holds no
+ *   more levels than that nesting would need; the list is empty in a shop that cannot draw a draft.
  *
  * A menu is edited for the store views it serves, and a menu that serves none for the shop's default store view:
  * the catalogue's names and addresses are a store view's, so there must always be one to read them in. A store
@@ -36,13 +39,15 @@ use Magento\Framework\AuthorizationInterface;
  * @phpstan-import-type KindShape from DescribedKinds
  * @phpstan-import-type SubmenuShape from DescribedKinds
  * @phpstan-import-type ReferenceShape from DescribedKinds
+ * @phpstan-import-type PreviewShape from PreviewAddresses
  * @phpstan-type DocumentShape array{
  *     menu: array{id: int, code: string, name: string, storeIds: list<int>},
  *     draft: array{version: int, revision: int},
  *     may: array{change: bool},
  *     partKinds: list<KindShape>,
  *     submenuShapes: list<SubmenuShape>,
- *     referenceKinds: list<ReferenceShape>
+ *     referenceKinds: list<ReferenceShape>,
+ *     previews: list<PreviewShape>
  * }
  */
 class EditorDocument
@@ -53,13 +58,15 @@ class EditorDocument
      * @param StoreViews $storeViews
      * @param DescribedKinds $kinds
      * @param AuthorizationInterface $authorization
+     * @param PreviewAddresses $previews
      */
     public function __construct(
         private readonly MenuRepositoryInterface $menus,
         private readonly MenuVersionsInterface $versions,
         private readonly StoreViews $storeViews,
         private readonly DescribedKinds $kinds,
-        private readonly AuthorizationInterface $authorization
+        private readonly AuthorizationInterface $authorization,
+        private readonly PreviewAddresses $previews
     ) {
     }
 
@@ -74,19 +81,21 @@ class EditorDocument
     {
         $menu = $this->menus->get($menuId);
         $draft = $this->versions->draftOf($menuId);
+        $storeIds = $this->storeIds($menu);
 
         return [
             'menu' => [
                 'id' => $menu->getId(),
                 'code' => $menu->getCode(),
                 'name' => $menu->getName(),
-                'storeIds' => $this->storeIds($menu),
+                'storeIds' => $storeIds,
             ],
             'draft' => ['version' => $draft->getId(), 'revision' => $draft->getRevision()],
             'may' => ['change' => $this->authorization->isAllowed(AdminResources::MENUS)],
             'partKinds' => $this->kinds->parts(),
             'submenuShapes' => $this->kinds->submenus(),
             'referenceKinds' => $this->kinds->references(),
+            'previews' => $this->previews->of($menu->getId(), $storeIds),
         ];
     }
 

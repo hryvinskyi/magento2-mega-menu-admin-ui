@@ -14,7 +14,7 @@ import type { ComponentChildren } from 'preact';
 import { render, type RenderResult } from '@testing-library/preact';
 import { createTranslator, KitProvider, PageProvider, type Kit, type Logger, type Page } from '@hryvinskyi/admin-ui';
 import { parseEditorDocument, type EditorFacts } from '../editor/adapters/editor-document.ts';
-import type { DraftLoading, DraftSaving, LoadedDraft, SaveAnswer } from '../editor/application/ports.ts';
+import type { DraftLoading, DraftSaving, FrameFinding, LoadedDraft, PreviewFrames, SaveAnswer } from '../editor/application/ports.ts';
 import type { Tree } from '../editor/domain/tree.ts';
 import { EditorIsland } from '../editor/ui/EditorIsland.tsx';
 import { DRAFT_REVISION, editorDocument, editorPhrases } from './editor-document-fixtures.ts';
@@ -75,6 +75,8 @@ export interface DrawnEditor extends RenderResult {
     readonly saves: readonly SentSave[];
     /** Answers the save on its way. */
     answerSave(answer: SaveAnswer): Promise<void>;
+    /** What the preview's frame will show once it has loaded. */
+    frameShows(finding: FrameFinding): void;
     /** What the island logged as a fault. */
     readonly errors: readonly string[];
     /** The phrases the island asked for that the page does not ship. */
@@ -125,6 +127,8 @@ export function drawEditor(data: unknown): DrawnEditor {
             return new Promise<SaveAnswer>((resolve, reject) => void saving.push({ resolve, reject }));
         },
     };
+    let found: FrameFinding = 'drawn';
+    const frames: PreviewFrames = { read: (): FrameFinding => found };
     const time = fakeTime();
     const document = parseEditorDocument(editorDocument(data, editorPhrases()));
     const result = render(
@@ -133,6 +137,7 @@ export function drawEditor(data: unknown): DrawnEditor {
                 document={document}
                 loading={loading}
                 saving={writing}
+                frames={frames}
                 timers={time.timers}
                 clock={time.clock}
                 logger={logger}
@@ -156,6 +161,7 @@ export function drawEditor(data: unknown): DrawnEditor {
         missing,
         saves,
         reads: (): number => reads,
+        frameShows: (finding: FrameFinding): void => void (found = finding),
         async read(tree: Tree, revision = DRAFT_REVISION): Promise<void> {
             take(reading, 'reading').resolve({ tree, revision });
             await settled();

@@ -552,6 +552,18 @@
     border-radius: var(--hui-radius-box);
 }
 
+/* The frame is taken out of sight, not out of the page, when the storefront would not show it here. */
+.mega-menu-editor__frame[hidden] {
+    display: none;
+}
+
+/* How the preview stands beside the screen, and why a page cannot be shown, above the frame. */
+.mega-menu-editor__preview-notes {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
 /* What the screen says about the saving, above the regions. */
 .mega-menu-editor__strips {
     display: grid;
@@ -563,4 +575,129 @@
     margin: 0;
     font-size: 14px;
     color: var(--hui-muted);
+}
+
+/* ------------------------------------------------------------------------------------------------------------
+ * The editor's tree: a row for each part, and, while a part is picked up, the places it could be put down in
+ * ------------------------------------------------------------------------------------------------------------ */
+
+.mega-menu-tree {
+    display: flex;
+    flex-direction: column;
+    margin-top: 10px;
+}
+
+.mega-menu-tree__row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 7px 10px;
+    cursor: pointer;
+    background: var(--hui-surface);
+    border: 1px solid var(--hui-line-faint);
+    border-radius: var(--hui-radius-box);
+}
+
+.mega-menu-tree__row + .mega-menu-tree__row {
+    margin-top: 4px;
+}
+
+.mega-menu-tree__row:hover {
+    border-color: var(--hui-line);
+}
+
+.mega-menu-tree__row[aria-selected='true'] {
+    background: var(--hui-accent-bg);
+    border-color: var(--hui-accent);
+}
+
+.mega-menu-tree__row[draggable='true'] {
+    cursor: grab;
+}
+
+/* The part that is picked up, and what it holds, stand back while its places are shown. */
+.mega-menu-tree__row[data-carried='true'] {
+    opacity: 0.45;
+}
+
+.mega-menu-tree__grip {
+    flex: none;
+    width: 8px;
+    height: 14px;
+    background: radial-gradient(circle, var(--hui-muted) 1.2px, transparent 1.4px) 0 0 / 4px 5px;
+}
+
+.mega-menu-tree__name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 14px;
+    color: var(--hui-ink);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/*
+ * A place the part could be put down in is a gap between rows that shows a line where the part would land. A place
+ * the kinds refuse shows no line: it is marked, when the part is over it, as one the part will not go in.
+ */
+.mega-menu-tree__slot {
+    flex: none;
+    height: 10px;
+    border-radius: 3px;
+}
+
+.mega-menu-tree__slot[data-marked='true'][data-offered='true'] {
+    background: var(--hui-accent);
+}
+
+.mega-menu-tree__slot[data-marked='true'][data-offered='false'] {
+    background: var(--hui-error-bg);
+    border: 1px dashed var(--hui-error);
+}
+
+/* The selected part's form: its fields one under another, and what stands inside a field. */
+.mega-menu-editor__fields {
+    display: grid;
+    gap: 14px;
+    margin-top: 12px;
+}
+
+.mega-menu-editor__titles,
+.mega-menu-editor__reference {
+    display: grid;
+    gap: 8px;
+}
+
+.mega-menu-editor__titles-add {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+/* A field with fields of its own: a record, an entry of a list, the fields of a kind of reference. */
+.mega-menu-editor__nested {
+    display: grid;
+    gap: 10px;
+    padding-left: 12px;
+    border-left: 2px solid var(--hui-line-faint);
+}
+
+.mega-menu-editor__records {
+    display: grid;
+    gap: 12px;
+}
+
+.mega-menu-editor__record {
+    display: grid;
+    gap: 8px;
+    justify-items: start;
+}
+
+/* A field the screen shows without editing it. */
+.mega-menu-editor__fixed {
+    padding: 8px 10px;
+    border: 1px dashed var(--hui-line);
+    border-radius: var(--hui-radius-box);
 }

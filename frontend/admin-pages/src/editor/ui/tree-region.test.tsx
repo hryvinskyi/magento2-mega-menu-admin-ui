@@ -1,0 +1,231 @@
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+/**
+ * The menu's tree as a person works it: a part is chosen by a click or a key, picked up with the mouse or with the
+ * keyboard, and put down in a place the kinds accept. What the region asks of the menu is read from the change it
+ * hands over; whether the menu then accepts it is the island's, drawn in `tree-drag.test.tsx`.
+ */
+import assert from 'node:assert/strict';
+import { afterEach, describe, it } from 'node:test';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/preact';
+import { editorDescriptions, storedTree, treeOf } from '../../test/editor-fixtures.ts';
+import { drawInPage } from '../../test/editor-harness.tsx';
+import type { TreeEdit } from '../application/tree-edits.ts';
+import type { StoredValue } from '../domain/stored-values.ts';
+import type { Tree } from '../domain/tree.ts';
+import { TreeRegion } from './TreeRegion.tsx';
+
+afterEach(cleanup);
+
+const titled = (id: string, title: string, sub = 'none', kids?: readonly StoredValue[]): StoredValue =>
+    (kids === undefined
+        ? { id, k: 'item', t: { '*': title }, link: { k: 'none' }, sub }
+        : { id, k: 'item', t: { '*': title }, link: { k: 'none' }, sub, kids });
+
+const threeItems = (): Tree => treeOf(storedTree([titled('a', 'Bags'), titled('b', 'Sale'), titled('c', 'Shoes')]));
+
+const withPanel = (): Tree => treeOf(storedTree([
+    titled('a', 'Bags', 'mega', [{ id: 'col', k: 'col', w: 12, kids: [{ id: 'block', k: 'links', kids: [] }] }]),
+    titled('b', 'Sale'),
+    titled('c', 'Shoes'),
+]));
+
+interface Drawn {
+    readonly edits: TreeEdit[];
+    readonly selections: (string | null)[];
+}
+
+function draw(
+    tree: Tree,
+    options: { readonly selected?: string | null; readonly previewed?: string | null; readonly mayEdit?: boolean } = {}
+): Drawn {
+    const edits: TreeEdit[] = [];
+    const selections: (string | null)[] = [];
+    drawInPage(
+        <TreeRegion
+            tree={tree}
+            descriptions={editorDescriptions()}
+            selected={options.selected ?? null}
+            previewed={options.previewed ?? null}
+            onSelect={(partId) => void selections.push(partId)}
+            onEdit={options.mayEdit === false ? null : (edit) => void edits.push(edit)}
+        />
+    );
+
+    return { edits, selections };
+}
+
+const row = (title: string): HTMLElement => screen.getByRole('treeitem', { name: new RegExp(title) });
+
+const slot = (parentId: string | null, index: number): HTMLElement => {
+    const found = document.querySelector<HTMLElement>(`[data-slot-parent="${parentId ?? ''}"][data-slot-index="${String(index)}"]`);
+    if (found === null) {
+        throw new Error(`No place ${String(index)} of ${parentId ?? 'the bar'} is drawn`);
+    }
+
+    return found;
+};
+
+const said = (): string => screen.getByRole('status').textContent ?? '';
+
+const key = (element: HTMLElement, name: string): void => void fireEvent.keyDown(element, { key: name });
+
+describe('choosing a part', () => {
+    it('is a click on its row', () => {
+        const drawn = draw(threeItems());
+
+        fireEvent.click(row('Sale'));
+
+        assert.deepEqual(drawn.selections, ['b']);
+    });
+
+    it('is Enter on its row', () => {
+        const drawn = draw(threeItems());
+
+        key(row('Shoes'), 'Enter');
+
+        assert.deepEqual(drawn.selections, ['c']);
+    });
+
+    it('is marked on its row, and so is the part the preview shows', () => {
+        draw(threeItems(), { selected: 'b', previewed: 'c' });
+
+        assert.equal(row('Sale').getAttribute('aria-selected'), 'true');
+        assert.equal(row('Bags').getAttribute('aria-selected'), 'false');
+        assert.equal(row('Shoes').getAttribute('aria-current'), 'true');
+        assert.equal(row('Sale').getAttribute('aria-current'), null);
+    });
+});
+
+describe('a part picked up with the mouse', () => {
+    it('is put down at the place it is dropped on, which the menu is asked for', async () => {
+        const drawn = draw(threeItems());
+
+        fireEvent.dragStart(row('Shoes'));
+        await waitFor(() => assert.ok(slot(null, 0)));
+        fireEvent.dragOver(slot(null, 0));
+        fireEvent.drop(slot(null, 0));
+
+        assert.deepEqual(drawn.edits, [{ kind: 'move', move: { partId: 'c', parentId: null, index: 0 } }]);
+        await waitFor(() => assert.equal(document.querySelector('[data-slot-index]'), null, 'the places are gone once it is down'));
+    });
+
+    it('is put down nowhere when it is let go away from every place', async () => {
+        const drawn = draw(threeItems());
+
+        fireEvent.dragStart(row('Shoes'));
+        await waitFor(() => assert.ok(slot(null, 0)));
+        fireEvent.dragEnd(row('Shoes'));
+
+        assert.deepEqual(drawn.edits, []);
+        await waitFor(() => assert.equal(document.querySelector('[data-slot-index]'), null));
+    });
+
+    it('is handed to the menu even where the kinds refuse it, so that the menu says why', async () => {
+        const drawn = draw(withPanel());
+
+        fireEvent.dragStart(row('links'));
+        await waitFor(() => assert.ok(slot(null, 0)));
+        fireEvent.drop(slot(null, 0));
+
+        assert.deepEqual(drawn.edits, [{ kind: 'move', move: { partId: 'block', parentId: null, index: 0 } }]);
+    });
+});
+
+describe('a part that an admin may only look at', () => {
+    it('cannot be picked up, and the keys that would pick it up choose it', async () => {
+        const drawn = draw(threeItems(), { mayEdit: false });
+
+        assert.notEqual(row('Sale').getAttribute('draggable'), 'true');
+        fireEvent.dragStart(row('Sale'));
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        key(row('Sale'), ' ');
+
+        assert.deepEqual(drawn.selections, ['b']);
+        assert.deepEqual(drawn.edits, []);
+        assert.equal(document.querySelector('[data-slot-index]'), null);
+    });
+});
+
+describe('the keyboard', () => {
+    it('is one stop of the Tab key, and the arrows reach every row of the tree in turn', () => {
+        draw(withPanel());
+
+        const rows = screen.getAllByRole('treeitem');
+        const stops = rows.filter((element) => element.tabIndex === 0);
+        assert.equal(stops.length, 1, 'one row takes the Tab key');
+        const first = stops[0];
+        assert.ok(first);
+        first.focus();
+        const visited: Element[] = [first];
+        for (let step = 1; step < rows.length; step += 1) {
+            const current = document.activeElement;
+            assert.ok(current instanceof HTMLElement);
+            key(current, 'ArrowDown');
+            assert.ok(document.activeElement);
+            visited.push(document.activeElement);
+        }
+
+        assert.deepEqual(visited, rows);
+        assert.equal(rows.length, 5, 'the column and the block inside the panel are rows too');
+    });
+
+    it('picks a part up, moves it between the places the kinds accept, and puts it down', () => {
+        const drawn = draw(withPanel());
+        const shoes = row('Shoes');
+        shoes.focus();
+
+        key(shoes, ' ');
+        assert.match(said(), /editor\.tree\.carry\.picked Shoes 3 3/, 'it says what it picked up, and where it stands');
+        key(shoes, 'ArrowUp');
+        assert.match(said(), /editor\.tree\.carry\.over 2 3/, 'the place before Sale; the panel’s own places are refused and skipped');
+        key(shoes, 'ArrowUp');
+        assert.match(said(), /editor\.tree\.carry\.over 1 3/);
+        key(shoes, ' ');
+
+        assert.deepEqual(drawn.edits, [{ kind: 'move', move: { partId: 'c', parentId: null, index: 0 } }]);
+        assert.match(said(), /editor\.tree\.carry\.dropped Shoes 1 3/);
+    });
+
+    it('puts the part back where it was on Escape, and says so', () => {
+        const drawn = draw(withPanel());
+        const shoes = row('Shoes');
+        shoes.focus();
+
+        key(shoes, ' ');
+        key(shoes, 'ArrowUp');
+        key(shoes, 'Escape');
+
+        assert.deepEqual(drawn.edits, []);
+        assert.match(said(), /editor\.tree\.carry\.kept Shoes/);
+        assert.equal(document.querySelector('[data-slot-index]'), null);
+    });
+
+    it('lets go of a picked-up part when focus leaves the tree', () => {
+        const drawn = draw(withPanel());
+        const shoes = row('Shoes');
+        shoes.focus();
+
+        key(shoes, ' ');
+        fireEvent.focusOut(shoes, { relatedTarget: document.body });
+        key(shoes, ' ');
+
+        assert.deepEqual(drawn.edits, [], 'nothing was put down');
+    });
+
+    it('puts a part down in its own place as no change at all', () => {
+        const drawn = draw(threeItems());
+        const sale = row('Sale');
+        sale.focus();
+
+        key(sale, ' ');
+        key(sale, ' ');
+
+        assert.match(said(), /editor\.tree\.carry\.kept Sale/);
+        assert.deepEqual(drawn.edits, [], 'the menu is not asked to move it nowhere');
+    });
+});

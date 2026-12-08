@@ -14,6 +14,7 @@ import { createPageClient, startIsland, type Logger } from '@hryvinskyi/admin-ui
 import { browserClock, browserTimers } from './adapters/browser-time.ts';
 import { pageEditorClient } from './adapters/editor-client.ts';
 import { parseEditorDocument } from './adapters/editor-document.ts';
+import { framedPages } from './adapters/preview.ts';
 import { EditorIsland } from './ui/EditorIsland.tsx';
 
 export const ISLAND = 'mega-menu-editor';
@@ -39,6 +40,7 @@ startIsland({
                 document={document}
                 loading={client}
                 saving={client}
+                frames={framedPages}
                 timers={browserTimers(window)}
                 clock={browserClock(() => Date.now())}
                 logger={logger}
