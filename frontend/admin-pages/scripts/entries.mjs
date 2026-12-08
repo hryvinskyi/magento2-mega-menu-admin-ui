@@ -32,6 +32,7 @@ export const SHARED = [...UI_LIBRARY, '@hryvinskyi/admin-ui'];
 /** Each page's output file and its entry module. */
 export const PAGES = Object.freeze([
     { file: 'menus.js', entry: 'src/menus/main.tsx' },
+    { file: 'editor.js', entry: 'src/editor/main-editor.tsx' },
 ]);
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');

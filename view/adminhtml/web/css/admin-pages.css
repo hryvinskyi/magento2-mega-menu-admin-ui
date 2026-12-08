@@ -485,3 +485,82 @@
 .mega-menu-menus__store-note[data-tone='takesPlace'] {
     color: var(--hui-warn-ink);
 }
+
+/* ------------------------------------------------------------------------------------------------------------
+ * The editor: the three regions of one menu's screen
+ * ------------------------------------------------------------------------------------------------------------ */
+
+/*
+ * The menu's tree, the selected part and the preview stand side by side, the tree and the part at a width their
+ * fields need and the preview taking whatever is left. On a narrow page they stand under each other, the preview
+ * last: it is the one region a person reads rather than works in.
+ */
+.mega-menu-editor {
+    display: grid;
+    grid-template-columns: minmax(260px, 1fr) minmax(280px, 1fr) minmax(0, 1.4fr);
+    gap: 16px;
+    align-items: start;
+}
+
+@container hui-page (max-width: 900px) {
+    .mega-menu-editor {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.mega-menu-editor__tree,
+.mega-menu-editor__form,
+.mega-menu-editor__preview {
+    padding: 16px 18px;
+    background: var(--hui-surface);
+    border: 1px solid var(--hui-line);
+    border-radius: var(--hui-radius-card);
+}
+
+.mega-menu-editor__region-title {
+    margin: 0 0 10px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--hui-muted);
+}
+
+.mega-menu-editor__bar-count,
+.mega-menu-editor__kind {
+    margin: 0;
+    font-size: 14px;
+    color: var(--hui-ink);
+}
+
+/* A region with nothing in it yet: why, in the page's own words. */
+.mega-menu-editor__nothing {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--hui-muted);
+    text-wrap: pretty;
+}
+
+/* The storefront drawing the saved draft, framed. */
+.mega-menu-editor__frame {
+    display: block;
+    width: 100%;
+    min-height: 420px;
+    background: var(--hui-surface);
+    border: 1px solid var(--hui-line-faint);
+    border-radius: var(--hui-radius-box);
+}
+
+/* What the screen says about the saving, above the regions. */
+.mega-menu-editor__strips {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.mega-menu-editor__loading {
+    margin: 0;
+    font-size: 14px;
+    color: var(--hui-muted);
+}
