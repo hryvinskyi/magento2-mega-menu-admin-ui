@@ -573,17 +573,30 @@
     border-top: 1px solid var(--hui-line-faint);
 }
 
-/* The storefront drawing the saved draft, framed. */
-.mega-menu-editor__frame {
-    display: block;
-    width: 100%;
-    min-height: 420px;
+/*
+ * The box the frame stands in: as wide as the column, as tall as the scaled frame (its height is set by the island),
+ * and clipping what the unscaled layout box of the frame would leave beyond it.
+ */
+.mega-menu-editor__stage {
+    box-sizing: content-box;
+    min-width: 0;
+    overflow: hidden;
     background: var(--hui-surface);
     border: 1px solid var(--hui-line-faint);
     border-radius: var(--hui-radius-box);
 }
 
-/* The frame is taken out of sight, not out of the page, when the storefront would not show it here. */
+/* The storefront drawing the saved draft, framed: laid out at a desktop width and scaled from its top left corner. */
+.mega-menu-editor__frame {
+    display: block;
+    max-width: none;
+    border: 0;
+    transform-origin: top left;
+    background: var(--hui-surface);
+}
+
+/* The box and the frame are taken out of sight, not out of the page, when the storefront would not show it here. */
+.mega-menu-editor__stage[hidden],
 .mega-menu-editor__frame[hidden] {
     display: none;
 }
@@ -651,12 +664,14 @@
     opacity: 0.45;
 }
 
+/* What says a row can be picked up: the glyph of a grip, in the muted ink, with the mouse's own sign over it. */
 .mega-menu-tree__grip {
+    display: flex;
     flex: none;
-    width: 8px;
-    height: 14px;
-    margin-right: 4px;
-    background: radial-gradient(circle, var(--hui-muted) 1.2px, transparent 1.4px) 0 0 / 4px 5px;
+    align-items: center;
+    margin-right: 2px;
+    color: var(--hui-muted);
+    cursor: grab;
 }
 
 /*
@@ -946,12 +961,6 @@
     text-wrap: pretty;
 }
 
-.mega-menu-editor__add-where {
-    margin: 0;
-    color: var(--hui-muted);
-    font-size: 13px;
-}
-
 .mega-menu-editor__add-results {
     display: grid;
     gap: 10px;
@@ -1000,6 +1009,7 @@
     font-size: 13px;
 }
 
+.mega-menu-editor__add-kinds,
 .mega-menu-editor__add-own {
     display: grid;
     gap: 10px;
@@ -1008,6 +1018,7 @@
     border-top: 1px solid var(--hui-line-faint);
 }
 
+.mega-menu-editor__add-kinds-title,
 .mega-menu-editor__add-own-title {
     margin: 0;
     font-size: 14px;

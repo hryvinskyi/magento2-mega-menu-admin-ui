@@ -29,7 +29,7 @@ import { tabAfterKey, type MenuAction, type Translator } from '@hryvinskyi/admin
 import type { TreeEdit } from '../application/tree-edits.ts';
 import type { Descriptions } from '../domain/kind-descriptions.ts';
 import { locate, type Tree } from '../domain/tree.ts';
-import { rowOffers } from './row-offers.ts';
+import { rowOffers, type OfferDoers } from './row-offers.ts';
 import { carriedBy, IDLE, type Gesture } from './tree-gesture.ts';
 import { allowedSlots, layoutTree, partName, slotKey, type DropSlot, type TreeEntry } from './tree-layout.ts';
 import { PLACE_PHRASES } from './refusal-sentences.ts';
@@ -62,6 +62,8 @@ export interface TreeGestureDeps {
     readonly onSelect: (partId: string | null) => void;
     /** Changes the menu; null when the admin may not change it. */
     readonly onEdit: ((edit: TreeEdit) => void) | null;
+    /** Opens what may be added inside one part of the menu; null when the admin may not change it. */
+    readonly onAddInto: ((partId: string) => void) | null;
 }
 
 export interface TreeGesture {
@@ -81,7 +83,7 @@ export interface TreeGesture {
 const DRAWN_AFTER_MS = 0;
 
 export function useTreeGesture(deps: TreeGestureDeps): TreeGesture {
-    const { tree, descriptions, selected, words, onSelect, onEdit } = deps;
+    const { tree, descriptions, selected, words, onSelect, onEdit, onAddInto } = deps;
     const [gesture, setGesture] = useState<Gesture>(IDLE);
     const [focused, setFocused] = useState<string | null>(null);
     const [said, setSaid] = useState('');
@@ -225,20 +227,25 @@ export function useTreeGesture(deps: TreeGestureDeps): TreeGesture {
         },
     } satisfies Record<Gesture['mode'], (event: KeyboardEvent, partId: string) => boolean>;
 
+    // An admin handed no way to change the menu and no way to open the adding is offered nothing: every offer of a
+    // row does one or the other.
     const offersFor = useCallback((partId: string): readonly MenuAction[] => {
         const edit = onEdit;
-        if (edit === null) {
+        const addInto = onAddInto;
+        if (edit === null || addInto === null) {
             return [];
         }
+        const doers: OfferDoers<void> = { edit, addInto };
 
         return rowOffers(tree, descriptions, partId).map((made) => ({
             key: made.adds === null ? made.kind : `${made.kind}:${made.adds.code}`,
             label: made.adds === null ? words.t(made.phrase) : words.t(made.phrase, made.adds.label),
             icon: made.glyph,
             tone: made.destroys ? 'danger' : 'neutral',
-            onSelect: () => edit(made.edit),
+            disabled: made.disabled,
+            onSelect: () => made.taken(doers),
         }));
-    }, [tree, descriptions, words, onEdit]);
+    }, [tree, descriptions, words, onEdit, onAddInto]);
 
     const actions: TreeActions = {
         select: (partId) => onSelect(partId),

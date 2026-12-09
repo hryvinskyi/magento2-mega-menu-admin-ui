@@ -51,22 +51,22 @@ describe('the ways a thing found in the shop can be added', () => {
 });
 
 describe('where a thing lands', () => {
-    it('is last in the bar when no part is chosen', () => {
+    it('is last in the bar when it is added into no part of the menu', () => {
         const ways = waysFor(descriptions, barOf(item('bags'), item('sale')), null, PAGE);
 
         assert.deepEqual(ways.map((way) => [way.insertion.parentId, way.insertion.index]), [[null, 2]]);
     });
 
-    it('is inside the chosen part when that part may hold it', () => {
+    it('is inside the part it is added into', () => {
         const ways = waysFor(descriptions, withPanel(), 'block', PAGE);
 
         assert.deepEqual(ways.map((way) => [way.kind, way.insertion.parentId]), [['link', 'block']]);
     });
 
-    it('is the bar when the chosen part may hold nothing of that kind', () => {
+    it('is nowhere at all when that part may hold nothing of the kinds the thing becomes', () => {
         const ways = waysFor(descriptions, withPanel(), 'col', PAGE);
 
-        assert.deepEqual(ways.map((way) => [way.kind, way.insertion.parentId]), [['item', null]]);
+        assert.deepEqual(ways, [], 'and not somewhere else in the menu, which is not where it was added');
     });
 });
 

@@ -18,6 +18,9 @@
  * preview that cannot be shown says which of three things it is and leaves the rest of the screen working: the shop
  * has none, the store view shows no mega menu, or the storefront would not be framed here.
  *
+ * The storefront is drawn at a desktop width and scaled down to the column, so the theme draws the menu as a bar
+ * however narrow the column is.
+ *
  * The render inside the frame is a document of its own and speaks to this one by posting messages. The region keeps
  * hold of the frame it drew, so that only what that frame posts, from the origin its own address names, is heard at
  * all.
@@ -29,6 +32,7 @@ import type { DraftOnScreen } from '../application/editor-state.ts';
 import type { PreviewFrames } from '../application/ports.ts';
 import { originOf } from '../application/preview-messages.ts';
 import type { StorePreview } from '../application/preview.ts';
+import { PreviewStage } from './PreviewStage.tsx';
 import { PreviewStrips } from './PreviewStrips.tsx';
 import { usePreview } from './use-preview.ts';
 import { usePreviewMessages, type PreviewListening } from './use-preview-messages.ts';
@@ -84,14 +88,13 @@ export function PreviewRegion(props: PreviewRegionProps): JSX.Element {
                         />
                     ) : null}
                     <PreviewStrips standing={preview.standing} verdict={preview.verdict} />
-                    <iframe
-                        key={preview.frameKey}
-                        ref={framed}
-                        class="mega-menu-editor__frame"
-                        src={chosen.address}
+                    <PreviewStage
+                        address={chosen.address}
                         title={title}
+                        frameKey={preview.frameKey}
+                        frameRef={framed}
                         hidden={preview.verdict === 'refused'}
-                        onLoad={(event) => preview.loaded(event.currentTarget)}
+                        onLoad={preview.loaded}
                     />
                 </>
             )}

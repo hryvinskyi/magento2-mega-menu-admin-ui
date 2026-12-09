@@ -165,8 +165,25 @@ describe('a row’s menu', () => {
 
         fireEvent.click(more('col'));
 
-        assert.ok(screen.queryByRole('menuitem', { name: /editor\.tree\.menu\.add links/ }) !== null, 'a block stands in a column');
-        assert.ok(screen.queryByRole('menuitem', { name: /editor\.tree\.menu\.add col/ }) === null, 'a column does not');
+        assert.ok(
+            screen.queryByRole('menuitem', { name: /editor\.tree\.menu\.addInto/ }) !== null,
+            'several kinds stand in a column, so its row offers the pane that asks which'
+        );
+        assert.ok(
+            screen.queryByRole('menuitem', { name: /editor\.tree\.menu\.add col/ }) === null,
+            'and a column is not one of them, so it is not the one kind another row adds at once'
+        );
+    });
+
+    it('draws an offer the menu would refuse as one nobody can take, and asks nothing when it is pressed', () => {
+        const drawn = draw(threeItems());
+
+        fireEvent.click(more('Bags'));
+
+        assert.ok(offer('moveUp').hasAttribute('disabled'), 'the row at the first place cannot be moved up');
+        fireEvent.click(offer('moveUp'));
+
+        assert.deepEqual(drawn.edits, [], 'and pressing it asks nothing of the menu');
     });
 
     it('is walked by its own keys, and leaves the keyboard on the row it belongs to when it closes', () => {
@@ -174,7 +191,7 @@ describe('a row’s menu', () => {
         const shoes = row('Shoes');
 
         fireEvent.click(more('Shoes'));
-        const offers = screen.getAllByRole('menuitem');
+        const offers = screen.getAllByRole('menuitem').filter((one) => !one.hasAttribute('disabled'));
         const first = offers[0];
         const second = offers[1];
         assert.ok(first !== undefined && second !== undefined);

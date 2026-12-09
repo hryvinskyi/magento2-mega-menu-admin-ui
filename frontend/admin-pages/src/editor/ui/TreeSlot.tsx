@@ -25,8 +25,8 @@ export interface TreeSlotProps {
     readonly actions: Pick<TreeActions, 'dragOver' | 'dragLeave' | 'drop'>;
 }
 
-/** How far a list of parts is set in from the edge of the tree, per level. */
-export const INDENT_PX = 20;
+/** How far a list of parts is set in from the edge of the tree, per level, as the design draws it. */
+export const INDENT_PX = 18;
 
 export function TreeSlot({ slot, marked, actions }: TreeSlotProps): JSX.Element {
     return (

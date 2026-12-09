@@ -96,6 +96,7 @@ class EditorPhrases implements PagePhrasesInterface
             'editor.tree.menu.moveDown' => __('Move down'),
             'editor.tree.menu.duplicate' => __('Duplicate'),
             'editor.tree.menu.add' => __('Add %1'),
+            'editor.tree.menu.addInto' => __('Add inside it'),
             'editor.tree.menu.delete' => __('Delete'),
             'editor.form.undescribed' => __('This screen has nothing to edit for this part. It stays as it is.'),
             'editor.form.required' => __('Required'),
@@ -258,7 +259,8 @@ class EditorPhrases implements PagePhrasesInterface
     {
         return [
             'editor.add.open' => __('Add to the menu'),
-            'editor.add.title' => __('Add to the menu'),
+            'editor.add.title' => __('Add to the bar'),
+            'editor.add.under' => __('Add under %1'),
             'editor.add.text' => __(
                 'Search the categories and the pages of this shop, or add an address of your own, a title that only '
                 . 'opens its submenu, or the subcategories of a category.'
@@ -273,11 +275,9 @@ class EditorPhrases implements PagePhrasesInterface
             'editor.add.inMenu' => __('Already in this menu'),
             'editor.add.way' => __('Add as %1'),
             'editor.add.added' => __('%1 was added to the menu.'),
-            'editor.add.nowhere' => __('There is nowhere in this menu for that.'),
-            'editor.add.into' => __(
-                'It is added inside %1, or at the end of the bar when nothing of its kind stands there.'
-            ),
-            'editor.add.intoBar' => __('It is added at the end of the bar.'),
+            'editor.add.nowhere' => __('There is nowhere here for that.'),
+            'editor.add.kinds.title' => __('What the menu holds of its own'),
+            'editor.add.kinds.add' => __('Add %1'),
             'editor.add.own.title' => __('Anything else'),
             'editor.add.own.text' => __('An address of your own, or a title that only opens its submenu.'),
             'editor.add.own.add' => __('Add'),

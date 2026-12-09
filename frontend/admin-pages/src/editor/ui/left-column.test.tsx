@@ -100,6 +100,10 @@ describe('choosing what to add to the menu', () => {
         fireEvent.click(screen.getByRole('button', { name: worded('editor.add.open') }));
 
         assert.ok(column(editor).contains(screen.getByRole('searchbox')), 'what is searched stands in the column');
+        assert.ok(
+            screen.getByRole('heading', { name: worded('editor.add.title') }),
+            'and the head of the tree adds to the bar, no part of the menu being the one added into'
+        );
         assert.ok(screen.queryByRole('dialog') === null, 'nothing stands over the page');
         assert.equal(screen.queryAllByRole('treeitem').length, 0, 'the tree has given the column over to it');
 

@@ -111,7 +111,11 @@ export function TreeItem(props: TreeItemProps): JSX.Element {
             onDragStart={(event) => actions.dragStart(event, id)}
             onDragEnd={() => actions.dragEnd()}
         >
-            {props.movable ? <span class="mega-menu-tree__grip" aria-hidden="true" /> : null}
+            {props.movable ? (
+                <span class="mega-menu-tree__grip" aria-hidden="true">
+                    <Icon name="drag_indicator" size={18} />
+                </span>
+            ) : null}
             {row.expanded === null ? <span class="mega-menu-tree__noexpand" aria-hidden="true" /> : (
                 <button
                     type="button"
@@ -133,6 +137,7 @@ export function TreeItem(props: TreeItemProps): JSX.Element {
                     <MenuButton
                         label={t('editor.tree.menu.open', props.name)}
                         menuLabel={props.name}
+                        icon="more_horiz"
                         actions={offers}
                         open={open}
                         onOpenChange={setOpen}

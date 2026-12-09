@@ -15,9 +15,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { editorDescriptions, storedTree, treeOf } from '../../test/editor-fixtures.ts';
+import type { TreeEdit } from '../application/tree-edits.ts';
 import type { StoredValue } from '../domain/stored-values.ts';
 import type { Tree } from '../domain/tree.ts';
-import { rowOffers } from './row-offers.ts';
+import { rowOffers, type RowOffer } from './row-offers.ts';
 
 const descriptions = editorDescriptions();
 
@@ -40,49 +41,70 @@ const offered = (from: Tree, partId: string): readonly string[] =>
     rowOffers(from, descriptions, partId)
         .map((offer) => (offer.adds === null ? offer.kind : `${offer.kind} ${offer.adds.code}`));
 
-describe('what a row offers', () => {
-    const rows: readonly (readonly [string, string, readonly string[]])[] = [
-        [
-            'a part between two others opening a panel: only a column stands in a panel, so that is all it adds',
-            'pan',
-            ['moveUp', 'moveDown', 'duplicate', 'add col', 'delete'],
-        ],
-        [
-            'a column between two others: the kinds that stand in a column, and a column is not one of them',
-            'colB',
-            ['moveUp', 'moveDown', 'duplicate', 'add cats', 'add links', 'delete'],
-        ],
-        [
-            'an empty dropdown: the kinds that stand in a dropdown, which an empty one holds as a full one does',
-            'drop',
-            ['moveUp', 'moveDown', 'duplicate', 'add item', 'add cats', 'delete'],
-        ],
-        [
-            'the part at the first place, which nothing stands inside: no moving up, and nothing to add',
-            'plain',
-            ['moveDown', 'duplicate', 'delete'],
-        ],
-        [
-            'the part at the last place: no moving down',
-            'tail',
-            ['moveUp', 'duplicate', 'delete'],
-        ],
-    ];
+/** The offers of a row that are made and cannot be taken. */
+const unavailable = (from: Tree, partId: string): readonly string[] =>
+    rowOffers(from, descriptions, partId).filter((offer) => offer.disabled).map((offer) => offer.kind);
 
-    for (const [what, partId, expected] of rows) {
-        it(`is, for ${what}`, () => {
-            assert.deepEqual(offered(tree(), partId), expected);
-        });
-    }
+/** What the row offers to add, where it offers anything. */
+const toAdd = (from: Tree, partId: string): readonly RowOffer[] =>
+    rowOffers(from, descriptions, partId).filter((offer) => offer.kind === 'add');
+
+/** The change each offer makes of the menu; nothing for an offer that opens a pane instead. */
+const changesOf = (offers: readonly RowOffer[]): readonly (TreeEdit | null)[] =>
+    offers.map((offer) => offer.taken<TreeEdit | null>({ edit: (edit) => edit, addInto: () => null }));
+
+/** The part each offer opens the adding of; nothing for an offer that changes the menu itself. */
+const addsIntoOf = (offers: readonly RowOffer[]): readonly (string | null)[] =>
+    offers.map((offer) => offer.taken<string | null>({ edit: () => null, addInto: (partId) => partId }));
+
+describe('the menu of a row, wherever that row stands', () => {
+    it('offers the same things in the same order, and marks the ones that would change nothing as out of reach', () => {
+        const made = tree();
+        const whole = ['moveUp', 'moveDown', 'duplicate', 'add', 'delete'];
+
+        assert.deepEqual(offered(made, 'colA'), whole, 'the first column of the panel');
+        assert.deepEqual(offered(made, 'colB'), whole, 'the column between the other two');
+        assert.deepEqual(offered(made, 'colC'), whole, 'the last column');
+
+        assert.deepEqual(unavailable(made, 'colA'), ['moveUp'], 'the first of them cannot be moved up');
+        assert.deepEqual(unavailable(made, 'colB'), [], 'the one between two others can be moved either way');
+        assert.deepEqual(unavailable(made, 'colC'), ['moveDown'], 'the last of them cannot be moved down');
+    });
+});
+
+describe('what a row offers to add', () => {
+    it('is the one kind that stands inside its part, added as the offer is taken', () => {
+        const made = tree();
+
+        assert.deepEqual(offered(made, 'pan'), ['moveUp', 'moveDown', 'duplicate', 'add col', 'delete']);
+        assert.deepEqual(
+            changesOf(toAdd(made, 'pan')),
+            [{ kind: 'add', insertion: { kind: 'col', parentId: 'pan', index: 3, values: {} } }],
+            'a panel holds columns and nothing else, so there is nothing to choose'
+        );
+    });
+
+    it('is the pane that asks which, where several kinds stand inside its part', () => {
+        const made = tree();
+
+        assert.deepEqual(addsIntoOf(toAdd(made, 'drop')), ['drop']);
+        assert.deepEqual(changesOf(toAdd(made, 'drop')), [null], 'and nothing is added until it has been asked');
+    });
+
+    it('is nothing at all for a part nothing stands inside, there being nothing to offer', () => {
+        const made = tree();
+
+        assert.deepEqual(offered(made, 'plain'), ['moveUp', 'moveDown', 'duplicate', 'delete']);
+        assert.deepEqual(toAdd(made, 'plain'), []);
+    });
 });
 
 describe('moving a part among its neighbours', () => {
     it('is one place earlier going up and one place later going down, as the model counts places', () => {
         const moves = rowOffers(tree(), descriptions, 'colB')
-            .filter((offer) => offer.edit.kind === 'move')
-            .map((offer) => offer.edit);
+            .filter((offer) => offer.kind === 'moveUp' || offer.kind === 'moveDown');
 
-        assert.deepEqual(moves, [
+        assert.deepEqual(changesOf(moves), [
             { kind: 'move', move: { partId: 'colB', parentId: 'pan', index: 0 } },
             { kind: 'move', move: { partId: 'colB', parentId: 'pan', index: 2 } },
         ]);

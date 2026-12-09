@@ -57,7 +57,7 @@ import { AddPane } from './AddPane.tsx';
 import { BlockRegion } from './BlockRegion.tsx';
 import { EditorStrips } from './EditorStrips.tsx';
 import { FormRegion } from './FormRegion.tsx';
-import { LeftColumn } from './LeftColumn.tsx';
+import { LeftColumn, type Adding } from './LeftColumn.tsx';
 import { PreviewRegion } from './PreviewRegion.tsx';
 import { TreeRegion } from './TreeRegion.tsx';
 import { useEditor, type EditorPorts } from './use-editor.ts';
@@ -114,7 +114,7 @@ function EditorScreen(props: EditorScreenProps): JSX.Element {
     // The store view the screen is looking at: the preview is drawn for it and the adding searches in it, so the
     // catalogue's names and addresses are one shop's wherever they are read.
     const [picked, pickStore] = useState<number | null>(null);
-    const [adding, setAdding] = useState(false);
+    const [adding, setAdding] = useState<Adding | null>(null);
     const lookingAt = chosenPreview(facts.previews, picked)?.storeId ?? facts.menu.storeIds[0] ?? null;
     // What the screen of a category group reaches: its two endpoints, the store view the screen is looking at and
     // the draft the server last accepted, since a group is read of the saved draft.
@@ -160,7 +160,7 @@ function EditorScreen(props: EditorScreenProps): JSX.Element {
                         <div class="mega-menu-editor">
                             <LeftColumn
                                 part={chosen}
-                                adding={adding && edit !== null}
+                                adding={edit === null ? null : adding}
                                 tree={(
                                     <TreeRegion
                                         tree={draft.tree}
@@ -168,7 +168,7 @@ function EditorScreen(props: EditorScreenProps): JSX.Element {
                                         selected={draft.selected}
                                         previewed={draft.previewed}
                                         onSelect={actions.select}
-                                        onAdd={edit === null ? null : (): void => setAdding(true)}
+                                        onAdd={edit === null ? null : (into): void => setAdding({ into })}
                                         onEdit={edit}
                                     />
                                 )}
@@ -194,12 +194,12 @@ function EditorScreen(props: EditorScreenProps): JSX.Element {
                                     <AddPane
                                         tree={draft.tree}
                                         descriptions={facts.descriptions}
-                                        selected={draft.selected}
+                                        into={adding?.into ?? null}
                                         storeId={lookingAt}
                                         searching={searching}
                                         timers={ports.timers}
                                         onAdd={edit}
-                                        onBack={(): void => setAdding(false)}
+                                        onBack={(): void => setAdding(null)}
                                         logger={logger}
                                     />
                                 )}

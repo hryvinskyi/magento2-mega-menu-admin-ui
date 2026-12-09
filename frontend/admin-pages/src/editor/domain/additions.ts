@@ -13,9 +13,12 @@
  * category becomes an item of the bar, a group of its subcategories, or a link inside a block, and a kind another
  * module brings is added the same way without a line of this file changing.
  *
- * Where a thing lands is the model's answer and not a guess: each way is tried against the model, nearest place
- * first — inside the part a person has chosen, then at the end of the bar — and a way the model refuses everywhere
- * is no way at all. That is what keeps a screen from offering a place the menu would not take.
+ * Everything is added into one place: at the end of what the part being added into holds, or at the end of the bar
+ * when no part is being added into. That place is the one a person asked for, so nothing is carried elsewhere to
+ * make it fit — a kind the model refuses there is no way of adding at all, and a screen offers it nowhere.
+ *
+ * Where a thing lands is the model's answer and not a guess: every way is tried against the model as the tree
+ * stands, which is what keeps a screen from offering a place the menu would not take.
  */
 import type { Descriptions, FieldDescription, KindDescription } from './kind-descriptions.ts';
 import { REFERENCE_KIND_FIELD, sameStored, textOf, type StoredObject } from './stored-values.ts';
@@ -52,33 +55,64 @@ const leadsBy = (kind: KindDescription): FieldDescription | null =>
 const accepts = (field: FieldDescription, code: string): boolean =>
     field.referenceKinds.length === 0 || field.referenceKinds.includes(code);
 
-/** Where a thing could be put, nearest first: inside the chosen part, then at the end of the bar. */
-function places(tree: Tree, selected: string | null): readonly Place[] {
-    const bar: Place = { parentId: null, index: tree.parts.length };
-    const chosen = selected === null ? null : locate(tree.parts, selected);
+/**
+ * The one place a thing added into `into` would take: the end of what that part holds, or the end of the bar when it
+ * is added into no part; nothing at all when the menu no longer holds that part.
+ */
+function placeIn(tree: Tree, into: string | null): Place | null {
+    if (into === null) {
+        return { parentId: null, index: tree.parts.length };
+    }
+    const held = locate(tree.parts, into);
 
-    return chosen === null ? [bar] : [{ parentId: chosen.part.id, index: chosen.part.children.length }, bar];
+    return held === null ? null : { parentId: held.part.id, index: held.part.children.length };
 }
 
 /**
- * The change that adds a part of `kind` holding `values`, in the nearest place the model takes it; null when no
- * place does.
+ * The change that adds a part of `kind` holding `values` into `into`; null when the model will not have it there.
  */
 export function additionOf(
     descriptions: Descriptions,
     tree: Tree,
-    selected: string | null,
+    into: string | null,
     kind: string,
     values: StoredObject
 ): Insertion | null {
-    for (const place of places(tree, selected)) {
-        const insertion: Insertion = { kind, parentId: place.parentId, index: place.index, values };
+    const place = placeIn(tree, into);
+    if (place === null) {
+        return null;
+    }
+    const insertion: Insertion = { kind, parentId: place.parentId, index: place.index, values };
+
+    return insertPart(tree, descriptions, insertion).ok ? insertion : null;
+}
+
+/** One kind of part that stands inside another, with the change that adds one at the end of what it holds. */
+export interface KindInside {
+    readonly kind: KindDescription;
+    readonly insertion: Insertion;
+    /** Whether nothing of the shop leads to a part of this kind, so one is added with nothing to choose first. */
+    readonly leadsNowhere: boolean;
+}
+
+/**
+ * Every kind of part the model lets stand inside `into`, in the order the shop describes its kinds — the question a
+ * screen asks before it offers to add anything, and the model's own answer rather than a rule of its own.
+ */
+export function kindsInside(descriptions: Descriptions, tree: Tree, into: string | null): readonly KindInside[] {
+    const place = placeIn(tree, into);
+    if (place === null) {
+        return [];
+    }
+    const inside: KindInside[] = [];
+    for (const kind of descriptions.parts) {
+        const insertion: Insertion = { kind: kind.code, parentId: place.parentId, index: place.index, values: {} };
         if (insertPart(tree, descriptions, insertion).ok) {
-            return insertion;
+            inside.push({ kind, insertion, leadsNowhere: leadsBy(kind) === null });
         }
     }
 
-    return null;
+    return inside;
 }
 
 /** Every way a reference can be added in one place, in the order the shop describes its kinds of part. */
@@ -110,45 +144,34 @@ function waysAt(
 }
 
 /**
- * Every way the kinds allow a reference to be added, all of them in one place: the part a person has chosen when
- * anything of the kinds stands inside it, otherwise the end of the bar. One place for every way is what lets the
- * drawer say where a thing will land before it is added.
+ * Every way the kinds allow a reference to be added into `into`, all of them in that one place; none at all when
+ * nothing the reference becomes may stand there. One place for every way is what lets a screen say where a thing
+ * will land before it is added.
  */
 export function waysFor(
     descriptions: Descriptions,
     tree: Tree,
-    selected: string | null,
+    into: string | null,
     reference: StoredObject
 ): readonly AddingWay[] {
     const code = textOf(reference, REFERENCE_KIND_FIELD);
-    if (code === null) {
+    const place = placeIn(tree, into);
+    if (code === null || place === null) {
         return [];
     }
-    for (const place of places(tree, selected)) {
-        const ways = waysAt(descriptions, tree, place, reference, code);
-        if (ways.length > 0) {
-            return ways;
-        }
-    }
 
-    return [];
+    return waysAt(descriptions, tree, place, reference, code);
 }
 
 /**
- * What a thing filled in by hand becomes: the first kind of part that leads by a reference and stands in the
- * nearest place; null when no kind of this shop does.
+ * What a thing filled in by hand becomes: the first kind of part that leads by a reference and stands inside `into`;
+ * null when no kind of this shop does.
  */
-export function byHandKind(descriptions: Descriptions, tree: Tree, selected: string | null): ByHand | null {
-    for (const place of places(tree, selected)) {
-        for (const kind of descriptions.parts) {
-            const field = leadsBy(kind);
-            if (field === null) {
-                continue;
-            }
-            const insertion: Insertion = { kind: kind.code, parentId: place.parentId, index: place.index, values: {} };
-            if (insertPart(tree, descriptions, insertion).ok) {
-                return { kind, field };
-            }
+export function byHandKind(descriptions: Descriptions, tree: Tree, into: string | null): ByHand | null {
+    for (const { kind } of kindsInside(descriptions, tree, into)) {
+        const field = leadsBy(kind);
+        if (field !== null) {
+            return { kind, field };
         }
     }
 

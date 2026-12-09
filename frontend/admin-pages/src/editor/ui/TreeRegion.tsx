@@ -10,7 +10,8 @@
  *
  * It is a card whose head says what the menu holds and carries the way to add to it, and whose rows run to the
  * card's edges under that head. The way to add stands in the head because that is where a person looks for it: the
- * tree is the list it adds to.
+ * tree is the list it adds to, and what it adds goes at the end of the bar. A row's own menu is where something is
+ * added inside one part instead, and it names that part.
  *
  * It is given the tree, the shop's descriptions of its kinds, which part is chosen and which one the preview shows,
  * and the one way to change the menu — `onEdit`, which is nothing at all for an admin who may only look, so a pane
@@ -40,8 +41,11 @@ export interface TreeRegionProps {
     /** The identifier of the part the preview shows; null when it shows none. */
     readonly previewed?: string | null | undefined;
     readonly onSelect: (partId: string | null) => void;
-    /** Opens what may be added to the menu; null when the admin may not change it. */
-    readonly onAdd: (() => void) | null;
+    /**
+     * Opens what may be added to the menu, inside the part named or at the end of the bar when none is; null when
+     * the admin may not change it.
+     */
+    readonly onAdd: ((into: string | null) => void) | null;
     /** Changes the menu; null when the admin may not change it. */
     readonly onEdit: ((edit: TreeEdit) => void) | null;
 }
@@ -62,6 +66,7 @@ export function TreeRegion(props: TreeRegionProps): JSX.Element {
         words: translator,
         onSelect: props.onSelect,
         onEdit,
+        onAddInto: onAdd,
     });
     const marked = markedBy(gesture);
 
@@ -72,7 +77,7 @@ export function TreeRegion(props: TreeRegionProps): JSX.Element {
             subtitle={translator.tn('editor.tree.count', tree.parts.length)}
             flush
             aside={onAdd === null ? undefined : (
-                <Button id={ADD_OPENER} variant="secondary" icon="add" onClick={onAdd}>
+                <Button id={ADD_OPENER} variant="secondary" icon="add" onClick={() => onAdd(null)}>
                     {translator.t('editor.add.open')}
                 </Button>
             )}

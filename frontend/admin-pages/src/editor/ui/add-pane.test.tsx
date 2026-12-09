@@ -72,7 +72,7 @@ const settled = async (): Promise<void> => {
 
 const found = (things: readonly FoundThing[], more = false): FoundPage => ({ things, more });
 
-function draw(tree: Tree, selected: string | null = null): Drawn {
+function draw(tree: Tree, into: string | null = null): Drawn {
     const descriptions = editorDescriptions();
     const edits: TreeEdit[] = [];
     const asked: Asked[] = [];
@@ -90,7 +90,7 @@ function draw(tree: Tree, selected: string | null = null): Drawn {
         <AddPane
             tree={tree}
             descriptions={descriptions}
-            selected={selected}
+            into={into}
             storeId={STORE_VIEW}
             searching={searching}
             timers={time.timers}
@@ -239,6 +239,77 @@ describe('adding a thing the search found', () => {
             within(result('Contact us')).getAllByRole('button').map((button) => button.textContent),
             [worded('editor.add.way', 'item')]
         );
+    });
+});
+
+describe('the part the pane adds into', () => {
+    /** A bar of one item opening a panel of one column, which holds nothing yet. */
+    const withPanel = (): Tree => treeOf(storedTree([{
+        id: 'one',
+        k: 'item',
+        link: { k: 'none' },
+        sub: 'mega',
+        kids: [{ id: 'col', k: 'col', w: 12, kids: [] }],
+    }]));
+
+    it('is said in the head of the pane', () => {
+        draw(withPanel(), 'col');
+
+        assert.ok(screen.getByRole('heading', { name: worded('editor.add.under', 'col') }));
+    });
+
+    it('is the bar when the pane adds into no part of the menu', () => {
+        draw(bar(item('one')));
+
+        assert.ok(screen.getByRole('heading', { name: worded('editor.add.title') }));
+    });
+
+    it('is offered only the kinds that stand inside it, and holds what is added', async () => {
+        const drawn = draw(withPanel(), 'col');
+        await drawn.search('bag', found([bags]));
+
+        assert.deepEqual(
+            within(result('Bags')).getAllByRole('button').map((button) => button.textContent),
+            [worded('editor.add.way', 'cats')],
+            'a group of subcategories stands in a column; an item of the bar does not'
+        );
+        fireEvent.click(within(result('Bags')).getByRole('button', { name: worded('editor.add.way', 'cats') }));
+
+        const changed = drawn.changed();
+        const column = changed.parts[0]?.children[0];
+        assert.ok(column !== undefined && column.id === 'col', 'the column is where it was');
+        assert.deepEqual(column.children.map((one) => one.kind), ['cats'], 'and the group stands inside it');
+        assert.equal(changed.parts.length, 1, 'nothing was put at the end of the bar');
+    });
+
+    it('holds the kinds that stand inside it and lead nowhere of the shop, each added as it is pressed', () => {
+        const drawn = draw(withPanel(), 'col');
+
+        const own = screen.getByRole('group', { name: worded('editor.add.kinds.title') });
+        assert.deepEqual(
+            within(own).getAllByRole('button').map((button) => button.textContent),
+            [worded('editor.add.kinds.add', 'links')],
+            'a block of links leads nowhere, so nothing is searched for to add one; a group leads by a category'
+        );
+        fireEvent.click(within(own).getByRole('button', { name: worded('editor.add.kinds.add', 'links') }));
+
+        const column = drawn.changed().parts[0]?.children[0];
+        assert.deepEqual(column?.children.map((one) => one.kind), ['links'], 'and it stands inside the column');
+    });
+
+    it('holds no such kinds where everything that stands inside it leads by something of the shop', () => {
+        draw(bar(item('one')));
+
+        assert.ok(screen.queryByRole('group', { name: worded('editor.add.kinds.title') }) === null);
+    });
+
+    it('offers nothing for a thing nothing inside it accepts, rather than a place elsewhere in the menu', async () => {
+        const drawn = draw(withPanel(), 'col');
+
+        await drawn.search('contact', found([contact]));
+
+        assert.ok(within(result('Contact us')).getByText(worded('editor.add.nowhere')));
+        assert.equal(within(result('Contact us')).queryAllByRole('button').length, 0, 'and no way to add it');
     });
 });
 

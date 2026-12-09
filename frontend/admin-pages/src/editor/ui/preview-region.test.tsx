@@ -10,7 +10,7 @@
  * the screen or frozen, and what it says when the page cannot be shown, which is three different things.
  */
 import assert from 'node:assert/strict';
-import { afterEach, describe, it } from 'node:test';
+import { afterEach, beforeEach, describe, it } from 'node:test';
 import { useState } from 'preact/hooks';
 import { act, cleanup, fireEvent, render, screen, type RenderResult } from '@testing-library/preact';
 import { KitProvider, PageProvider } from '@hryvinskyi/admin-ui';
@@ -214,5 +214,93 @@ describe('a preview that cannot be shown', () => {
         preview.draft(changed(3), { type: 'saveStarted' }, saved(DRAFT_REVISION + 1, 3));
         preview.advance(RELOAD_AFTER_MS);
         assert.ok(screen.queryByText(worded('editor.preview.off')) === null, 'the new page has said nothing yet');
+    });
+});
+
+/** Stands in for the browser's observer of an element's size: remembers what it was asked to watch and whether it ended. */
+class RecordingObserver implements ResizeObserver {
+    static readonly made: RecordingObserver[] = [];
+    readonly watched: Element[] = [];
+    disconnected = false;
+    readonly #notify: ResizeObserverCallback;
+
+    constructor(notify: ResizeObserverCallback) {
+        this.#notify = notify;
+        RecordingObserver.made.push(this);
+    }
+
+    observe(target: Element): void {
+        this.watched.push(target);
+    }
+
+    unobserve(): void {}
+
+    disconnect(): void {
+        this.disconnected = true;
+    }
+
+    /** The browser telling the region that what it watches changed size. */
+    notify(): void {
+        this.#notify([], this);
+    }
+}
+
+describe('the storefront drawn at a desktop width and scaled to the column', () => {
+    const original = globalThis.ResizeObserver;
+
+    beforeEach(() => {
+        RecordingObserver.made.length = 0;
+        globalThis.ResizeObserver = RecordingObserver;
+    });
+
+    afterEach(() => {
+        globalThis.ResizeObserver = original;
+    });
+
+    /** The box the region holds its frame in, and the column that box is as wide as. */
+    function stageOf(preview: Drawn): { readonly stage: HTMLElement; readonly resize: (width: number) => void } {
+        const stage = preview.view.container.querySelector<HTMLElement>('.mega-menu-editor__stage');
+        assert.ok(stage !== null, 'the region holds the frame in a box of its own');
+        const observer = RecordingObserver.made.find((made) => made.watched.some((target) => target === stage));
+        assert.ok(observer !== undefined, 'the region watches that box');
+
+        return {
+            stage,
+            resize: (width: number): void => {
+                Object.defineProperty(stage, 'clientWidth', { value: width, configurable: true });
+                act(() => observer.notify());
+            },
+        };
+    }
+
+    it('lays the frame out at a desktop width however narrow the column is, so the theme draws its bar and not its drawer', () => {
+        const preview = drawn();
+
+        stageOf(preview).resize(700);
+
+        assert.equal(preview.frame().style.width, '1280px');
+    });
+
+    it('scales the frame to the column and gives its box the scaled height, following the column as it changes width', () => {
+        const preview = drawn();
+        const column = stageOf(preview);
+
+        column.resize(640);
+        assert.equal(preview.frame().style.transform, 'scale(0.5)');
+        assert.equal(column.stage.style.height, '360px', 'nothing is left under the frame and nothing below it is pushed off');
+
+        column.resize(960);
+        assert.equal(preview.frame().style.transform, 'scale(0.75)', 'the admin menu collapsing or the window resizing is followed');
+        assert.equal(column.stage.style.height, '540px');
+    });
+
+    it('stops watching the column when the region goes', () => {
+        const preview = drawn();
+        stageOf(preview);
+        assert.ok(RecordingObserver.made.every((made) => !made.disconnected), 'it watches while the region is on the screen');
+
+        preview.view.unmount();
+
+        assert.ok(RecordingObserver.made.length > 0 && RecordingObserver.made.every((made) => made.disconnected));
     });
 });
