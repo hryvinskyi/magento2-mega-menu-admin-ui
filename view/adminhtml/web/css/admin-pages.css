@@ -615,31 +615,31 @@
 .mega-menu-tree {
     display: flex;
     flex-direction: column;
-    margin-top: 10px;
 }
 
+/*
+ * The rows run one under another with a hairline between them and no rounding, so that a deep tree reads as one list
+ * rather than as a heap of boxes. The row's left edge is where its depth puts it; the line runs the whole width, so
+ * the inset is padding and not a margin.
+ */
 .mega-menu-tree__row {
     display: flex;
-    gap: 8px;
+    gap: 2px;
     align-items: center;
-    padding: 7px 10px;
+    min-height: 38px;
+    padding-right: 6px;
     cursor: pointer;
     background: var(--hui-surface);
-    border: 1px solid var(--hui-line-faint);
-    border-radius: var(--hui-radius-box);
-}
-
-.mega-menu-tree__row + .mega-menu-tree__row {
-    margin-top: 4px;
+    border-top: 1px solid var(--hui-line-faint);
 }
 
 .mega-menu-tree__row:hover {
-    border-color: var(--hui-line);
+    background: var(--hui-canvas);
 }
 
 .mega-menu-tree__row[aria-selected='true'] {
     background: var(--hui-accent-bg);
-    border-color: var(--hui-accent);
+    box-shadow: inset 3px 0 0 var(--hui-accent);
 }
 
 .mega-menu-tree__row[draggable='true'] {
@@ -655,17 +655,72 @@
     flex: none;
     width: 8px;
     height: 14px;
+    margin-right: 4px;
     background: radial-gradient(circle, var(--hui-muted) 1.2px, transparent 1.4px) 0 0 / 4px 5px;
+}
+
+/*
+ * A part that holds nothing has no control to collapse it, and a kind that names no glyph has none to draw: each
+ * leaves a gap of its own width, so what a person reads down the rows stands in one column whatever the row holds.
+ */
+.mega-menu-tree__expand,
+.mega-menu-tree__noexpand {
+    flex: none;
+    width: 24px;
+}
+
+.mega-menu-tree__expand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 28px;
+    padding: 0;
+    color: var(--hui-ink-soft);
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: var(--hui-radius-box);
+}
+
+.mega-menu-tree__expand:hover {
+    background: var(--hui-neutral);
+}
+
+.mega-menu-tree__glyph {
+    display: flex;
+    flex: none;
+    align-items: center;
+    width: 18px;
+    color: var(--hui-ink-soft);
 }
 
 .mega-menu-tree__name {
     flex: 1 1 auto;
     min-width: 0;
+    margin-left: 6px;
     overflow: hidden;
     font-size: 14px;
     color: var(--hui-ink);
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+/* What kind of part it is, beside the title somebody wrote for it: read second, so it is drawn quieter. */
+.mega-menu-tree__suffix {
+    flex: none;
+    font-size: 12.5px;
+    color: var(--hui-muted);
+    white-space: nowrap;
+}
+
+.mega-menu-tree__more {
+    flex: none;
+    margin-left: 4px;
+}
+
+/* The row whose menu stands open is held apart, so it is clear which part the open menu belongs to. */
+.mega-menu-tree__row[data-menu-open='true'] {
+    background: var(--hui-canvas);
 }
 
 /*
@@ -689,9 +744,31 @@
 
 /* The selected part's form: its fields one under another, and what stands inside a field. */
 .mega-menu-editor__fields {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+
+/* A run of fields the kind puts together; a line divides it from the section above. */
+.mega-menu-form__section {
     display: grid;
     gap: 14px;
-    margin-top: 12px;
+    min-width: 0;
+}
+
+.mega-menu-form__section + .mega-menu-form__section {
+    padding-top: 16px;
+    border-top: 1px solid var(--hui-line-faint);
+}
+
+.mega-menu-form__heading {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--hui-muted);
 }
 
 .mega-menu-editor__titles,
@@ -715,15 +792,40 @@
     border-left: 2px solid var(--hui-line-faint);
 }
 
-.mega-menu-editor__records {
+.mega-menu-entries {
     display: grid;
-    gap: 12px;
+    gap: 10px;
+    justify-items: start;
 }
 
-.mega-menu-editor__record {
+/* One entry of a list of records: framed, its head naming it and holding the control that removes it. */
+.mega-menu-entry {
     display: grid;
+    gap: 10px;
+    justify-self: stretch;
+    padding: 10px 12px 12px;
+    border: 1px solid var(--hui-line);
+    border-radius: var(--hui-radius-box);
+}
+
+.mega-menu-entry__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     gap: 8px;
-    justify-items: start;
+}
+
+.mega-menu-entry__title {
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--hui-ink);
+    overflow-wrap: anywhere;
+}
+
+.mega-menu-entry .mega-menu-editor__nested {
+    padding-left: 0;
+    border-left: 0;
 }
 
 /* A field the screen shows without editing it. */
@@ -745,25 +847,80 @@
     gap: 8px;
 }
 
-.mega-menu-blocks__items {
-    display: grid;
-    gap: 6px;
+/* What a list inside the editor looks like: a bordered box, one padded row each, a line between rows and none at the top or bottom. */
+.mega-menu-list {
     margin: 0;
     padding: 0;
     list-style: none;
+    border: 1px solid var(--hui-line);
+    border-radius: var(--hui-radius-box);
+    overflow: hidden;
 }
 
-.mega-menu-blocks__items .mega-menu-blocks__list {
-    margin-top: 6px;
-    padding-left: 12px;
-    border-left: 2px solid var(--hui-line-faint);
+.mega-menu-list__item + .mega-menu-list__item {
+    border-top: 1px solid var(--hui-line-faint);
 }
 
-.mega-menu-blocks__item {
+.mega-menu-list__item[aria-current='true'] > .mega-menu-list__row {
+    background: var(--hui-accent-bg);
+}
+
+.mega-menu-list__item[data-left-out='true'] {
+    background: var(--hui-subtle);
+}
+
+.mega-menu-list__row {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
+    min-height: 38px;
+    padding: 3px 6px 3px 12px;
+}
+
+.mega-menu-list__main {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.mega-menu-list__line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+}
+
+.mega-menu-list__title {
+    font-size: 14px;
+    color: var(--hui-ink);
+    overflow-wrap: anywhere;
+}
+
+.mega-menu-list__item[data-left-out='true'] .mega-menu-list__title {
+    color: var(--hui-muted);
+    text-decoration: line-through;
+}
+
+.mega-menu-list__meta {
+    display: block;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--hui-muted);
+    overflow-wrap: anywhere;
+}
+
+.mega-menu-list__aside {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* The blocks a column holds, listed inside the row of the column. */
+.mega-menu-list__item > .mega-menu-blocks__list {
+    padding: 0 12px 12px;
 }
 
 .mega-menu-blocks__controls {

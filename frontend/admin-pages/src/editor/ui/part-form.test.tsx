@@ -312,11 +312,25 @@ describe('the list of records of a field', () => {
         assert.deepEqual(changes, [{ partId: 's1', field: 'ov', value: [] }]);
     });
 
-    it('adds an entry once the one that names it is whole', () => {
+    it('frames each entry under what it is about, and takes out the entry whose control is pressed', () => {
+        const two = [{ cat: { k: 'cat', id: 4 }, hide: true }, { cat: { k: 'cat', id: 9 } }];
+        const changes = draw(samplePart({ ov: two }));
+
+        const second = within(group('cat 9'));
+        assert.ok(group('cat 4'), 'each entry has a head naming it');
+        fireEvent.click(second.getByRole('button', { name: editorWording('editor.form.records.remove') }));
+
+        assert.deepEqual(changes, [{ partId: 's1', field: 'ov', value: [two[0]] }]);
+    });
+
+    it('draws the fields of a new entry only once an entry is asked for, and adds it once the one that names it is whole', () => {
         const changes = draw(samplePart({ ov: [{ cat: { k: 'cat', id: 4 } }] }));
         const adding = within(group('ov'));
+        assert.equal(adding.getAllByRole('combobox', { name: 'cat' }).length, 1, 'only the entry the part holds is drawn');
 
+        fireEvent.click(adding.getByRole('button', { name: editorWording('editor.form.records.add') }));
         const added = adding.getAllByRole('combobox', { name: 'cat' }).at(-1);
+        assert.equal(adding.getAllByRole('combobox', { name: 'cat' }).length, 2);
         assert.ok(added);
         fireEvent.change(added, { target: { value: 'cat' } });
         assert.deepEqual(changes, []);
@@ -327,6 +341,35 @@ describe('the list of records of a field', () => {
             field: 'ov',
             value: [{ cat: { k: 'cat', id: 4 } }, { cat: { k: 'cat', id: 9 } }],
         }]);
+        assert.equal(adding.getAllByRole('combobox', { name: 'cat' }).length, 1, 'the new entry is closed once it is added');
+    });
+});
+
+describe('the sections of a form', () => {
+    const sectioned: KindDescription = {
+        ...sample,
+        code: 'sectioned',
+        fields: [
+            described('badge', 'text'),
+            described('hl', 'flag', { group: 'Emphasis' }),
+            described('amount', 'number', { group: 'Emphasis' }),
+            described('sort', 'choice', { group: 'Order', choices: [{ value: 'pos', label: 'In order' }] }),
+        ],
+    };
+
+    it('stand under a heading each, in the kind\'s order, a field of no group standing under none', () => {
+        draw(
+            { ...samplePart(), kind: 'sectioned' },
+            { descriptions: { ...sampleDescriptions, parts: [...sampleDescriptions.parts, sectioned] } },
+        );
+
+        assert.deepEqual(screen.getAllByRole('heading', { level: 4 }).map((heading) => heading.textContent), ['Emphasis', 'Order']);
+        const emphasis = within(group('Emphasis'));
+        assert.ok(emphasis.getByRole('switch', { name: 'hl' }));
+        assert.ok(emphasis.getByRole('textbox', { name: 'amount' }));
+        assert.equal(emphasis.queryByRole('combobox', { name: 'sort' }), null, 'a field stands in its own group only');
+        assert.ok(within(group('Order')).getByRole('combobox', { name: 'sort' }));
+        assert.ok(input('badge').closest('[role="group"]') === null, 'a field of no group stands under no heading');
     });
 });
 

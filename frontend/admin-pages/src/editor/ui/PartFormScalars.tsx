@@ -51,6 +51,7 @@ export function TextControl({ id, field, value, readOnly, onChange }: ControlPro
                 disabled={readOnly}
                 invalid={problem !== null}
                 describedBy={describedByProblem(id, problem)}
+                width="full"
             />
             <Problem id={id} problem={problem} />
         </>
@@ -108,6 +109,7 @@ export function ChoiceControl({ id, field, value, readOnly, onChange }: ControlP
             value={held}
             options={options}
             disabled={readOnly}
+            width="full"
             onChange={(chosen) => {
                 if (chosen !== '') {
                     onChange(chosen);

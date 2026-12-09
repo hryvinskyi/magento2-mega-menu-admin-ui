@@ -5,8 +5,8 @@
  */
 
 /**
- * What the editor may do to a tree: a part dragged somewhere else, a part taken out, one field of one part set — and
- * everything the kinds' own descriptions refuse, each refusal a code the screen words.
+ * What the editor may do to a tree: a part dragged somewhere else, a part copied, a part taken out, one field of one
+ * part set — and everything the kinds' own descriptions refuse, each refusal a code the screen words.
  *
  * The draft every test starts from has a panel of one column with a links block in it, a dropdown three items deep, a
  * plain item, a category group, two more dropdowns and a part of a kind no screen can edit.
@@ -19,7 +19,7 @@ import type { Refusal } from './tree-changes.ts';
 import { printTree } from './tree-document.ts';
 import type { StoredValue } from './stored-values.ts';
 import { partIds, type Tree } from './tree.ts';
-import { movePart, removePart, setPartField } from './tree-moves.ts';
+import { duplicatePart, movePart, removePart, setPartField } from './tree-moves.ts';
 
 const descriptions: Descriptions = editorDescriptions();
 
@@ -184,6 +184,45 @@ describe('a part taken out', () => {
 
     it('is refused when the tree does not have it', () => {
         const change = removePart(tree(), 'nope');
+        assert.ok(!change.ok);
+        assert.deepEqual(change.refusal, { code: 'no-such-part', partId: 'nope' });
+    });
+
+    it('leaves the bar with nothing in it when it was the one part standing there', () => {
+        const change = removePart(treeOf(storedTree([item('only', 'none')])), 'only');
+
+        assert.ok(change.ok, 'emptying the bar is nobody’s to refuse');
+        assert.deepEqual(partIds(change.tree), []);
+    });
+});
+
+describe('a part copied', () => {
+    it('stands next to the one it was copied from, holding everything it held, under identifiers of its own', () => {
+        const change = duplicatePart(tree(), 'it2');
+
+        assert.ok(change.ok);
+        assert.deepEqual(printedAt(change.tree, [2]), {
+            id: 'p1',
+            k: 'item',
+            link: { k: 'none' },
+            sub: 'drop',
+            kids: [{
+                id: 'p2',
+                k: 'item',
+                link: { k: 'none' },
+                sub: 'drop',
+                kids: [{ id: 'p3', k: 'item', link: { k: 'none' }, sub: 'drop', kids: [] }],
+            }],
+        });
+        assert.deepEqual(partIds(change.tree), [
+            'it1', 'col1', 'blk1', 'lnk1', 'it2', 'it3', 'it4', 'p1', 'p2', 'p3',
+            'it5', 'cat1', 'it6', 'it7', 'it8', 'stars1',
+        ], 'the part it was copied from keeps its own identifiers, and nothing else moved');
+    });
+
+    it('is refused when the tree does not have it', () => {
+        const change = duplicatePart(tree(), 'nope');
+
         assert.ok(!change.ok);
         assert.deepEqual(change.refusal, { code: 'no-such-part', partId: 'nope' });
     });

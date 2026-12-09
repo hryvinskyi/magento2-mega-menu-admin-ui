@@ -50,6 +50,7 @@ export function ReferenceControl({ id, field, value, descriptions, readOnly, onC
                 value={code}
                 options={options}
                 disabled={readOnly}
+                width="full"
                 onChange={(chosen) => {
                     if (chosen !== '' && chosen !== code) {
                         settle({ [REFERENCE_KIND_FIELD]: chosen });

@@ -11,7 +11,7 @@
  */
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/preact';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/preact';
 import { editorWording } from '../../test/editor-document-fixtures.ts';
 import { editorDescriptions, storedTree, treeOf } from '../../test/editor-fixtures.ts';
 import { drawInPage } from '../../test/editor-harness.tsx';
@@ -120,6 +120,20 @@ describe('the subcategories a group will print', () => {
         assert.deepEqual(drawn.asked, [{ partId: GROUP, storeId: 2 }]);
         assert.ok(screen.getByText(worded('editor.group.inStore', STORE)));
         assert.ok(screen.getByText('Totes'));
+    });
+
+    it('stands each on a row of a list of its own, the reason a subcategory is left out in its row and its control at the row', async () => {
+        draw();
+        await waitFor(() => assert.ok(screen.getByText('Clutch bags')));
+
+        const rows = within(screen.getByRole('list', { name: worded('editor.group.title') })).getAllByRole('listitem');
+        const reason = worded('editor.group.leftOut.nothingToBuy');
+
+        assert.equal(rows.length, 3);
+        assert.ok(rows[2]?.textContent?.includes('Backpacks') === true && rows[2].textContent.includes(reason));
+        assert.ok(rows[1]?.textContent?.includes(reason) === false, 'the reason is not run on after the name before it');
+        assert.equal(within(rows[2] as HTMLElement).getByText(reason).textContent, reason, 'the reason is a line of its own');
+        assert.ok(within(rows[0] as HTMLElement).getByRole('button', { name: worded('editor.group.hide') }));
     });
 
     it('says which are left out and which rule leaves each one out', async () => {

@@ -5,8 +5,11 @@
  */
 
 /**
- * What the tree draws, in the order it draws it: a row for each part, and — while a part is picked up — a place
- * between the rows for each spot it could be put down.
+ * What the tree draws, in the order it draws it: a row for each part, what that row carries, and — while a part is
+ * picked up — a place between the rows for each spot it could be put down.
+ *
+ * A part whose parts are collapsed is drawn alone: neither its rows nor the places inside it are on the screen, so
+ * nothing can be dropped where nobody can see it land.
  *
  * Whether a place takes the part is never decided here. Each place asks the model to move the part there and keeps
  * its answer: the tree it would make, or the refusal with its code. A place that holds no parts at all (inside an
@@ -17,7 +20,7 @@
  * once the picked-up part has left it, so the same part in the same list is `index` n whichever side of itself the
  * place stands.
  */
-import { partKind, type Descriptions } from '../domain/kind-descriptions.ts';
+import { glyphOf, partKind, type Descriptions } from '../domain/kind-descriptions.ts';
 import { placeUnder } from '../domain/containment.ts';
 import { isFields } from '../domain/stored-values.ts';
 import type { Refusal } from '../domain/tree-changes.ts';
@@ -37,6 +40,12 @@ export interface TreeRow {
     readonly siblings: number;
     /** Whether it is the picked-up part or stands inside it. */
     readonly carried: boolean;
+    /** The glyph its kind is drawn with; empty for a kind that names none, and for a kind nobody described. */
+    readonly glyph: string;
+    /** Whether what it is called is a title of its own, rather than the name of its kind. */
+    readonly titled: boolean;
+    /** Whether the parts inside it are drawn; null for a part that holds none, which cannot be collapsed. */
+    readonly expanded: boolean | null;
 }
 
 /** One spot the picked-up part could be put down in. */
@@ -67,7 +76,23 @@ interface Walk {
     readonly descriptions: Descriptions;
     /** The picked-up part; null when none is, or when the tree no longer has it. */
     readonly carriedId: string | null;
+    /** The parts whose own parts the person has collapsed. */
+    readonly collapsed: ReadonlySet<string>;
     readonly entries: TreeEntry[];
+}
+
+/** No part is collapsed: the tree as it is drawn before anybody closes anything. */
+const NOTHING_COLLAPSED: ReadonlySet<string> = new Set<string>();
+
+/** What a row carries of its own part, beside where that part stands. */
+function drawnWith(walk: Walk, part: Part): Pick<TreeRow, 'glyph' | 'titled' | 'expanded'> {
+    const kind = partKind(walk.descriptions, part.kind);
+
+    return {
+        glyph: kind === null ? '' : glyphOf(kind),
+        titled: partTitle(walk.descriptions, part) !== null,
+        expanded: part.children.length === 0 ? null : !walk.collapsed.has(part.id),
+    };
 }
 
 function slotAt(walk: Walk, parentId: string | null, index: number, depth: number): DropSlot | null {
@@ -98,8 +123,20 @@ function walkList(walk: Walk, parentId: string | null, parts: readonly Part[], d
             }
             gap += 1;
         }
-        walk.entries.push({ type: 'row', part, depth, parentId, position: at + 1, siblings: parts.length, carried });
-        walkList(walk, part.id, part.children, depth + 1, carried);
+        const row: TreeRow = {
+            type: 'row',
+            part,
+            depth,
+            parentId,
+            position: at + 1,
+            siblings: parts.length,
+            carried,
+            ...drawnWith(walk, part),
+        };
+        walk.entries.push(row);
+        if (row.expanded !== false) {
+            walkList(walk, part.id, part.children, depth + 1, carried);
+        }
     }
     if (!inCarried) {
         const slot = slotAt(walk, parentId, gap, depth);
@@ -111,11 +148,17 @@ function walkList(walk: Walk, parentId: string | null, parts: readonly Part[], d
 
 /**
  * The tree's rows with, while `carriedId` names a part of it, every spot that part could be put down in, placed
- * where it stands on the screen: before the part that would follow it, and after the last part of a list.
+ * where it stands on the screen: before the part that would follow it, and after the last part of a list. The parts
+ * inside a part named by `collapsed`, and the places among them, are left out.
  */
-export function layoutTree(tree: Tree, descriptions: Descriptions, carriedId: string | null): readonly TreeEntry[] {
+export function layoutTree(
+    tree: Tree,
+    descriptions: Descriptions,
+    carriedId: string | null,
+    collapsed: ReadonlySet<string> = NOTHING_COLLAPSED
+): readonly TreeEntry[] {
     const carried = carriedId !== null && locate(tree.parts, carriedId) !== null ? carriedId : null;
-    const walk: Walk = { tree, descriptions, carriedId: carried, entries: [] };
+    const walk: Walk = { tree, descriptions, carriedId: carried, collapsed, entries: [] };
     walkList(walk, null, tree.parts, 0, false);
 
     return walk.entries;

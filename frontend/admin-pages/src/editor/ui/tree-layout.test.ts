@@ -5,8 +5,8 @@
  */
 
 /**
- * What the tree draws and offers: its rows in the order a person reads them, and — while a part is picked up — every
- * place it could be put down, each either open to it or refused with the kinds' own reason.
+ * What the tree draws and offers: its rows in the order a person reads them, what each row carries, and — while a
+ * part is picked up — every place it could be put down, each either open to it or refused with the kinds' own reason.
  *
  * The draft every test starts from has a panel with a column and a links block in it, two plain items, and a
  * dropdown holding another dropdown holding a third.
@@ -14,6 +14,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { editorDescriptions, storedTree, treeOf } from '../../test/editor-fixtures.ts';
+import type { Descriptions } from '../domain/kind-descriptions.ts';
 import type { StoredValue } from '../domain/stored-values.ts';
 import type { Part } from '../domain/tree.ts';
 import {
@@ -121,6 +122,88 @@ describe('the places a picked-up part could be put down', () => {
         assert.deepEqual(open.map((slot) => slotKey(slot.parentId, slot.index)), slots(entries)
             .filter((slot) => slot.refusal === null)
             .map((slot) => slotKey(slot.parentId, slot.index)));
+    });
+});
+
+/** The shop's kinds, with a glyph of its own named for each kind in `glyphs` and for no other. */
+function glyphed(glyphs: Readonly<Record<string, string>>): Descriptions {
+    const shop = editorDescriptions();
+
+    return {
+        ...shop,
+        parts: shop.parts.map((kind) => {
+            const glyph = glyphs[kind.code];
+
+            return glyph === undefined ? kind : { ...kind, icon: glyph };
+        }),
+    };
+}
+
+/** What each row of the tree carries, by the part it draws. */
+const carried = <T, >(entries: readonly TreeEntry[], read: (row: TreeRow) => T): readonly (readonly [string, T])[] =>
+    entries.filter(isRow).map((row) => [row.part.id, read(row)] as const);
+
+describe('what a row carries', () => {
+    it('is the glyph its own kind names, and nothing at all where its kind names none', () => {
+        const shop = glyphed({ item: 'label', col: 'view_column' });
+
+        assert.deepEqual(carried(layoutTree(tree(), shop, null), (row) => row.glyph), [
+            ['mega', 'label'],
+            ['col', 'view_column'],
+            ['block', ''],
+            ['link', ''],
+            ['plain', 'label'],
+            ['other', 'label'],
+            ['drop1', 'label'],
+            ['drop2', 'label'],
+            ['drop3', 'label'],
+            ['empty', 'label'],
+        ]);
+    });
+
+    it('says whether what it is called is a title of its own, so a kind reads beside the name only then', () => {
+        const titled = treeOf(storedTree([
+            { id: 'named', k: 'item', t: { '*': 'Bags' }, link: { k: 'none' }, sub: 'none' },
+            item('unnamed', 'none'),
+        ]));
+
+        assert.deepEqual(carried(layoutTree(titled, descriptions, null), (row) => row.titled), [
+            ['named', true],
+            ['unnamed', false],
+        ]);
+    });
+
+    it('says whether it can be collapsed, which is whether anything stands inside it', () => {
+        assert.deepEqual(carried(layoutTree(tree(), descriptions, null), (row) => row.expanded), [
+            ['mega', true],
+            ['col', true],
+            ['block', true],
+            ['link', null],
+            ['plain', null],
+            ['other', null],
+            ['drop1', true],
+            ['drop2', true],
+            ['drop3', null],
+            ['empty', null],
+        ]);
+    });
+});
+
+describe('a part whose parts are collapsed', () => {
+    it('is drawn without them, and says it can be opened again', () => {
+        const entries = layoutTree(tree(), descriptions, null, new Set(['mega']));
+
+        assert.deepEqual(entries.filter(isRow).map((row) => row.part.id), [
+            'mega', 'plain', 'other', 'drop1', 'drop2', 'drop3', 'empty',
+        ]);
+        assert.equal(entries.filter(isRow).find((row) => row.part.id === 'mega')?.expanded, false);
+    });
+
+    it('offers no place inside it while a part is picked up, since nothing inside it is on the screen', () => {
+        const entries = layoutTree(tree(), descriptions, 'plain', new Set(['mega']));
+
+        assert.equal(slots(entries).some((slot) => slot.parentId === 'col'), false);
+        assert.ok(slotOf(entries, null, 0), 'the places among the parts it stands with are still there');
     });
 });
 

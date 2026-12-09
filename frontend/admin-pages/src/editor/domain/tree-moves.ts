@@ -5,10 +5,10 @@
  */
 
 /**
- * Everything the editor may do to a menu's tree: add a part, drag one somewhere else, take one out, set one field of
- * one part. Each answers another tree or a refusal with its code, and leaves the tree it was given as it was.
+ * Everything the editor may do to a menu's tree: add a part, drag one somewhere else, copy one, take one out, set one
+ * field of one part. Each answers another tree or a refusal with its code, and leaves the tree it was given as it was.
  *
- * Two rules hold over all four:
+ * Two rules hold over all five:
  *
  * - a part keeps its identifier and everything inside it, wherever it goes, because a display rule and a campaign's
  *   change address a part by that identifier;
@@ -23,6 +23,7 @@
 import { placeInside, placeUnder, standingRefusal, submenuUnder, subtreeRefusal } from './containment.ts';
 import { fieldOf, partKind, type Descriptions, type KindDescription } from './kind-descriptions.ts';
 import { createPart } from './new-part.ts';
+import { mintedId } from './part-ids.ts';
 import { sameStored, withField, type StoredObject, type StoredValue } from './stored-values.ts';
 import { changed, refused, type Change } from './tree-changes.ts';
 import {
@@ -102,6 +103,40 @@ export function movePart(tree: Tree, descriptions: Descriptions, move: Move): Ch
     const parts = insertInto(withoutPart(tree.parts, move.partId), move.parentId, move.index, located.part);
 
     return sameOrder(tree.parts, parts) ? changed(tree) : changed({ ...tree, parts, revision: tree.revision + 1 });
+}
+
+/** A part and everything inside it under identifiers minted from `counter`, and the counter left after them. */
+function copyOf(part: Part, counter: number): { readonly part: Part; readonly nextId: number } {
+    const children: Part[] = [];
+    let next = counter + 1;
+    for (const child of part.children) {
+        const copied = copyOf(child, next);
+        children.push(copied.part);
+        next = copied.nextId;
+    }
+
+    return { part: { ...part, id: mintedId(counter), children }, nextId: next };
+}
+
+/**
+ * Put a copy of a part next to it, holding everything it holds.
+ *
+ * The copy and everything inside it are minted identifiers of their own: the part copied from keeps its, so the
+ * display rules and campaign changes that address it keep addressing it and not the copy.
+ */
+export function duplicatePart(tree: Tree, partId: string): Change {
+    const located = locate(tree.parts, partId);
+    if (located === null) {
+        return refused({ code: 'no-such-part', partId });
+    }
+    const copied = copyOf(located.part, tree.nextId);
+
+    return changed({
+        ...tree,
+        parts: insertInto(tree.parts, located.parentId, located.index + 1, copied.part),
+        revision: tree.revision + 1,
+        nextId: copied.nextId,
+    });
 }
 
 /** Take a part out of the tree, with everything inside it. */

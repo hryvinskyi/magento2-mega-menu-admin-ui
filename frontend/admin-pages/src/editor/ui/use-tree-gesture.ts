@@ -5,8 +5,8 @@
  */
 
 /**
- * Binds the tree's mouse and keyboard to the model: a part dragged or picked up, the place it is over, and the
- * change handed over when it is put down.
+ * Binds the tree's mouse and keyboard to the model: a part dragged or picked up, the place it is over, the change
+ * handed over when it is put down, the parts a person has collapsed, and what each row's menu offers.
  *
  * The mouse and the keys do the same thing. Either one ends by asking the menu to move the part to a place, and the
  * menu answers through the one way the screen changes it; nothing here reorders anything. A person with the mouse
@@ -15,16 +15,21 @@
  * says so to them.
  *
  * Reading a tree is one thing and changing it another: an admin who may only look is handed no way to change the
- * menu, so no part can be picked up for them and the key that would pick one up chooses it.
+ * menu, so no part can be picked up for them, the key that would pick one up chooses it, and no row offers anything.
+ *
+ * Which parts are collapsed is the screen's and the screen's alone. It is never written into the draft: a person who
+ * closed a branch to see past it has changed nothing about the menu, and the next person to open the editor finds
+ * the tree as the shop's visitors meet it.
  *
  * It also holds where each row is, which is how focus is put back on a part that was carried and how the chosen
  * part is brought into view wherever it was chosen from.
  */
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { tabAfterKey, type Translator } from '@hryvinskyi/admin-ui';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { tabAfterKey, type MenuAction, type Translator } from '@hryvinskyi/admin-ui';
 import type { TreeEdit } from '../application/tree-edits.ts';
 import type { Descriptions } from '../domain/kind-descriptions.ts';
 import { locate, type Tree } from '../domain/tree.ts';
+import { rowOffers } from './row-offers.ts';
 import { carriedBy, IDLE, type Gesture } from './tree-gesture.ts';
 import { allowedSlots, layoutTree, partName, slotKey, type DropSlot, type TreeEntry } from './tree-layout.ts';
 import { PLACE_PHRASES } from './refusal-sentences.ts';
@@ -36,6 +41,10 @@ export interface TreeActions {
     /** The row of a part is the one that takes the keys now. */
     focused(partId: string): void;
     key(event: KeyboardEvent, partId: string): void;
+    /** Collapses the parts inside the part, or draws them again. */
+    toggle(partId: string): void;
+    /** What the part's own menu offers; nothing at all for an admin who may not change the menu. */
+    offers(partId: string): readonly MenuAction[];
     /** Focus left the tree: a part picked up with the keys is let go. */
     focusLeft(event: FocusEvent): void;
     dragStart(event: DragEvent, partId: string): void;
@@ -76,13 +85,14 @@ export function useTreeGesture(deps: TreeGestureDeps): TreeGesture {
     const [gesture, setGesture] = useState<Gesture>(IDLE);
     const [focused, setFocused] = useState<string | null>(null);
     const [said, setSaid] = useState('');
+    const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set<string>());
     const elements = useRef(new Map<string, HTMLElement>());
     const refocus = useRef<string | null>(null);
     const drawing = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const entries = useMemo(
-        () => layoutTree(tree, descriptions, carriedBy(gesture)),
-        [tree, descriptions, gesture]
+        () => layoutTree(tree, descriptions, carriedBy(gesture), collapsed),
+        [tree, descriptions, gesture, collapsed]
     );
     const rowIds = useMemo(
         () => entries.flatMap((entry) => (entry.type === 'row' ? [entry.part.id] : [])),
@@ -135,7 +145,7 @@ export function useTreeGesture(deps: TreeGestureDeps): TreeGesture {
     };
 
     const lift = (partId: string): boolean => {
-        const places = layoutTree(tree, descriptions, partId);
+        const places = layoutTree(tree, descriptions, partId, collapsed);
         const own = places.find((entry): entry is DropSlot => entry.type === 'slot' && entry.unchanged);
         if (own === undefined) {
             return false;
@@ -215,9 +225,33 @@ export function useTreeGesture(deps: TreeGestureDeps): TreeGesture {
         },
     } satisfies Record<Gesture['mode'], (event: KeyboardEvent, partId: string) => boolean>;
 
+    const offersFor = useCallback((partId: string): readonly MenuAction[] => {
+        const edit = onEdit;
+        if (edit === null) {
+            return [];
+        }
+
+        return rowOffers(tree, descriptions, partId).map((made) => ({
+            key: made.adds === null ? made.kind : `${made.kind}:${made.adds.code}`,
+            label: made.adds === null ? words.t(made.phrase) : words.t(made.phrase, made.adds.label),
+            icon: made.glyph,
+            tone: made.destroys ? 'danger' : 'neutral',
+            onSelect: () => edit(made.edit),
+        }));
+    }, [tree, descriptions, words, onEdit]);
+
     const actions: TreeActions = {
         select: (partId) => onSelect(partId),
         focused: (partId) => setFocused(partId),
+        toggle: (partId) => setCollapsed((shut) => {
+            const next = new Set(shut);
+            if (!next.delete(partId)) {
+                next.add(partId);
+            }
+
+            return next;
+        }),
+        offers: offersFor,
         key: (event, partId) => {
             if (onKey[gesture.mode](event, partId)) {
                 event.preventDefault();

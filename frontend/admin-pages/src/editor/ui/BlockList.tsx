@@ -57,14 +57,18 @@ export function BlockList(props: BlockListProps): JSX.Element | null {
             {holder.children.length === 0 ? (
                 <p class="mega-menu-editor__nothing">{translator.t('editor.blocks.empty')}</p>
             ) : (
-                <ul class="mega-menu-blocks__items">
+                <ul class="mega-menu-list">
                     {holder.children.map((child, at) => (
-                        <li key={child.id} aria-current={child.id === selected ? 'true' : undefined}>
-                            <div class="mega-menu-blocks__item">
-                                <Button variant={child.id === selected ? 'secondary' : 'quiet'} onClick={() => onSelect(child.id)}>
-                                    {nameAt(descriptions, child, at + 1, translator)}
-                                </Button>
-                                <Badge>{partKind(descriptions, child.kind)?.label ?? child.kind}</Badge>
+                        <li key={child.id} class="mega-menu-list__item" aria-current={child.id === selected ? 'true' : undefined}>
+                            <div class="mega-menu-list__row">
+                                <div class="mega-menu-list__main">
+                                    <Button variant={child.id === selected ? 'secondary' : 'quiet'} onClick={() => onSelect(child.id)}>
+                                        {nameAt(descriptions, child, at + 1, translator)}
+                                    </Button>
+                                </div>
+                                <div class="mega-menu-list__aside">
+                                    <Badge>{partKind(descriptions, child.kind)?.label ?? child.kind}</Badge>
+                                </div>
                             </div>
                             <BlockList {...props} holder={child} />
                         </li>
@@ -76,6 +80,7 @@ export function BlockList(props: BlockListProps): JSX.Element | null {
                     <SelectInput
                         id={addId}
                         value=""
+                        width="full"
                         options={[
                             { value: '', label: translator.t('editor.blocks.choose') },
                             ...kinds.map((kind) => ({ value: kind.code, label: kind.label })),

@@ -56,13 +56,13 @@ export function TitlesControl({ id, field, value, readOnly, onChange }: ControlP
                 value={code}
                 options={options}
                 disabled={readOnly}
-                width="medium"
+                width="full"
                 onChange={(chosen) => {
                     setCode(chosen);
                     setTooLong(null);
                 }}
             />
-            <TextInput id={id} value={shown} onInput={type} disabled={readOnly} />
+            <TextInput id={id} value={shown} onInput={type} disabled={readOnly} width="full" />
             {shown === '' ? <p class="hui-field__help">{translator.t('editor.form.titles.empty')}</p> : null}
             {readOnly ? null : (
                 <div class="mega-menu-editor__titles-add">

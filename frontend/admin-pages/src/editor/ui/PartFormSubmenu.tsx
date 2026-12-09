@@ -37,6 +37,7 @@ export function SubmenuField({ id, field, offered, shown, readOnly, onChoose }: 
                 value={shown ?? ''}
                 options={options}
                 disabled={readOnly}
+                width="full"
                 onChange={(chosen) => {
                     if (chosen !== '') {
                         onChoose(chosen);

@@ -45,6 +45,7 @@ export function BlockControls({ part, descriptions, parts, onEdit }: BlockContro
                     <SelectInput
                         id={moveId}
                         value=""
+                        width="full"
                         options={[
                             { value: '', label: translator.t('editor.blocks.choose') },
                             ...beside.map((column) => ({

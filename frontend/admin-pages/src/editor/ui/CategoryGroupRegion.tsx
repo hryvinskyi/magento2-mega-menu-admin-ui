@@ -72,22 +72,28 @@ function Row({ entry, translator, onLeaveOut }: RowProps): JSX.Element {
     const offered = onLeaveOut !== null && (entry.leftOut === '' || byHand);
 
     return (
-        <li class="mega-menu-group__row" aria-current={entry.leftOut === '' ? undefined : 'false'}>
-            <span class="mega-menu-group__title">{entry.title}</span>
-            {entry.badge === '' ? null : <Badge>{entry.badge}</Badge>}
-            {entry.ownTitle === '' ? null : (
-                <span class="mega-menu-group__own">{t('editor.group.ownTitle')}</span>
-            )}
-            {entry.leftOut === '' ? null : (
-                <span class="mega-menu-group__left-out">
-                    {worded(translator, leftOutSentence(entry.leftOut))}
-                </span>
-            )}
-            {offered ? (
-                <Button variant="quiet" onClick={() => onLeaveOut(!byHand)}>
-                    {t(byHand ? 'editor.group.show' : 'editor.group.hide')}
-                </Button>
-            ) : null}
+        <li class="mega-menu-list__item" data-left-out={entry.leftOut === '' ? undefined : 'true'}>
+            <div class="mega-menu-list__row">
+                <div class="mega-menu-list__main">
+                    <span class="mega-menu-list__line">
+                        <span class="mega-menu-list__title">{entry.title}</span>
+                        {entry.badge === '' ? null : <Badge>{entry.badge}</Badge>}
+                    </span>
+                    {entry.ownTitle === '' ? null : (
+                        <span class="mega-menu-list__meta">{t('editor.group.ownTitle')}</span>
+                    )}
+                    {entry.leftOut === '' ? null : (
+                        <span class="mega-menu-list__meta">{worded(translator, leftOutSentence(entry.leftOut))}</span>
+                    )}
+                </div>
+                {offered ? (
+                    <div class="mega-menu-list__aside">
+                        <Button variant="quiet" onClick={() => onLeaveOut(!byHand)}>
+                            {t(byHand ? 'editor.group.show' : 'editor.group.hide')}
+                        </Button>
+                    </div>
+                ) : null}
+            </div>
         </li>
     );
 }
@@ -144,6 +150,7 @@ function GroupScreen({ part, descriptions, parts, group, onEdit }: GroupScreenPr
     );
     const { sight, asking, turning, unturned, actions } = useCategoryGroup(part.id, group, turned);
     const entries = entriesOf(sight);
+    const titleId = `mega-menu-group-${part.id}-title`;
     const { printed, leftOut } = counted(entries);
     const leaveOut = onEdit === null
         ? null
@@ -154,7 +161,7 @@ function GroupScreen({ part, descriptions, parts, group, onEdit }: GroupScreenPr
 
     return (
         <div class="mega-menu-group">
-            <h3 class="mega-menu-editor__region-title">{t('editor.group.title')}</h3>
+            <h3 class="mega-menu-editor__region-title" id={titleId}>{t('editor.group.title')}</h3>
             <p class="mega-menu-group__store">{t('editor.group.inStore', group.storeName)}</p>
             {sight.kind === 'reading' ? (
                 <p class="mega-menu-editor__nothing" role="status">{t('editor.group.reading')}</p>
@@ -166,7 +173,7 @@ function GroupScreen({ part, descriptions, parts, group, onEdit }: GroupScreenPr
                 <p class="mega-menu-editor__nothing">{t('editor.group.empty')}</p>
             ) : null}
             {entries.length === 0 ? null : (
-                <ul class="mega-menu-group__rows">
+                <ul class="mega-menu-list" aria-labelledby={titleId}>
                     {entries.map((entry) => (
                         <Row
                             key={entry.categoryId}

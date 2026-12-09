@@ -5,7 +5,8 @@
  */
 
 /**
- * The form of one part: a control for each field its kind describes, in the order the kind gives them.
+ * The form of one part: a control for each field its kind describes, in the order the kind gives them, in the sections
+ * the kind puts them in.
  *
  * Every change is handed to the model one field at a time; the form keeps what is being typed and nothing derived
  * from the tree. Choosing what opens under an item is one such change, and the model makes the part the new shape
@@ -13,7 +14,7 @@
  * handed over when it is chosen: the form asks for the field first, writes it once it is whole, and only then makes
  * the change, so the draft never holds an item the engine would refuse.
  */
-import type { JSX } from 'preact';
+import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { usePage } from '@hryvinskyi/admin-ui';
 import {
@@ -34,6 +35,7 @@ import {
 import type { FieldChange } from '../domain/tree-moves.ts';
 import type { Part } from '../domain/tree.ts';
 import { FieldControl } from './PartFormControls.tsx';
+import { sectionsOf, type FormSection } from './PartFormSections.ts';
 import { SubmenuField } from './PartFormSubmenu.tsx';
 
 export interface PartFormProps {
@@ -44,6 +46,26 @@ export interface PartFormProps {
     readonly parts: readonly Part[] | undefined;
     /** Sets one field of a part; null when the admin may not change the menu. */
     readonly onField: ((change: FieldChange) => void) | null;
+}
+
+interface SectionProps {
+    readonly id: string;
+    readonly section: FormSection;
+    readonly children: ComponentChildren;
+}
+
+/** A run of fields under its heading; a section with no heading is only the fields, one under another. */
+function Section({ id, section, children }: SectionProps): JSX.Element {
+    if (section.heading === '') {
+        return <div class="mega-menu-form__section">{children}</div>;
+    }
+
+    return (
+        <div class="mega-menu-form__section" role="group" aria-labelledby={id}>
+            <h4 class="mega-menu-form__heading" id={id}>{section.heading}</h4>
+            {children}
+        </div>
+    );
 }
 
 export function PartForm({ part, kind, descriptions, parts, onField }: PartFormProps): JSX.Element {
@@ -105,7 +127,11 @@ export function PartForm({ part, kind, descriptions, parts, onField }: PartFormP
                     {translator.t('editor.form.pending', submenuShape(descriptions, pending)?.label ?? pending)}
                 </p>
             )}
-            {visibleFields(descriptions, kind, part.values, shown).map(draw)}
+            {sectionsOf(visibleFields(descriptions, kind, part.values, shown)).map((section, at) => (
+                <Section key={at} id={`mega-menu-part-${part.id}-section-${at}`} section={section}>
+                    {section.fields.map(draw)}
+                </Section>
+            ))}
         </div>
     );
 }

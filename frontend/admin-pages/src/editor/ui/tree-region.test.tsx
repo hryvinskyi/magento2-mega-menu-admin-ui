@@ -5,9 +5,11 @@
  */
 
 /**
- * The menu's tree as a person works it: a part is chosen by a click or a key, picked up with the mouse or with the
- * keyboard, and put down in a place the kinds accept. What the region asks of the menu is read from the change it
- * hands over; whether the menu then accepts it is the island's, drawn in `tree-drag.test.tsx`.
+ * The menu's tree as a person works it: a part is chosen by a click or a key, collapsed and opened again, picked up
+ * with the mouse or with the keyboard and put down in a place the kinds accept, or changed through the menu its row
+ * carries. What the region asks of the menu is read from the change it hands over; whether the menu then accepts it
+ * is the island's, drawn in `tree-drag.test.tsx`. Which offers a row makes is `row-offers.test.ts`; here each row's
+ * menu is asked for its own part, and the keys of the menu are the menu's.
  */
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
@@ -122,6 +124,70 @@ describe('choosing a part', () => {
     });
 });
 
+describe('a part something stands inside', () => {
+    it('is drawn without what it holds once its row’s control collapses it, and with it again after', () => {
+        const drawn = draw(withPanel());
+
+        assert.equal(screen.getAllByRole('treeitem').length, 5);
+        fireEvent.click(screen.getByRole('button', { name: /editor\.tree\.collapse Bags/ }));
+
+        assert.equal(screen.getAllByRole('treeitem').length, 3, 'the column and the block are off the screen');
+        assert.equal(row('Bags').getAttribute('aria-expanded'), 'false');
+
+        fireEvent.click(screen.getByRole('button', { name: /editor\.tree\.expand Bags/ }));
+
+        assert.equal(screen.getAllByRole('treeitem').length, 5);
+        assert.deepEqual(drawn.edits, [], 'and collapsing a part asks nothing of the menu: it is the screen’s own');
+        assert.ok(
+            screen.queryByRole('button', { name: /editor\.tree\.(collapse|expand) Sale/ }) === null,
+            'while an item that holds nothing carries no such control, having nothing to collapse'
+        );
+    });
+});
+
+describe('a row’s menu', () => {
+    const more = (name: string): HTMLElement =>
+        screen.getByRole('button', { name: new RegExp(`editor\\.tree\\.menu\\.open ${name}`) });
+    const offer = (what: string): HTMLElement =>
+        screen.getByRole('menuitem', { name: new RegExp(`editor\\.tree\\.menu\\.${what}`) });
+
+    it('hands the menu the one change the offer stands for', () => {
+        const drawn = draw(threeItems());
+
+        fireEvent.click(more('Shoes'));
+        fireEvent.click(offer('moveUp'));
+
+        assert.deepEqual(drawn.edits, [{ kind: 'move', move: { partId: 'c', parentId: null, index: 1 } }]);
+    });
+
+    it('offers each row what that row’s part accepts, and not what another’s does', () => {
+        draw(withPanel());
+
+        fireEvent.click(more('col'));
+
+        assert.ok(screen.queryByRole('menuitem', { name: /editor\.tree\.menu\.add links/ }) !== null, 'a block stands in a column');
+        assert.ok(screen.queryByRole('menuitem', { name: /editor\.tree\.menu\.add col/ }) === null, 'a column does not');
+    });
+
+    it('is walked by its own keys, and leaves the keyboard on the row it belongs to when it closes', () => {
+        draw(threeItems());
+        const shoes = row('Shoes');
+
+        fireEvent.click(more('Shoes'));
+        const offers = screen.getAllByRole('menuitem');
+        const first = offers[0];
+        const second = offers[1];
+        assert.ok(first !== undefined && second !== undefined);
+        assert.ok(document.activeElement === first, 'the keys are in the menu once it is open');
+
+        fireEvent.keyDown(first, { key: 'ArrowDown' });
+        assert.ok(document.activeElement === second, 'the arrows walk the menu, not the rows of the tree');
+
+        fireEvent.keyDown(second, { key: 'Escape' });
+        assert.ok(document.activeElement === shoes, 'and the row has the keys back once the menu is closed');
+    });
+});
+
 describe('a part picked up with the mouse', () => {
     it('is put down at the place it is dropped on, which the menu is asked for', async () => {
         const drawn = draw(threeItems());
@@ -172,6 +238,10 @@ describe('a part that an admin may only look at', () => {
         assert.ok(
             screen.queryByRole('button', { name: editorWording('editor.add.open') }) === null,
             'and the head of the tree offers them no way to add to the menu'
+        );
+        assert.ok(
+            screen.queryByRole('button', { name: /editor\.tree\.menu\.open/ }) === null,
+            'nor does a row carry a menu, every offer of which would change the menu'
         );
     });
 });
