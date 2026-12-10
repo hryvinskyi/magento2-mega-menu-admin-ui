@@ -40,10 +40,13 @@ test(
         const links = await editor.addBlock('c_panel', BLOCK_KINDS.links);
 
         await form.getByLabel('Heading').fill('Admin flow links heading');
-        await editor.search('Block target');
-        await editor.result(target.name).getByRole('button', { name: 'Add as Link' }).click();
-        await expect(editor.drawer).toContainText(`${target.name} was added to the menu.`);
-        await editor.closeDrawer();
+        // A block of links holds one kind of part, so its row's menu adds a link straight away; the link is then
+        // pointed at the category in its own settings.
+        const link = await editor.idAdded(async () => editor.takeOffer(links, 'Add Link'));
+
+        await editor.choose(link);
+        await form.getByLabel('Leads to').selectOption({ label: 'A category' });
+        await form.getByLabel('The category', { exact: true }).fill(String(target.id));
 
         const banner = await editor.addBlock('c_panel', BLOCK_KINDS.banner);
 

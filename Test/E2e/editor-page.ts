@@ -77,12 +77,53 @@ export class EditorPage {
         return this.page.locator('.mega-menu-editor__preview-notes');
     }
 
-    /** The form of the selected part, with the lists of what it holds. */
-    get form(): Locator {
-        return this.page.locator('.mega-menu-editor__form');
+    /** The column the menu stands in, which holds one of its three panes at a time. */
+    get column(): Locator {
+        return this.page.locator('.mega-menu-editor__column');
     }
 
-    /** The button that opens the drawer things are added with. */
+    /** The head of the pane the column holds; nothing at all while it holds the tree. */
+    get paneHead(): Locator {
+        return this.column.locator('[data-pane-head]');
+    }
+
+    /** What the open pane says it is about. */
+    get paneTitle(): Locator {
+        return this.paneHead.locator('.hui-pane__title');
+    }
+
+    /** What kind of thing the open pane is about. */
+    get paneKind(): Locator {
+        return this.paneHead.locator('.hui-pane__badge');
+    }
+
+    /** The trail to what the open pane is about. */
+    get paneTrail(): Locator {
+        return this.paneHead.locator('.hui-pane__path');
+    }
+
+    /** The way out of the open pane, back to the menu's tree. */
+    get back(): Locator {
+        return this.paneHead.getByRole('button', { name: 'Back to the menu' });
+    }
+
+    /** Shows the tree again, whatever pane the column holds now. */
+    async showTree(): Promise<void> {
+        while (await this.back.count() > 0) {
+            await this.back.click();
+        }
+        await expect(this.tree).toBeVisible();
+    }
+
+    /**
+     * The body of the pane the column holds: the fields of the chosen part with the lists of what it holds, or what
+     * may be added to the menu. The column holds one pane at a time, so this is one box whichever it holds.
+     */
+    get form(): Locator {
+        return this.column.locator('.hui-card__body');
+    }
+
+    /** The button in the tree's head that opens what may be added at the end of the bar. */
     get addButton(): Locator {
         return this.page.getByRole('button', { name: 'Add to the menu', exact: true });
     }
@@ -125,10 +166,11 @@ export class EditorPage {
      * identifier the new block has; the block is the one chosen afterwards, so its form is on the screen.
      */
     async addBlock(holderId: string, kind: string): Promise<string> {
-        await this.choose(holderId);
-        const before = await this.partIds();
+        const before = await this.treeIds();
 
+        await this.choose(holderId);
         await this.form.getByLabel('Add a block').selectOption({ label: kind });
+        await this.showTree();
         await expect.poll(async () => (await this.partIds()).length, 'the block stands in the tree').toBe(before.length + 1);
         const added = (await this.partIds()).find(id => !before.includes(id));
 
@@ -140,10 +182,69 @@ export class EditorPage {
         return added;
     }
 
-    /** Chooses a part by pressing its row. */
+    /**
+     * Chooses a part by pressing its row, which opens that part's settings in place of the tree. What proves the
+     * right part is open is the pane's own controls: every control of a part's form carries that part's identifier.
+     */
     async choose(partId: string): Promise<void> {
+        await this.showTree();
         await this.row(partId).click();
-        await expect(this.row(partId)).toHaveAttribute('aria-selected', 'true');
+        await expect(this.chosen(partId), 'the chosen part\u2019s settings are the pane the column holds').toBeAttached();
+    }
+
+    /** A control of the pane that belongs to the part named: how the screen says which part is open. */
+    chosen(partId: string): Locator {
+        return this.column.locator(`[id^="mega-menu-part-${partId}-"]`).first();
+    }
+
+    /** The identifiers of the parts of the tree, with the tree shown first whatever pane the column holds. */
+    async treeIds(): Promise<string[]> {
+        await this.showTree();
+
+        return this.partIds();
+    }
+
+    /** The button of a row that opens that row's own menu of everything that may be done with its part. */
+    rowMenuButton(partId: string): Locator {
+        return this.row(partId).locator('.hui-menu__button');
+    }
+
+    /** The open menu of a row. */
+    get rowMenu(): Locator {
+        return this.page.getByRole('menu');
+    }
+
+    /** Opens the menu of a part's row, with the tree shown first. */
+    async openRowMenu(partId: string): Promise<void> {
+        await this.showTree();
+        await this.rowMenuButton(partId).click();
+        await expect(this.rowMenu).toBeVisible();
+    }
+
+    /** One offer of the open row menu. */
+    offer(name: string | RegExp): Locator {
+        return this.rowMenu.getByRole('menuitem', { name, exact: typeof name === 'string' });
+    }
+
+    /** Takes one offer of a part's row menu. */
+    async takeOffer(partId: string, name: string | RegExp): Promise<void> {
+        await this.openRowMenu(partId);
+        await this.offer(name).click();
+    }
+
+    /** The identifier the tree gained after `act` ran. */
+    async idAdded(act: () => Promise<void>): Promise<string> {
+        const before = await this.treeIds();
+
+        await act();
+        await expect.poll(async () => (await this.treeIds()).length, 'the tree holds one part more').toBe(before.length + 1);
+        const added = (await this.treeIds()).find(id => !before.includes(id));
+
+        if (added === undefined) {
+            throw new Error('The tree gained no part.');
+        }
+
+        return added;
     }
 
     /** Waits until the autosave has kept what was changed, and the screen says so. */
@@ -190,28 +291,31 @@ export class EditorPage {
         );
     }
 
-    /** The drawer things are added with. */
-    get drawer(): Locator {
-        return this.page.getByRole('dialog', { name: 'Add to the menu' });
+    /** The pane things are added to the menu with, which takes the tree's place in the column. */
+    get adding(): Locator {
+        return this.column.locator('.mega-menu-editor__add');
     }
 
-    /** Opens the drawer, and looks for what the shop has under `words`. */
+    /** Opens what may be added at the end of the bar, and looks for what the shop has under `words`. */
     async search(words: string): Promise<void> {
+        await this.showTree();
         await this.addButton.click();
-        await this.drawer.getByRole('searchbox', { name: 'Search' }).fill(words);
+        await expect(this.adding).toBeVisible();
+        await this.adding.getByRole('searchbox', { name: 'Search' }).fill(words);
     }
 
-    /** The result of the drawer's search that is about `name`. */
+    /** The result of the search that is about `name`. */
     result(name: string): Locator {
-        return this.drawer.locator('.mega-menu-editor__add-result').filter({
+        return this.adding.locator('.mega-menu-editor__add-result').filter({
             has: this.page.locator('.mega-menu-editor__add-name').filter({ hasText: exactly(name) }),
         });
     }
 
-    /** Closes the drawer. */
-    async closeDrawer(): Promise<void> {
-        await this.drawer.getByRole('button', { name: 'Close', exact: true }).last().click();
-        await expect(this.drawer).toBeHidden();
+    /** Leaves what may be added, which shows the tree again. */
+    async leaveAdding(): Promise<void> {
+        await this.back.click();
+        await expect(this.adding).toHaveCount(0);
+        await expect(this.tree).toBeVisible();
     }
 
     /** The storefront inside the preview. */

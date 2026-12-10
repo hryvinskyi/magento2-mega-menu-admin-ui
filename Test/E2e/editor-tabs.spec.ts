@@ -31,6 +31,7 @@ test(
         await editor.form.getByLabel('Categories the tabs come from').selectOption({ label: 'A category' });
         await editor.form.getByLabel('The category', { exact: true }).fill(String(women.parent.id));
 
+        await editor.showTree();
         await expect(editor.row('i_women').locator('~ [role="treeitem"][aria-level="2"]').first(), 'the item holds a column in the tree').toBeVisible();
         await editor.expectSaved();
         const kept = await shop.draftOf(menu.id);

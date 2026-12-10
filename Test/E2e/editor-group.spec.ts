@@ -30,7 +30,7 @@ test(
             }],
         });
         const editor = await EditorPage.openFromRow(menusPage, 'Admin flow group');
-        const rows = editor.form.locator('.mega-menu-group__row');
+        const rows = editor.form.locator('.mega-menu-group .mega-menu-list__item');
         const printed = editor.printed('b_groups').locator('.mm__link');
 
         await editor.choose('b_groups');
@@ -40,6 +40,26 @@ test(
             'Left out: nothing can be bought in it.',
         );
         await expect(editor.form.locator('.mega-menu-group__summary')).toHaveText('The menu leaves 1 of them out.');
+
+        // Each subcategory stands on a row of its own: the words of one never run into the row under it.
+        const laidOut = await rows.evaluateAll(items => items.map(item => {
+            const box = item.getBoundingClientRect();
+            const title = item.querySelector('.mega-menu-list__title')?.getBoundingClientRect() ?? null;
+            const words = Array.from(item.querySelectorAll('.mega-menu-list__main, .mega-menu-list__title, .mega-menu-list__meta'))
+                .map(one => one.getBoundingClientRect().bottom);
+
+            return { top: box.top, bottom: box.bottom, named: title !== null, lowest: Math.max(box.top, ...words) };
+        }));
+
+        for (const [at, row] of laidOut.entries()) {
+            const under = laidOut[at + 1];
+
+            expect(row.named, `row ${String(at + 1)} says which subcategory it is about`).toBe(true);
+            if (under !== undefined) {
+                expect(row.bottom, `row ${String(at + 1)} ends before the row under it starts`).toBeLessThanOrEqual(under.top + 1);
+                expect(row.lowest, `and none of its words reach into that row`).toBeLessThanOrEqual(under.top + 1);
+            }
+        }
         await editor.previewReady();
         await expect(printed, 'the preview prints the three').toHaveText(['Admin flow Tops', 'Admin flow Pants', 'Admin flow Coats']);
 
@@ -52,7 +72,8 @@ test(
         await expect(printed, 'the preview no longer prints it').toHaveText(['Admin flow Tops', 'Admin flow Coats']);
 
         // A title of its own is printed in the place of the catalogue's name, for that subcategory alone.
-        const entry = editor.form.locator('.mega-menu-editor__record--new');
+        await editor.form.getByRole('button', { name: 'Add an entry' }).click();
+        const entry = editor.form.locator('.mega-menu-entry--new');
 
         // The entry is applied the moment its category is whole, so its title is typed first.
         await entry.getByLabel('Title', { exact: true }).fill('Admin flow Renamed tops');

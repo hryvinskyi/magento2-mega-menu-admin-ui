@@ -15,13 +15,13 @@ test(
         const editor = await EditorPage.openFromRow(menusPage, 'Admin flow adding');
 
         await editor.search('Findable');
-        await editor.expectReached(editor.drawer.getByRole('searchbox', { name: 'Search' }), 'the drawer’s search box');
+        await editor.expectReached(editor.adding.getByRole('searchbox', { name: 'Search' }), 'the pane’s search box');
         await expect(editor.result(category.name)).toBeVisible();
         await editor.expectReached(editor.result(category.name).getByRole('button', { name: 'Add as Item' }), 'the button that adds it as an item');
         await editor.result(category.name).getByRole('button', { name: 'Add as Item' }).click();
 
-        await expect(editor.drawer).toContainText(`${category.name} was added to the menu.`);
-        await editor.closeDrawer();
+        await expect(editor.adding).toContainText(`${category.name} was added to the menu.`);
+        await editor.leaveAdding();
         // An item with no title of its own is called by its kind in the tree and by the category's name in the bar.
         expect(await editor.barNames(), 'it stands last in the bar').toEqual(['Alpha', 'Gamma', 'Item']);
         await expect(editor.previewNotes, 'the preview is behind until the save lands').toContainText(

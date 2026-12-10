@@ -18,15 +18,20 @@ test(
 
         await editor.preview.getByRole('link', { name: 'Gamma', exact: true }).click();
 
-        await expect(editor.row('i_gamma'), 'the part pressed in the preview is the one chosen in the tree').toHaveAttribute('aria-selected', 'true');
-        await expect(editor.form.locator('.mega-menu-editor__kind')).toHaveText('Item');
+        // The part's settings take the tree's place, so what says which part was chosen is the pane's own head.
+        await expect(editor.chosen('i_gamma'), 'the part pressed in the preview is the one whose settings open').toBeAttached();
+        await expect(editor.paneTitle).toHaveText('Gamma');
+        await expect(editor.paneKind).toHaveText('Item');
         await expect(editor.form.getByLabel('Title', { exact: true }).first()).toHaveValue('Gamma');
         await expect(editor.frame, 'the frame stays on the menu: a press on a link chooses a part and leaves nowhere').toBeVisible();
         await editor.previewReady();
-        await editor.expectInView(editor.row('i_gamma'), 'the row of the chosen part');
+        await editor.expectInView(editor.back, 'the way out of the chosen part’s pane');
 
+        await editor.showTree();
         await expect(editor.row('i_beta'), 'no submenu is open, so no row is marked as the one the preview shows').not.toHaveAttribute('aria-current', 'true');
-        await editor.preview.getByRole('button', { name: 'Show Beta submenu' }).click();
+        // Pointing at the item is what opens its submenu in the preview, and it chooses no part, so the tree stays
+        // on the screen to carry the mark.
+        await editor.preview.locator('[data-mm-part="i_beta"] > .mm__link').hover();
 
         await expect(editor.row('i_beta'), 'the item whose submenu the preview shows is marked').toHaveAttribute('aria-current', 'true');
         await expect(editor.row('i_beta').getByLabel('Shown in the preview')).toBeVisible();
