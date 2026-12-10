@@ -21,8 +21,9 @@
  * is its own state, with the storefront left alone and the reading offered again.
  *
  * An admin who may see the menu but not change it is told so and shown the menu whole: nothing that changes it is
- * offered, and the panes are handed nothing to change it with. The endpoints ask the same permission again; this
- * is the screen alone.
+ * offered, and the panes are handed nothing to change it with. Publishing is a rule of its own, so the header offers
+ * it to whoever may publish and to nobody else, whether or not they may change the menu. The endpoints ask the same
+ * permissions again; this is the screen alone.
  */
 import type { JSX } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
@@ -41,12 +42,13 @@ import {
 } from '@hryvinskyi/admin-ui';
 import type { EditorDocument, EditorFacts } from '../adapters/editor-document.ts';
 import type { Clock, Timers } from '../application/autosave.ts';
-import { draftOf, selectedPart } from '../application/editor-state.ts';
+import { draftOf, selectedPart, unsaved } from '../application/editor-state.ts';
 import type {
     DraftLoading,
     DraftSaving,
     GroupConverting,
     GroupViewing,
+    MenuPublishing,
     PreviewFrames,
     PreviewMessages,
     ThingSearching,
@@ -55,18 +57,23 @@ import { chosenPreview } from '../application/preview.ts';
 import { partKind, submenuShape, type Descriptions } from '../domain/kind-descriptions.ts';
 import { AddPane } from './AddPane.tsx';
 import { BlockRegion } from './BlockRegion.tsx';
+import { HeaderActions, PUBLISH_ID } from './HeaderActions.tsx';
 import { EditorStrips } from './EditorStrips.tsx';
 import { FormRegion } from './FormRegion.tsx';
 import { LeftColumn, type Adding } from './LeftColumn.tsx';
 import { PreviewRegion } from './PreviewRegion.tsx';
+import { PublishDrawer } from './PublishDrawer.tsx';
 import { TreeRegion } from './TreeRegion.tsx';
 import { useEditor, type EditorPorts } from './use-editor.ts';
+import { usePublishing } from './use-publishing.ts';
 import type { GroupPorts } from './use-category-group.ts';
 
 export interface EditorIslandProps {
     readonly document: EditorDocument;
     readonly loading: DraftLoading;
     readonly saving: DraftSaving;
+    /** Makes the stored draft live, for an admin whose role may publish. */
+    readonly publishing: MenuPublishing;
     /** Looks for what the shop has to link to, for the drawer that adds to the menu. */
     readonly searching: ThingSearching;
     /** Reads what a category group of the menu holds; nothing when the page carries no such address. */
@@ -87,6 +94,7 @@ interface EditorScreenProps {
     readonly facts: EditorFacts;
     readonly ports: EditorPorts;
     readonly stores: readonly StoreView[];
+    readonly publishing: MenuPublishing;
     readonly searching: ThingSearching;
     readonly viewingGroups: GroupViewing | null;
     readonly convertingGroups: GroupConverting | null;
@@ -102,6 +110,10 @@ const labelled = (descriptions: Descriptions) => (code: string): string =>
 function EditorScreen(props: EditorScreenProps): JSX.Element {
     const { shell, facts, ports, stores, searching, frames, messages, logger } = props;
     const { state, actions } = useEditor(facts, ports, logger);
+    const publishing = usePublishing(
+        { publishing: facts.mayPublish ? props.publishing : null, clock: ports.clock },
+        logger
+    );
     const { translator } = usePage();
     const { t } = translator;
     const draft = draftOf(state);
@@ -130,7 +142,19 @@ function EditorScreen(props: EditorScreenProps): JSX.Element {
     }), [viewing, converting, edit, lookingAt, stores, draft?.saved, logger]);
 
     return (
-        <PageShell shell={shell} icon="menu_open">
+        <PageShell
+            shell={shell}
+            icon="menu_open"
+            actions={draft === null || (actions.saveNow === null && publishing.ask === null) ? undefined : (
+                <HeaderActions
+                    unsaved={unsaved(draft)}
+                    saving={draft.standing.kind === 'sending'}
+                    onSave={actions.saveNow}
+                    onPublish={publishing.ask}
+                    publishing={publishing.standing.kind === 'sending'}
+                />
+            )}
+        >
             <PageMain>
                 {facts.mayChange ? null : (
                     <Notice tone="info" muted>{t('editor.readOnly')}</Notice>
@@ -148,15 +172,14 @@ function EditorScreen(props: EditorScreenProps): JSX.Element {
                 ) : null}
                 {draft === null ? null : (
                     <>
-                        {facts.mayChange ? (
-                            <EditorStrips
-                                standing={draft.standing}
-                                refusal={draft.refusal}
-                                labelOf={labelled(facts.descriptions)}
-                                onReload={actions.reload}
-                                onDismissRefusal={actions.dismissRefusal}
-                            />
-                        ) : null}
+                        <EditorStrips
+                            standing={draft.standing}
+                            publishing={publishing.standing}
+                            refusal={draft.refusal}
+                            labelOf={labelled(facts.descriptions)}
+                            onReload={actions.reload}
+                            onDismissRefusal={actions.dismissRefusal}
+                        />
                         <div class="mega-menu-editor">
                             <LeftColumn
                                 part={chosen}
@@ -218,12 +241,21 @@ function EditorScreen(props: EditorScreenProps): JSX.Element {
                     </>
                 )}
             </PageMain>
+            {publishing.asking ? (
+                <PublishDrawer
+                    headers={facts.headers}
+                    stores={stores}
+                    returnFocusId={PUBLISH_ID}
+                    onPublish={publishing.publish}
+                    onClose={publishing.leave}
+                />
+            ) : null}
         </PageShell>
     );
 }
 
 export function EditorIsland(props: EditorIslandProps): JSX.Element {
-    const { document, loading, saving, searching, frames, messages, timers, clock, logger } = props;
+    const { document, loading, saving, publishing, searching, frames, messages, timers, clock, logger } = props;
     const { locale } = useKit();
     const page = useMemo(() => ({
         translator: createPageTranslator(locale, document.phrases, logger),
@@ -238,6 +270,7 @@ export function EditorIsland(props: EditorIslandProps): JSX.Element {
                 facts={document.data}
                 ports={ports}
                 stores={document.stores}
+                publishing={publishing}
                 searching={searching}
                 viewingGroups={props.viewingGroups ?? null}
                 convertingGroups={props.convertingGroups ?? null}

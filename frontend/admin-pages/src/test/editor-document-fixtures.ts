@@ -22,13 +22,17 @@ type Json = Record<string, unknown>;
 /** The menu every fixture here is the editor of. */
 export const MENU_ID = 7;
 
-/** The addresses the page's document gives: reading the draft, saving it, and searching what it may link to. */
+/**
+ * The addresses the page's document gives: reading the draft, saving it, publishing it, and searching what it may
+ * link to.
+ */
 export const EDITOR_URLS = Object.freeze({
     load: `https://admin.test/admin/hryvinskyi_mega_menu/editor/load/id/${MENU_ID}/key/l1/`,
     save: `https://admin.test/admin/hryvinskyi_mega_menu/editor/save/id/${MENU_ID}/key/s1/`,
     search: `https://admin.test/admin/hryvinskyi_mega_menu/editor/search/id/${MENU_ID}/key/f1/`,
     group: `https://admin.test/admin/hryvinskyi_mega_menu/editor/group/id/${MENU_ID}/key/g1/`,
     groupLinks: `https://admin.test/admin/hryvinskyi_mega_menu/editor/groupLinks/id/${MENU_ID}/key/g2/`,
+    publish: `https://admin.test/admin/hryvinskyi_mega_menu/editor/publish/id/${MENU_ID}/key/p1/`,
 });
 
 /** The address of one of the page's endpoints, as the page's document answers it. */
@@ -164,7 +168,8 @@ export function editorData(fields: Json = {}): Json {
     return {
         menu: { id: MENU_ID, code: 'main-menu', name: 'Main menu', storeIds: [1, 2] },
         draft: { version: 31, revision: DRAFT_REVISION },
-        may: { change: true },
+        may: { change: true, publish: true },
+        headers: [],
         partKinds: [describedItem(), describedCategoryGroup(), describedLinks(), describedFutureKind()],
         submenuShapes: describedSubmenus(),
         referenceKinds: describedReferences(),
@@ -173,8 +178,14 @@ export function editorData(fields: Json = {}): Json {
     };
 }
 
-/** The page's data for an admin who may see the menu but not change it. */
-export const readOnlyData = (): Json => editorData({ may: { change: false } });
+/** The page's data for an admin who may see the menu but neither change nor publish it. */
+export const readOnlyData = (): Json => editorData({ may: { change: false, publish: false } });
+
+/**
+ * One store view whose header the menu will show in once published, with the menu whose header it shows now.
+ */
+export const headerTakeover = (storeId: number, heldBy: { id: number; name: string } | null = null): Json =>
+    ({ storeId, heldBy });
 
 export const EDITOR_STORES = Object.freeze([
     { id: 1, name: 'English', home: 'https://shop.test/en/' },
@@ -218,6 +229,12 @@ export const loadAnswer = (revision = DRAFT_REVISION, tree: unknown = storedBar(
 
 /** What an accepted save answers: the revision the next save must name. */
 export const savedAnswer = (revision: number): Json => ({ revision });
+
+/** What an accepted publish answers: the number the new live version got. */
+export const publishedAnswer = (version: number): Json => ({ version });
+
+/** What a publish of a draft that does not differ from what is live answers. */
+export const nothingToPublishAnswer = (): Json => ({ refused: 'nothing_to_publish' });
 
 /** What a save of a tree the engine will not read answers. */
 export const invalidTreeAnswer = (path: string): Json => ({ refused: 'invalid_tree', path });
@@ -290,6 +307,21 @@ export const EDITOR_PHRASE_KEYS: readonly string[] = Object.freeze([
     'editor.save.stale',
     'editor.save.reload',
     'editor.save.failed',
+    'editor.save.unsaved',
+    'editor.save.draft',
+    'editor.publish.open',
+    'editor.publish.title',
+    'editor.publish.text',
+    'editor.publish.headers',
+    'editor.publish.header.takes',
+    'editor.publish.header.takesFrom',
+    'editor.publish.noHeaders',
+    'editor.publish.confirm',
+    'editor.publish.cancel',
+    'editor.publish.sending',
+    'editor.publish.published',
+    'editor.publish.nothingToPublish',
+    'editor.publish.failed',
     'editor.refused.noSuchPart',
     'editor.refused.kindNotDescribed',
     'editor.refused.partInsideItself',

@@ -615,6 +615,37 @@
     margin-bottom: 16px;
 }
 
+/* The drawer that asks before the menu is made live: what publishing does, then what it changes. */
+.mega-menu-editor__publish {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.mega-menu-editor__drawer-text {
+    font-size: 12.5px;
+    color: var(--hui-muted);
+}
+
+/* The drawer's two buttons at the footer's right edge, Cancel before the primary one. */
+.mega-menu-editor__drawer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-left: auto;
+}
+
+/* One line for each store view whose header the menu would take. */
+.mega-menu-editor__takeovers {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    font-size: 13px;
+    list-style: none;
+}
+
 .mega-menu-editor__loading {
     margin: 0;
     font-size: 14px;

@@ -16,6 +16,10 @@
  * the one that was read — and the three are an answer each, never an error: the screen says something different for
  * each, and a save that fails as a request (nothing came back, the deadline passed) is the fourth thing and rejects.
  * A save is sent once; it is never repeated on its own.
+ *
+ * Publishing is a port of its own, held only by an admin whose role may publish, and it carries nothing: what goes
+ * live is the draft the shop has stored. It answers the same way a save does — the version that went live, or the
+ * engine's reason for publishing nothing.
  */
 import type { NewPart } from '../domain/category-group.ts';
 import type { StoredObject } from '../domain/stored-values.ts';
@@ -49,6 +53,23 @@ export type SaveAnswer<K extends SaveAnswerKind = SaveAnswerKind> =
 export interface DraftSaving {
     /** Saves the tree against the revision the draft was read at. */
     save(tree: Tree, revision: number, signal: AbortSignal): Promise<SaveAnswer>;
+}
+
+interface PublishAnswers {
+    /** The draft is live; the number is the one the new version got. */
+    published: { readonly version: number };
+    /** The draft does not differ from what is live, so nothing was published. */
+    nothingToPublish: Record<never, never>;
+}
+
+export type PublishAnswerKind = keyof PublishAnswers;
+
+export type PublishAnswer<K extends PublishAnswerKind = PublishAnswerKind> =
+    { [P in K]: { readonly kind: P } & PublishAnswers[P] }[K];
+
+export interface MenuPublishing {
+    /** Makes the stored draft of the menu the page is open on live. */
+    publish(signal: AbortSignal): Promise<PublishAnswer>;
 }
 
 /** What a preview frame that has finished loading shows, as far as the editor is allowed to read it. */

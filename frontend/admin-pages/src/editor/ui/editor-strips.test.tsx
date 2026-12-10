@@ -26,12 +26,16 @@ interface Drawn {
     readonly dismissals: number;
 }
 
-/** The strips of a screen standing where `standing` says, with `refusal` the last change refused. */
+/**
+ * The strips of a screen standing where `standing` says, with `refusal` the last change refused and nothing
+ * published, which is where a screen stands until a person asks for it.
+ */
 function draw(standing: SaveStanding, refusal: Refusal | null = null): Drawn {
     const counted = { reloads: 0, dismissals: 0 };
     drawInPage(
         <EditorStrips
             standing={standing}
+            publishing={{ kind: 'fresh' }}
             refusal={refusal}
             labelOf={(code: string): string => (code === 'links' ? 'Links' : code)}
             onReload={(): void => {

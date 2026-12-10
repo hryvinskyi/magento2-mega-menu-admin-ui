@@ -124,6 +124,7 @@
                 <item name="invalidExport" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Menus\Refusal\InvalidExportAnswer</item>
                 <item name="invalidTree" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Editor\Refusal\InvalidTreeAnswer</item>
                 <item name="staleDraft" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Editor\Refusal\StaleDraftAnswer</item>
+                <item name="nothingToPublish" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Editor\Refusal\NothingToPublishAnswer</item>
             </argument>
         </arguments>
     </type>

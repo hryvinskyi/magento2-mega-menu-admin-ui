@@ -38,6 +38,7 @@ function editing(open: EditorState | null = null): Editing {
         changed: (): void => {
             asked += 1;
         },
+        saveNow: (): void => undefined,
         cancel: (): void => undefined,
     };
 

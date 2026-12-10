@@ -41,6 +41,7 @@ startIsland({
                 document={document}
                 loading={client}
                 saving={client}
+                publishing={client}
                 searching={pageThingSearch(json, document.url)}
                 viewingGroups={groups}
                 convertingGroups={groups}

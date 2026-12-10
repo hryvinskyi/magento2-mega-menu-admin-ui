@@ -10,8 +10,11 @@
  *
  * Reading goes through one latest request, so a reading asked for twice can never put the older draft on the screen,
  * and leaving the page aborts whatever is in flight and stops the saving for good. An admin who may not change the
- * menu gets no saving at all and nothing to change it with: `edit` is nothing, and a region given nothing offers
- * nothing. Why a request failed goes to the logger; the person reads the page's own words.
+ * menu gets no saving at all and nothing to change it with: `edit` is nothing, `saveNow` is nothing, and a region
+ * given nothing offers nothing. Why a request failed goes to the logger; the person reads the page's own words.
+ *
+ * `saveNow` is the same saving the screen does by itself, asked for at once instead of after its wait, which is how a
+ * person makes the draft one the shop has without waiting.
  */
 import { useEffect, useMemo, useReducer, useRef } from 'preact/hooks';
 import { createLatestRequest, type Logger } from '@hryvinskyi/admin-ui';
@@ -49,6 +52,8 @@ export interface EditorActions {
     heard(saying: PreviewSaying): void;
     /** Changes the menu; null when the admin may not change it. */
     readonly edit: ((edit: TreeEdit) => void) | null;
+    /** Saves what is on the screen now, without waiting; null when the admin may not change the menu. */
+    readonly saveNow: (() => void) | null;
     /** Reads the draft again, losing what is on the screen. */
     reload(): void;
     /** Says no more about the change the kinds refused. */
@@ -102,6 +107,7 @@ export function useEditor(facts: EditorFacts, ports: EditorPorts, logger: Logger
                 { descriptions, dispatch, state: (): EditorState => latest.current, autosave },
                 edit
             ),
+        saveNow: autosave === null ? null : (): void => autosave.saveNow(),
         reload: (): void => void readDraft(loading, request, dispatch),
         dismissRefusal: (): void => dispatch({ type: 'refusalDismissed' }),
     }), [descriptions, autosave, loading, request]);

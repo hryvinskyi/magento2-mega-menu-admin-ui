@@ -10,26 +10,29 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenuAdminUi\Test\Unit\Model\Editor;
 
 use Hryvinskyi\MegaMenuAdminUi\Model\Editor\Refusal\InvalidTreeAnswer;
+use Hryvinskyi\MegaMenuAdminUi\Model\Editor\Refusal\NothingToPublishAnswer;
 use Hryvinskyi\MegaMenuAdminUi\Model\Editor\Refusal\StaleDraftAnswer;
 use Hryvinskyi\MegaMenuAdminUi\Model\Menus\Refusal\RefusalAnswerInterface;
 use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidTreeException;
+use Hryvinskyi\MegaMenuApi\Api\Exception\NothingToPublishException;
 use Hryvinskyi\MegaMenuApi\Api\Exception\StaleDraftException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Throwable;
 
 /**
- * The editor's endpoints tell the two refusals of a save apart, because a screen that saves by itself answers them
- * differently: a tree the engine refuses names the place of the fault and the person mends it, while a draft
- * someone else has saved leaves nothing to try again
+ * The editor's endpoints tell their refusals apart, because the screen answers each one differently: a tree the
+ * engine refuses names the place of the fault and the person mends it, a draft someone else has saved leaves
+ * nothing to try again, and a draft that does not differ from what is live is already published
  *
- * Each answer answers its own refusal and passes every other one on, so neither refusal is ever reported as the
- * other.
+ * Each answer answers its own refusal and passes every other one on, so no refusal is ever reported as another.
  */
 class EditorRefusalsTest extends TestCase
 {
     private const PLACE = 'kids[0].kids[0].kids[0].ident';
     private const WRONG_TREE = 'a tree the engine refuses';
     private const SOMEONE_ELSE_SAVED = 'a draft someone else has saved';
+    private const NOTHING_TO_PUBLISH = 'a draft that does not differ from what is live';
 
     /**
      * @return array<string, array{class-string<RefusalAnswerInterface>, string, array{status: int,
@@ -58,6 +61,16 @@ class EditorRefusalsTest extends TestCase
                 self::WRONG_TREE,
                 null,
             ],
+            'a draft that does not differ from what is live' => [
+                NothingToPublishAnswer::class,
+                self::NOTHING_TO_PUBLISH,
+                ['status' => 422, 'body' => ['refused' => 'nothing_to_publish']],
+            ],
+            'a tree the engine refuses, to the publish answer' => [
+                NothingToPublishAnswer::class,
+                self::WRONG_TREE,
+                null,
+            ],
         ];
     }
 
@@ -66,15 +79,20 @@ class EditorRefusalsTest extends TestCase
      * @param array{status: int, body: array<string, string>}|null $expected
      */
     #[DataProvider('refusals')]
-    public function testEachRefusalOfASaveIsAnsweredByItsOwnAnswerAlone(
+    public function testEachRefusalOfTheEditorIsAnsweredByItsOwnAnswerAlone(
         string $answer,
         string $refusal,
         ?array $expected
     ): void {
-        $failure = $refusal === self::WRONG_TREE
-            ? new InvalidTreeException(__('The field "ident" is required.'), self::PLACE)
-            : new StaleDraftException(__('The draft was saved by someone else.'));
+        $failures = [
+            self::WRONG_TREE => static fn (): Throwable
+                => new InvalidTreeException(__('The field "ident" is required.'), self::PLACE),
+            self::SOMEONE_ELSE_SAVED => static fn (): Throwable
+                => new StaleDraftException(__('The draft was saved by someone else.')),
+            self::NOTHING_TO_PUBLISH => static fn (): Throwable
+                => new NothingToPublishException(__('The draft does not differ from what is live.')),
+        ];
 
-        self::assertSame($expected, (new $answer())->answer($failure));
+        self::assertSame($expected, (new $answer())->answer($failures[$refusal]()));
     }
 }

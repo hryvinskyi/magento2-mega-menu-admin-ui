@@ -13,6 +13,7 @@ use Hryvinskyi\AdminUi\Api\Page\StoreViewListInterface;
 use Hryvinskyi\MegaMenuAdminUi\Model\Editor\DescribedKinds;
 use Hryvinskyi\MegaMenuAdminUi\Model\Editor\EditorDocument;
 use Hryvinskyi\MegaMenuAdminUi\Model\Editor\EditorOrigin;
+use Hryvinskyi\MegaMenuAdminUi\Model\Editor\HeaderTakeover;
 use Hryvinskyi\MegaMenuAdminUi\Model\Editor\PreviewAddresses;
 use Hryvinskyi\MegaMenuAdminUi\Model\Editor\StartingValues;
 use Hryvinskyi\MegaMenuAdminUi\Model\Menus\StoreViews;
@@ -25,7 +26,9 @@ use Hryvinskyi\MegaMenuApi\Api\Data\Editing\SubmenuDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\VersionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Editing\KindDescriptionsInterface;
+use Hryvinskyi\MegaMenuApi\Api\HeaderPlacementInterface;
 use Hryvinskyi\MegaMenuApi\Api\Preview\PreviewAddressInterface;
+use Hryvinskyi\MegaMenuApi\Api\PublishingOutlookInterface;
 use Hryvinskyi\MegaMenuApi\Api\MenuRepositoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Storefront\ThemeFamiliesInterface;
 use Hryvinskyi\MegaMenuApi\Api\Tree\Place;
@@ -76,6 +79,27 @@ class EditorDocumentTest extends TestCase
     private bool $mayChange = true;
 
     /**
+     * Whether the admin may publish menus
+     *
+     * @var bool
+     */
+    private bool $mayPublish = true;
+
+    /**
+     * The store views whose header publishing this menu would give it
+     *
+     * @var list<int>
+     */
+    private array $takenHeaders = [];
+
+    /**
+     * The menu whose header each store view shows now, by store view
+     *
+     * @var array<int, int|null>
+     */
+    private array $headerHolders = [];
+
+    /**
      * What writes the preview addresses; none in a shop that has no storefront to render a draft
      *
      * @var PreviewAddressInterface|null
@@ -113,21 +137,41 @@ class EditorDocumentTest extends TestCase
     }
 
     /**
-     * @return array<string, array{0: bool}>
+     * @return array<string, array{0: bool, 1: bool}>
      */
     public static function permissions(): array
     {
-        return ['an admin who may change menus' => [true], 'an admin who may not' => [false]];
+        return [
+            'an admin who may change menus but not publish them' => [true, false],
+            'an admin who may publish menus but not change them' => [false, true],
+        ];
     }
 
     #[DataProvider('permissions')]
-    public function testWhatTheAdminMayDoFollowsThePermissionToChangeMenus(bool $mayChange): void
+    public function testWhatTheAdminMayDoFollowsEachPermissionOnItsOwn(bool $mayChange, bool $mayPublish): void
     {
         $this->mayChange = $mayChange;
+        $this->mayPublish = $mayPublish;
 
         $document = $this->document($this->menu([self::ENGLISH]));
 
-        self::assertSame(['change' => $mayChange], $document['may']);
+        self::assertSame(['change' => $mayChange, 'publish' => $mayPublish], $document['may']);
+    }
+
+    public function testEachStoreViewPublishingWouldGiveTheMenuIsCarriedWithTheMenuThatHoldsItsHeaderNow(): void
+    {
+        $this->takenHeaders = [self::ENGLISH, self::TRADE];
+        $this->headerHolders = [self::ENGLISH => null, self::TRADE => 9];
+
+        $document = $this->document($this->menu([self::ENGLISH, self::TRADE]));
+
+        self::assertSame(
+            [
+                ['storeId' => self::ENGLISH, 'heldBy' => null],
+                ['storeId' => self::TRADE, 'heldBy' => ['id' => 9, 'name' => 'Main menu']],
+            ],
+            $document['headers']
+        );
     }
 
     public function testAPreviewAddressIsCarriedForEachStoreViewTheMenuServesBesideTheMenuAndNotInsideIt(): void
@@ -648,9 +692,21 @@ class EditorDocumentTest extends TestCase
         $kinds->method('submenus')->willReturn($this->submenus);
         $kinds->method('references')->willReturn($this->references);
 
+        $allowed = [
+            'Hryvinskyi_MegaMenu::menus' => $this->mayChange,
+            'Hryvinskyi_MegaMenu::publish' => $this->mayPublish,
+        ];
         $authorization = $this->createStub(AuthorizationInterface::class);
         $authorization->method('isAllowed')->willReturnCallback(
-            fn (string $resource): bool => $resource === 'Hryvinskyi_MegaMenu::menus' && $this->mayChange
+            static fn (string $resource): bool => $allowed[$resource] ?? false
+        );
+
+        $outlook = $this->createStub(PublishingOutlookInterface::class);
+        $outlook->method('headersTakenBy')->willReturn($this->takenHeaders);
+        $holders = $this->headerHolders;
+        $headers = $this->createStub(HeaderPlacementInterface::class);
+        $headers->method('menuIdOf')->willReturnCallback(
+            static fn (int $storeId): ?int => $holders[$storeId] ?? null
         );
 
         return (new EditorDocument(
@@ -659,7 +715,8 @@ class EditorDocumentTest extends TestCase
             new StoreViews($this->storeList(), $this->families(), $this->storeManager()),
             new DescribedKinds($kinds, new StartingValues()),
             $authorization,
-            new PreviewAddresses($this->editorOrigin(), $this->addresses)
+            new PreviewAddresses($this->editorOrigin(), $this->addresses),
+            new HeaderTakeover($outlook, $headers, $menus)
         ))->build(self::MENU);
     }
 

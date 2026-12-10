@@ -33,7 +33,11 @@ use Magento\Framework\Phrase;
  * - `editor.save.*`: where the saving of the draft stands. The draft saves itself as a person works, so each of the
  *   three answers a save can give has its own line: it saved, the engine will not read the tree and names the place
  *   of the fault, or someone else has saved the menu — the one line that offers a way on, since reading the menu
- *   again is then the only one and loses what is on the screen;
+ *   again is then the only one and loses what is on the screen. It also words the badge that says the draft holds
+ *   a change the shop has not got and the way to save it at once, which is how a person makes the menu publishable;
+ * - `editor.publish.*`: making the menu live — the way in, what the drawer says will happen before it happens
+ *   (which store views will show this menu, and which menu loses the header of one), and where the publishing
+ *   stands afterwards, including the engine's own reason for refusing a draft that is already live;
  * - `editor.refused.*`: why the kinds refused a change, one line per reason they give;
  * - `editor.place.*`: what each place a part can stand in is called, which the refusals above name.
  * - `editor.blocks.*`: the lists of a panel — the columns it holds and the blocks a column holds — what each is called,
@@ -54,7 +58,14 @@ class EditorPhrases implements PagePhrasesInterface
     public function getPhrases(): array
     {
         return $this->rendered(
-            array_merge($this->page(), $this->saving(), $this->refusals(), $this->group(), $this->adding())
+            array_merge(
+                $this->page(),
+                $this->saving(),
+                $this->publishing(),
+                $this->refusals(),
+                $this->group(),
+                $this->adding()
+            )
         );
     }
 
@@ -169,6 +180,40 @@ class EditorPhrases implements PagePhrasesInterface
             ),
             'editor.save.reload' => __('Read the menu again'),
             'editor.save.failed' => __('The menu could not be saved.'),
+            'editor.save.unsaved' => __('Unsaved changes'),
+            'editor.save.draft' => __('Save draft'),
+        ];
+    }
+
+    /**
+     * Making the menu live: the way in, what it will change, and where it stands afterwards
+     *
+     * @return array<string, Phrase>
+     */
+    private function publishing(): array
+    {
+        return [
+            'editor.publish.open' => __('Publish'),
+            'editor.publish.title' => __('Publish this menu'),
+            'editor.publish.text' => __(
+                'The draft as it is saved now becomes what visitors see, and stays so until you publish again.'
+            ),
+            'editor.publish.headers' => __('What changes'),
+            'editor.publish.header.takes' => __('%1: its header will show this menu.'),
+            'editor.publish.header.takesFrom' => __(
+                '%1: its header will show this menu instead of “%2”, which loses it.'
+            ),
+            'editor.publish.noHeaders' => __(
+                'No header of a store view changes: this menu is shown where a widget or a layout names it.'
+            ),
+            'editor.publish.confirm' => __('Publish now'),
+            'editor.publish.cancel' => __('Cancel'),
+            'editor.publish.sending' => __('Publishing…'),
+            'editor.publish.published' => __('Published as version %1 at %2.'),
+            'editor.publish.nothingToPublish' => __(
+                'Nothing to publish: this draft is already what visitors see.'
+            ),
+            'editor.publish.failed' => __('The menu could not be published.'),
         ];
     }
 

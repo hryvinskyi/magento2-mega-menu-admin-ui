@@ -24,13 +24,15 @@ use Magento\Framework\AuthorizationInterface;
  *   views it is edited for (`storeIds`, in the shop's order; the names are the island's own list of store views);
  * - `draft`: the version being edited, and the `revision` a save of it must name, so a screen saves without
  *   reading the menu back first;
- * - `may`: whether the admin may change the menu. It is what the screen draws from, never what decides: every
- *   endpoint checks the same permission again;
+ * - `may`: whether the admin may change the menu and whether they may publish it, each its own rule. It is what
+ *   the screen draws from, never what decides: every endpoint checks the same permission again;
  * - `partKinds`, `submenuShapes`, `referenceKinds`: the descriptions (DescribedKinds), so the screen draws a form
  *   for a kind nobody wrote a line of the editor for;
  * - `previews`: one signed address for each store view the menu is edited for (PreviewAddresses), at which the
  *   storefront draws the saved draft. It stands beside `menu` and not inside it, because the document holds no
- *   more levels than that nesting would need; the list is empty in a shop that cannot draw a draft.
+ *   more levels than that nesting would need; the list is empty in a shop that cannot draw a draft;
+ * - `headers`: what publishing the menu would change about the headers of store views (HeaderTakeover), so the
+ *   screen says it before it acts rather than after.
  *
  * A menu is edited for the store views it serves, and a menu that serves none for the shop's default store view:
  * the catalogue's names and addresses are a store view's, so there must always be one to read them in. A store
@@ -40,14 +42,16 @@ use Magento\Framework\AuthorizationInterface;
  * @phpstan-import-type SubmenuShape from DescribedKinds
  * @phpstan-import-type ReferenceShape from DescribedKinds
  * @phpstan-import-type PreviewShape from PreviewAddresses
+ * @phpstan-import-type TakeoverShape from HeaderTakeover
  * @phpstan-type DocumentShape array{
  *     menu: array{id: int, code: string, name: string, storeIds: list<int>},
  *     draft: array{version: int, revision: int},
- *     may: array{change: bool},
+ *     may: array{change: bool, publish: bool},
  *     partKinds: list<KindShape>,
  *     submenuShapes: list<SubmenuShape>,
  *     referenceKinds: list<ReferenceShape>,
- *     previews: list<PreviewShape>
+ *     previews: list<PreviewShape>,
+ *     headers: list<TakeoverShape>
  * }
  */
 class EditorDocument
@@ -59,6 +63,7 @@ class EditorDocument
      * @param DescribedKinds $kinds
      * @param AuthorizationInterface $authorization
      * @param PreviewAddresses $previews
+     * @param HeaderTakeover $headers
      */
     public function __construct(
         private readonly MenuRepositoryInterface $menus,
@@ -66,7 +71,8 @@ class EditorDocument
         private readonly StoreViews $storeViews,
         private readonly DescribedKinds $kinds,
         private readonly AuthorizationInterface $authorization,
-        private readonly PreviewAddresses $previews
+        private readonly PreviewAddresses $previews,
+        private readonly HeaderTakeover $headers
     ) {
     }
 
@@ -91,11 +97,15 @@ class EditorDocument
                 'storeIds' => $storeIds,
             ],
             'draft' => ['version' => $draft->getId(), 'revision' => $draft->getRevision()],
-            'may' => ['change' => $this->authorization->isAllowed(AdminResources::MENUS)],
+            'may' => [
+                'change' => $this->authorization->isAllowed(AdminResources::MENUS),
+                'publish' => $this->authorization->isAllowed(AdminResources::PUBLISH),
+            ],
             'partKinds' => $this->kinds->parts(),
             'submenuShapes' => $this->kinds->submenus(),
             'referenceKinds' => $this->kinds->references(),
             'previews' => $this->previews->of($menu->getId(), $storeIds),
+            'headers' => $this->headers->of($menu->getId()),
         ];
     }
 

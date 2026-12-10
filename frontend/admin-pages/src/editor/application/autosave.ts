@@ -16,6 +16,9 @@
  *   accepted save answers is the one the next save names, so a person saves all afternoon without reloading.
  * - **A refusal of the tree waits for the next change.** The engine will not read what is on the screen, so sending
  *   it again would be refused again; the person mends the part and that change saves.
+ * - **A person may ask for the save now.** The same save goes out at once instead of at the end of the wait, which
+ *   is how a draft becomes one the shop has without waiting for it. A save already on its way is not doubled, and a
+ *   draft the shop already has sends nothing.
  * - **A draft someone else has saved ends the saving for good.** Nothing starts it again — not a change, not a wait
  *   already running — because the only way on is to read the menu again, which the screen offers and the person
  *   decides. Saving over their version is not this screen's to do.
@@ -54,6 +57,8 @@ export interface AutosaveDeps {
 export interface Autosave {
     /** The tree changed: save it once the person stops changing it. */
     changed(): void;
+    /** Save what is on the screen now, without waiting for the person to stop. */
+    saveNow(): void;
     /** Nothing more is saved and nothing more waits: the screen is going away. */
     cancel(): void;
 }
@@ -133,6 +138,14 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
                 return;
             }
             wait();
+        },
+        saveNow(): void {
+            if (stopped()) {
+                return;
+            }
+            giveUpWait?.();
+            giveUpWait = null;
+            void send();
         },
         cancel(): void {
             giveUpWait?.();

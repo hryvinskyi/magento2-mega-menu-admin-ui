@@ -12,8 +12,9 @@ namespace Hryvinskyi\MegaMenuAdminUi\Model\Admin;
 /**
  * The access rules the mega menu's admin pages check, as the engine declares them in its acl.xml
  *
- * Seeing the module opens its pages; changing menus and the settings section are rules of their own, so a role may
- * see the menus without changing them, and change menus without changing the settings.
+ * Seeing the module opens its pages; changing menus, publishing them and the settings section are rules of their
+ * own, so a role may see the menus without changing them, change menus without publishing them, and publish
+ * without changing the settings.
  */
 class AdminResources
 {
@@ -22,6 +23,9 @@ class AdminResources
 
     /** Changing menus: creating, renaming, copying and deleting them, and moving them between shops */
     public const MENUS = 'Hryvinskyi_MegaMenu::menus';
+
+    /** Making a menu's draft live, and scheduling when a version takes effect */
+    public const PUBLISH = 'Hryvinskyi_MegaMenu::publish';
 
     /** The module's section under Stores › Configuration */
     public const CONFIG = 'Hryvinskyi_MegaMenu::config';

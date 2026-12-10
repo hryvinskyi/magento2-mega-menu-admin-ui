@@ -5,12 +5,16 @@
  */
 
 /**
- * What the editor says above its regions: where the saving of the draft stands, and why the last change was refused.
+ * What the editor says above its regions: where the saving of the draft stands, where the publishing stands, and why
+ * the last change was refused.
  *
  * The saving says nothing until there is something to say, and each of the three answers a save can give reads
  * differently, because each asks something different of the person: nothing at all, mend the part the engine named,
  * or decide between their work and someone else's — which is the one that carries an action, since reading the menu
  * again is then the only way on and loses what is on the screen.
+ *
+ * The publishing says nothing until a person asks for it, and then says which version went live, or the engine's own
+ * reason for publishing nothing, which is no failure of the request and does not read as one.
  */
 import type { JSX } from 'preact';
 import {
@@ -25,12 +29,15 @@ import {
     type Translator,
 } from '@hryvinskyi/admin-ui';
 import type { SaveStanding, SaveStandingKind } from '../application/editor-state.ts';
+import type { PublishStanding, PublishStandingKind } from '../application/publishing.ts';
 import type { Place } from '../domain/kind-descriptions.ts';
 import type { Refusal } from '../domain/tree-changes.ts';
 import { PLACE_PHRASES, refusalSentence } from './refusal-sentences.ts';
 
 export interface EditorStripsProps {
     readonly standing: SaveStanding;
+    /** Where the publishing of the menu stands. */
+    readonly publishing: PublishStanding;
     /** Why the last change was refused by the kinds; null when the last one was not. */
     readonly refusal: Refusal | null;
     /** What a kind of part, or a shape of submenu, is called on the screen. */
@@ -78,19 +85,44 @@ const said: { readonly [K in SaveStandingKind]: (standing: SaveStanding<K>, said
 const saidSave = <K extends SaveStandingKind>(standing: SaveStanding<K>, about: SaidWith): SaidSave | null =>
     said[standing.kind](standing, about);
 
-export function EditorStrips({ standing, refusal, labelOf, onReload, onDismissRefusal }: EditorStripsProps): JSX.Element | null {
+const published: {
+    readonly [K in PublishStandingKind]: (standing: PublishStanding<K>, said: SaidWith) => SaidSave | null;
+} = {
+    fresh: () => null,
+    sending: (_standing, { words }) => ({ tone: 'info', line: words.t('editor.publish.sending') }),
+    published: (standing, { words, time }) => ({
+        tone: 'success',
+        line: words.t('editor.publish.published', standing.version, time(standing.at)),
+    }),
+    nothingToPublish: (_standing, { words }) => ({
+        tone: 'info',
+        line: words.t('editor.publish.nothingToPublish'),
+    }),
+    failed: (standing, { words, kit }) => ({
+        tone: 'error',
+        line: failureText(standing.failure, kit, words.t('editor.publish.failed')),
+    }),
+};
+
+const saidPublish = <K extends PublishStandingKind>(standing: PublishStanding<K>, about: SaidWith): SaidSave | null =>
+    published[standing.kind](standing, about);
+
+export function EditorStrips(props: EditorStripsProps): JSX.Element | null {
+    const { standing, publishing, refusal, labelOf, onReload, onDismissRefusal } = props;
     const { locale, translator: kit } = useKit();
     const { translator: words } = usePage();
     const time = (at: number): string =>
         new Intl.DateTimeFormat(localeTag(locale), { timeStyle: 'short' }).format(new Date(at));
-    const saving = saidSave(standing, { words, kit, time, onReload });
+    const about = { words, kit, time, onReload };
+    const saving = saidSave(standing, about);
+    const publish = saidPublish(publishing, about);
     const refused = refusal === null
         ? null
         : worded(words, refusalSentence(refusal, {
             label: labelOf,
             place: (place: Place): string => words.t(PLACE_PHRASES[place]),
         }));
-    if (saving === null && refused === null) {
+    if (saving === null && publish === null && refused === null) {
         return null;
     }
 
@@ -101,6 +133,9 @@ export function EditorStrips({ standing, refusal, labelOf, onReload, onDismissRe
             )}
             {saving === null ? null : (
                 <MessageStrip tone={saving.tone} action={saving.action}>{saving.line}</MessageStrip>
+            )}
+            {publish === null ? null : (
+                <MessageStrip tone={publish.tone}>{publish.line}</MessageStrip>
             )}
         </div>
     );

@@ -7,8 +7,8 @@
 /**
  * The editor's island for tests: drawn from the page document the server prints, inside the providers the page gives
  * it, with every phrase of the page worded as its own key followed by its first three placeholders, and an admin in
- * British English. Reading the draft waits until the test answers it; saving records what it was given and answers
- * only when the test says so.
+ * British English. Reading the draft waits until the test answers it; saving and publishing record what they were
+ * asked and answer only when the test says so.
  */
 import type { ComponentChildren } from 'preact';
 import { render, type RenderResult } from '@testing-library/preact';
@@ -21,7 +21,9 @@ import type {
     FoundPage,
     FrameFinding,
     LoadedDraft,
+    MenuPublishing,
     PreviewFrames,
+    PublishAnswer,
     SaveAnswer,
     ThingSearching,
 } from '../editor/application/ports.ts';
@@ -85,6 +87,12 @@ export interface DrawnEditor extends RenderResult {
     readonly saves: readonly SentSave[];
     /** Answers the save on its way. */
     answerSave(answer: SaveAnswer): Promise<void>;
+    /** How many times the menu was asked to be published. */
+    publishes(): number;
+    /** Answers the publish on its way. */
+    answerPublish(answer: PublishAnswer): Promise<void>;
+    /** Fails the publish on its way as a request. */
+    failPublish(error: unknown): Promise<void>;
     /** What the preview's frame will show once it has loaded. */
     frameShows(finding: FrameFinding): void;
     /** What the island logged as a fault. */
@@ -122,7 +130,9 @@ export function drawEditor(data: unknown): DrawnEditor {
     const reading: Waiter<LoadedDraft>[] = [];
     const saving: Waiter<SaveAnswer>[] = [];
     const saves: SentSave[] = [];
+    const publishing: Waiter<PublishAnswer>[] = [];
     let reads = 0;
+    let publishes = 0;
     const loading: DraftLoading = {
         read: (): Promise<LoadedDraft> => {
             reads += 1;
@@ -135,6 +145,13 @@ export function drawEditor(data: unknown): DrawnEditor {
             saves.push({ tree, revision });
 
             return new Promise<SaveAnswer>((resolve, reject) => void saving.push({ resolve, reject }));
+        },
+    };
+    const publisher: MenuPublishing = {
+        publish: (): Promise<PublishAnswer> => {
+            publishes += 1;
+
+            return new Promise<PublishAnswer>((resolve, reject) => void publishing.push({ resolve, reject }));
         },
     };
     const searching: ThingSearching = {
@@ -150,6 +167,7 @@ export function drawEditor(data: unknown): DrawnEditor {
                 document={document}
                 loading={loading}
                 saving={writing}
+                publishing={publisher}
                 searching={searching}
                 frames={frames}
                 messages={windowMessages(window)}
@@ -176,6 +194,7 @@ export function drawEditor(data: unknown): DrawnEditor {
         missing,
         saves,
         reads: (): number => reads,
+        publishes: (): number => publishes,
         frameShows: (finding: FrameFinding): void => void (found = finding),
         async read(tree: Tree, revision = DRAFT_REVISION): Promise<void> {
             take(reading, 'reading').resolve({ tree, revision });
@@ -187,6 +206,14 @@ export function drawEditor(data: unknown): DrawnEditor {
         },
         async answerSave(answer: SaveAnswer): Promise<void> {
             take(saving, 'save').resolve(answer);
+            await settled();
+        },
+        async answerPublish(answer: PublishAnswer): Promise<void> {
+            take(publishing, 'publish').resolve(answer);
+            await settled();
+        },
+        async failPublish(error: unknown): Promise<void> {
+            take(publishing, 'publish').reject(error);
             await settled();
         },
     };
