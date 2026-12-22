@@ -1,0 +1,14 @@
+{
+    "extends": "./tsconfig.json",
+    "compilerOptions": {
+        "allowJs": true,
+        "checkJs": true,
+        "types": []
+    },
+    "files": [
+        "types/settings.d.ts",
+        "../../view/adminhtml/web/js/settings/corrections.js",
+        "../../view/adminhtml/web/js/settings/refusals.js"
+    ],
+    "include": []
+}

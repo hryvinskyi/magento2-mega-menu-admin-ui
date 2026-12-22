@@ -5,34 +5,30 @@
  */
 
 /**
- * The control of a title, which a part keeps once for each store view and once for every store view that has none of
- * its own. It edits one store view's title at a time and names which; a title left empty is a store view left out,
- * and the form says what that falls back to.
- *
- * The part does not say which store views the shop has, so a store view the part holds no title for yet is started
- * by its code. Starting one writes nothing: the part changes when a title is typed in it.
+ * The header chooses the store view. A title may have an override even when the view shares the default language.
+ * Empty overrides fall back to shared wording, then to the name of the linked category or page.
  */
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
-import { Button, SelectInput, TextInput, usePage, type SelectOption } from '@hryvinskyi/admin-ui';
-import { DEFAULT_STORE_VIEW, isStoreViewCode, titleCodes, titleOf, withTitle } from '../domain/field-values.ts';
+import { fieldIds, FieldRow, Switch, TextInput, usePage } from '@hryvinskyi/admin-ui';
+import { DEFAULT_STORE_VIEW, isObject, titleOf, withTitle } from '../domain/field-values.ts';
+import { editableTitleKey } from '../domain/part-title.ts';
+import { useFollowedName } from './linked-naming.ts';
+import { ReadField } from './PartFormRead.tsx';
 import type { ControlProps } from './PartFormTypes.ts';
+import { useTitleView } from './title-view.ts';
 
-export function TitlesControl({ id, field, value, readOnly, onChange }: ControlProps): JSX.Element {
+export function TitlesControl({ id, field, value, onChange, fallback, placeholder, needed = false }: ControlProps & {
+    /** Nothing else gives the part a name, so an empty title is a mistake. */
+    readonly needed?: boolean;
+}): JSX.Element {
     const { translator } = usePage();
-    const [code, setCode] = useState(DEFAULT_STORE_VIEW);
-    const [other, setOther] = useState('');
+    const view = useTitleView();
+    const code = editableTitleKey(view, value);
     const [tooLong, setTooLong] = useState<string | null>(null);
-    const held = titleOf(value, code);
-    const shown = tooLong ?? held;
-    const codes = [DEFAULT_STORE_VIEW, ...titleCodes(value).filter((one) => one !== DEFAULT_STORE_VIEW)];
-    if (!codes.includes(code)) {
-        codes.push(code);
-    }
-    const options: SelectOption[] = codes.map((one) => ({
-        value: one,
-        label: one === DEFAULT_STORE_VIEW ? translator.t('editor.form.titles.allStoreViews') : one,
-    }));
+    const shown = tooLong ?? titleOf(value, code);
+    const shared = code === DEFAULT_STORE_VIEW ? '' : titleOf(value, DEFAULT_STORE_VIEW);
+    const missing = needed && shared === '' && shown.trim() === '';
     const type = (text: string): void => {
         if (field.maxLength !== null && [...text].length > field.maxLength) {
             setTooLong(text);
@@ -42,42 +38,71 @@ export function TitlesControl({ id, field, value, readOnly, onChange }: ControlP
         setTooLong(null);
         onChange(withTitle(value, code, text));
     };
-    const start = (): void => {
-        setCode(other);
-        setOther('');
-        setTooLong(null);
-    };
 
     return (
         <div class="mega-menu-editor__titles">
-            <SelectInput
-                id={`${id}-view`}
-                label={translator.t('editor.form.titles.storeView')}
-                value={code}
-                options={options}
-                disabled={readOnly}
+            <TextInput
+                id={id}
+                value={shown}
+                onInput={type}
                 width="full"
-                onChange={(chosen) => {
-                    setCode(chosen);
-                    setTooLong(null);
-                }}
+                placeholder={shared === '' ? placeholder : shared}
+                invalid={missing}
+                describedBy={missing ? fieldIds(id).error : undefined}
             />
-            <TextInput id={id} value={shown} onInput={type} disabled={readOnly} width="full" />
-            {shown === '' ? <p class="hui-field__help">{translator.t('editor.form.titles.empty')}</p> : null}
-            {readOnly ? null : (
-                <div class="mega-menu-editor__titles-add">
-                    <TextInput
-                        id={`${id}-other`}
-                        label={translator.t('editor.form.titles.other')}
-                        value={other}
-                        onInput={setOther}
-                        width="short"
-                    />
-                    <Button disabled={!isStoreViewCode(other) || codes.includes(other)} onClick={start}>
-                        {translator.t('editor.form.titles.add')}
-                    </Button>
-                </div>
+            {missing ? (
+                <div id={fieldIds(id).error} role="alert" class="hui-field__error">{translator.t('editor.form.titles.needed')}</div>
+            ) : shared !== '' ? (
+                <p class="hui-field__help">
+                    {translator.t('editor.form.titles.inView', view.name, view.defaultName, shared)}
+                </p>
+            ) : shown !== '' || fallback === undefined ? null : (
+                <p class="hui-field__help">
+                    {fallback === ''
+                        ? translator.t('editor.form.titles.empty')
+                        : translator.t('editor.form.titles.emptyNamed', fallback)}
+                </p>
             )}
         </div>
+    );
+}
+
+const following: ReadonlyMap<string, readonly [string, string]> = new Map([
+    ['cat', ['editor.form.follow.cat', 'editor.form.rename.cat']],
+    ['cms', ['editor.form.follow.cms', 'editor.form.rename.cms']],
+]);
+
+export function LinkedTitle(props: ControlProps): JSX.Element {
+    const { t } = usePage().translator;
+    const { id, lead, field, value, fallback, onChange } = props;
+    const code = isObject(lead) ? lead['k'] : null;
+    const words = typeof code === 'string' ? following.get(code) : undefined;
+    const follows = words !== undefined && (!isObject(value) || !Object.values(value).some(Boolean));
+    const { others, shared } = useFollowedName(lead, fallback);
+
+    return (
+        <>
+            {words && (
+                <div class="mega-menu-form__toggle">
+                    <Switch
+                        size="small" label={t(words[0])} checked={follows}
+                        onChange={(checked) => onChange(checked ? {} : { [DEFAULT_STORE_VIEW]: shared || t('editor.add.row.title.start') })}
+                    />
+                    <span>
+                        <span>{t(words[0])}</span>
+                        {follows && (
+                            <span class="hui-field__help">
+                                {t(words[1])}{others ? ' ' + others + '.' : ''}
+                            </span>
+                        )}
+                    </span>
+                </div>
+            )}
+            <FieldRow controlId={id} label={field.label} labelFor={!follows} helpPlacement="below">
+                {follows
+                    ? <ReadField id={id} icon="sync" value={fallback || t('editor.form.unset')} />
+                    : <TitlesControl {...props} needed={words === undefined} />}
+            </FieldRow>
+        </>
     );
 }

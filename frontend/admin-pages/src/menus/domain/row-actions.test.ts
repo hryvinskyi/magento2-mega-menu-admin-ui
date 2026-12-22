@@ -33,9 +33,19 @@ const questionOf = (fields: Record<string, unknown>, storeHeaders?: Record<strin
 };
 
 const headerShowing = (id: number, name: string, menu: { id: number; name: string } | null): Record<string, unknown> =>
-    ({ id, name, theme: null, menu });
+    ({ id, name, theme: null, active: true, enabled: true, menu });
 
 describe('the question before a menu is deleted', () => {
+    it('excludes disabled assignments from the store views returning to the theme', () => {
+        const mixed = headers().map((header) => ({ ...header, enabled: header['id'] !== 2 }));
+        assert.deepEqual(questionOf(mainMenu(), mixed), { code: 'live', stores: ['English'] });
+    });
+
+    it('leaves out a disabled store view, whose header nobody sees', () => {
+        const shut = headers().map((header) => ({ ...header, active: header['id'] !== 1 }));
+        assert.deepEqual(questionOf(mainMenu(), shut), { code: 'live', stores: ['Deutsch'] });
+    });
+
     it('names every store view whose header shows the menu', () => {
         assert.deepEqual(questionOf(mainMenu()), { code: 'live', stores: ['English', 'Deutsch'] });
     });
@@ -49,7 +59,7 @@ describe('the question before a menu is deleted', () => {
     });
 
     it('says a live menu that holds no header changes nothing, whatever store views it is placed in', () => {
-        const placedByHand = menuRow({ id: 5, live: true, place: { code: 'manual', stores: [served(1, 'Default Store View', null)] } });
+        const placedByHand = menuRow({ id: 5, status: 'live', place: { code: 'manual', stores: [served(1, 'Default Store View', null)] } });
         const storeHeaders = [headerShowing(1, 'Default Store View', { id: 7, name: 'Another menu' }), headerShowing(2, 'Deutsch', null)];
         assert.deepEqual(questionOf(placedByHand, storeHeaders), { code: 'unplaced' });
     });
@@ -75,13 +85,14 @@ describe('a name typed in place of a menu\'s name', () => {
 });
 
 describe('what an action reports', () => {
-    it('reports a copy of a live menu as a copy of its live version, and of a draft as a copy', () => {
+    it('reports a copy of a published menu, shown or not, as a copy of its live version, and of a draft as a copy', () => {
         assert.deepEqual(copiedResult(rowOf(footerLinks())), { code: 'copied', name: 'Footer links' });
+        assert.deepEqual(copiedResult(rowOf({ ...footerLinks(), status: 'notShown' })), { code: 'copied', name: 'Footer links' });
         assert.deepEqual(copiedResult(rowOf(spareMenu())), { code: 'copiedDraft', name: 'Spare menu' });
     });
 
     it('names the store views that went back to the theme\'s menu, when there are any', () => {
-        const main = rowOf(menuRow({ name: 'Main menu', live: true, place: { code: 'header', stores: [served(1, 'English', null)] } }));
+        const main = rowOf(menuRow({ name: 'Main menu', status: 'live', place: { code: 'header', stores: [served(1, 'English', null)] } }));
         assert.deepEqual(deletedResult(main, ['English']), { code: 'deletedFrom', name: 'Main menu', stores: ['English'] });
         assert.deepEqual(deletedResult(main, []), { code: 'deleted', name: 'Main menu' });
     });

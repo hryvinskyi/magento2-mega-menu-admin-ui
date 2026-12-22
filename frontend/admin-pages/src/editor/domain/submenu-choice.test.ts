@@ -13,7 +13,7 @@ import { describe, it } from 'node:test';
 import { editorDescriptions, storedTree, treeOf } from '../../test/editor-fixtures.ts';
 import { fieldOf, partKind, type KindDescription } from './kind-descriptions.ts';
 import type { StoredObject } from './stored-values.ts';
-import { missingFields, offeredShapes, standingOf, visibleFields } from './submenu-choice.ts';
+import { offeredShapes, standingOf, visibleFields } from './submenu-choice.ts';
 
 const descriptions = editorDescriptions();
 const item = partKind(descriptions, 'item');
@@ -68,18 +68,6 @@ describe('what may open under an item', () => {
 
     it('is every shape when the place of the item is not known', () => {
         assert.deepEqual(offeredShapes(descriptions, subField, null, null).map((choice) => choice.value), ['none', 'drop', 'mega', 'tabs']);
-    });
-});
-
-describe('what a shape of submenu needs from the item before it can open', () => {
-    it('is the fields it names that the item does not hold whole', () => {
-        assert.deepEqual(missingFields(descriptions, item, { sub: 'none' }, 'tabs').map((missing) => missing.name), ['src']);
-        assert.deepEqual(missingFields(descriptions, item, { sub: 'none', src: { k: 'cat' } }, 'tabs').map((missing) => missing.name), ['src']);
-    });
-
-    it('is nothing once the item holds them whole, and nothing for a shape that needs none', () => {
-        assert.deepEqual(missingFields(descriptions, item, { sub: 'none', src: { k: 'cat', id: 3 } }, 'tabs'), []);
-        assert.deepEqual(missingFields(descriptions, item, { sub: 'none' }, 'mega'), []);
     });
 });
 

@@ -12,18 +12,20 @@ namespace Hryvinskyi\MegaMenuAdminUi\Test\Unit\Model\Menus;
 use Hryvinskyi\AdminSetupWizard\Api\Exception\InvalidWizardRequestException;
 use Hryvinskyi\MegaMenuAdminUi\Model\Admin\SignedInAdmin;
 use Hryvinskyi\MegaMenuAdminUi\Model\Menus\AdminDates;
-use Hryvinskyi\MegaMenuAdminUi\Model\Menus\MenusDocument;
 use Hryvinskyi\MegaMenuAdminUi\Model\Menus\MenuTransfers;
+use Hryvinskyi\MegaMenuAdminUi\Model\Menus\MenusDocument;
 use Hryvinskyi\MegaMenuAdminUi\Model\Menus\TransferRequest;
+use Hryvinskyi\MegaMenuAdminUi\Model\Versions\DatedCampaignAccess;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Transfer\ArrivedMenuInterface;
-use Hryvinskyi\MegaMenuApi\Api\Data\Transfer\ImportedMenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Transfer\ImportPreviewInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Transfer\ImportedMenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Transfer\MissingLinkInterface;
 use Hryvinskyi\MegaMenuApi\Api\MenuExportInterface;
 use Hryvinskyi\MegaMenuApi\Api\MenuImportInterface;
 use Hryvinskyi\MegaMenuApi\Api\MenuRepositoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\MissingLinkChoice;
+use Magento\Framework\AuthorizationInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -43,11 +45,29 @@ class MenuTransfersTest extends TestCase
      */
     private array $imported = [];
 
+    /**
+     * @var bool Whether the last import kept the dates of campaigns
+     */
+    private bool $withDates = false;
+
     public function testALinkWithoutAChoiceIsPassedOnWithNoneSoTheEngineLeavesItOut(): void
     {
         $this->transfers()->import(['file' => self::FILE, 'choices' => [self::LOOKBOOK => 'keep_address']]);
 
         self::assertSame([[self::LOOKBOOK => MissingLinkChoice::KeepAddress]], $this->imported);
+    }
+
+    public function testARoleThatMayNotPublishIsToldWhichCampaignsLoseTheirDatesAndImportsThemWithoutDates(): void
+    {
+        $told = [];
+        foreach ([true, false] as $mayPublish) {
+            $transfers = $this->transfers(mayPublish: $mayPublish);
+            $undated = $transfers->preview(['file' => self::FILE])['menus'][0]['undated'];
+            $transfers->import(['file' => self::FILE]);
+            $told[] = [$undated, $this->withDates];
+        }
+
+        self::assertSame([[[], true], [['Black Friday'], false]], $told);
     }
 
     public function testAChoiceForALinkTheFileDoesNotMissIsRefusedBeforeAnythingIsImported(): void
@@ -110,6 +130,26 @@ class MenuTransfersTest extends TestCase
         self::assertSame($answered, ['shop' => $preview['shop'], 'exported' => $preview['exported']]);
     }
 
+    public function testThePreviewTellsWhatEachMissingLinkIsAndWhatLeavingItOutTakesWithIt(): void
+    {
+        $preview = $this->transfers()->preview(['file' => self::FILE]);
+
+        self::assertSame(
+            [
+                'key' => self::OUTLET,
+                'kind' => 'cat',
+                'label' => 'women/outlet',
+                'usedIn' => ['Sale › “Outlet”', 'Black Friday › “Outlet”'],
+                'address' => '/women/outlet',
+                'suggested' => 'keep_address',
+                'submenu' => true,
+                'block' => false,
+                'holders' => [['title' => 'Sale', 'links' => [self::OUTLET]]],
+            ],
+            $preview['missing'][0]
+        );
+    }
+
     public function testABodyWithoutTheFilesTextIsRefusedWithThatMember(): void
     {
         self::assertSame('file', $this->reasonOf(fn () => $this->transfers()->preview(['file' => 12])));
@@ -143,11 +183,13 @@ class MenuTransfersTest extends TestCase
      *
      * @param string $shop Where the file says it was exported
      * @param string $exportedAt When the file says it was exported, in UTC
+     * @param bool $mayPublish Whether the signed-in admin's role may publish
      * @return MenuTransfers
      */
     private function transfers(
         string $shop = 'staging.linden-co.example',
-        string $exportedAt = '2026-11-16 09:30:00'
+        string $exportedAt = '2026-11-16 09:30:00',
+        bool $mayPublish = true
     ): MenuTransfers {
         $import = $this->createMock(MenuImportInterface::class);
         $import->method('preview')->willReturn($this->createConfiguredMock(ImportPreviewInterface::class, [
@@ -155,21 +197,23 @@ class MenuTransfersTest extends TestCase
                 'getName' => 'Main menu',
                 'getCode' => 'main-menu',
                 'getVersionNames' => ['Regular menu', 'Black Friday', 'Christmas gifting'],
+                'getDatedCampaigns' => ['Black Friday'],
                 'getBarItems' => 10,
                 'getBarItemsWithSubmenu' => 3,
                 'getLinks' => 41,
                 'getLinksFound' => 39,
             ])],
             'getMissingLinks' => [
-                $this->missing(self::OUTLET, ['Main menu › Sale › Outlet', 'Main menu › Black Friday › Outlet']),
-                $this->missing(self::LOOKBOOK, ['Main menu › About']),
+                $this->missing(self::OUTLET, ['Sale › “Outlet”', 'Black Friday › “Outlet”']),
+                $this->missing(self::LOOKBOOK, ['About']),
             ],
             'getShop' => $shop,
             'getExportedAt' => $exportedAt,
         ]));
         $import->method('import')->willReturnCallback(
-            function (string $json, array $choices): array {
+            function (string $json, array $choices, string $actor, bool $withDates): array {
                 $this->imported[] = $choices;
+                $this->withDates = $withDates;
 
                 return [
                     $this->arrived('Main menu (imported)', 3, 38),
@@ -195,7 +239,11 @@ class MenuTransfersTest extends TestCase
             $this->createMock(MenuRepositoryInterface::class),
             $document,
             $this->createConfiguredMock(SignedInAdmin::class, ['userName' => 'anna']),
-            $this->dates()
+            $this->dates(),
+            new DatedCampaignAccess($this->createConfiguredStub(
+                AuthorizationInterface::class,
+                ['isAllowed' => $mayPublish]
+            ))
         );
     }
 
@@ -244,6 +292,10 @@ class MenuTransfersTest extends TestCase
             'getLabel' => substr((string) strstr($key, ':'), 1),
             'getUsedIn' => $usedIn,
             'getAddress' => '/' . substr((string) strstr($key, ':'), 1),
+            'getSuggestedChoice' => MissingLinkChoice::KeepAddress,
+            'takesSubmenu' => true,
+            'takesBlock' => false,
+            'getHolders' => [['title' => 'Sale', 'links' => [$key]]],
         ]);
     }
 }

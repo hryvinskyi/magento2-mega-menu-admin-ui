@@ -10,12 +10,14 @@
  * item holds otherwise.
  */
 import type { JSX } from 'preact';
-import { FieldRow, SelectInput, usePage } from '@hryvinskyi/admin-ui';
-import type { FieldChoice, FieldDescription } from '../domain/kind-descriptions.ts';
+import { usePage } from '@hryvinskyi/admin-ui';
+import { FieldControl } from './PartFormControls.tsx';
+import type { Descriptions, FieldChoice, FieldDescription } from '../domain/kind-descriptions.ts';
 
 export interface SubmenuFieldProps {
     readonly id: string;
     readonly field: FieldDescription;
+    readonly descriptions: Descriptions;
     readonly offered: readonly FieldChoice[];
     /** The shape shown: the one being chosen, else the one the item holds; null when neither says. */
     readonly shown: string | null;
@@ -23,27 +25,31 @@ export interface SubmenuFieldProps {
     readonly onChoose: (shape: string) => void;
 }
 
-export function SubmenuField({ id, field, offered, shown, readOnly, onChoose }: SubmenuFieldProps): JSX.Element {
-    const { translator } = usePage();
-    const options = offered.map((choice) => ({ value: choice.value, label: choice.label }));
-    if (shown === null) {
-        options.unshift({ value: '', label: translator.t('editor.form.unset') });
-    }
+const shapes: ReadonlyMap<string, readonly [string, string]> = new Map([
+    ['none', ['editor.form.none', 'editor.form.sub.none']],
+    ['drop', ['editor.tree.sub.drop', 'editor.form.sub.drop']],
+    ['mega', ['editor.tree.sub.mega', 'editor.form.sub.mega']],
+    ['tabs', ['editor.tree.sub.tabs', 'editor.form.sub.tabs']],
+]);
+
+export function SubmenuField({ id, field, descriptions, offered, shown, readOnly, onChoose }: SubmenuFieldProps): JSX.Element {
+    const { t } = usePage().translator;
+    const choices = offered.map(({ value, label }) => {
+        const words = shapes.get(value);
+
+        return { value, label: words ? t(words[0]) : label };
+    });
+    const words = shapes.get(shown ?? '');
 
     return (
-        <FieldRow controlId={id} label={field.label}>
-            <SelectInput
-                id={id}
-                value={shown ?? ''}
-                options={options}
-                disabled={readOnly}
-                width="full"
-                onChange={(chosen) => {
-                    if (chosen !== '') {
-                        onChoose(chosen);
-                    }
-                }}
-            />
-        </FieldRow>
+        <FieldControl
+            id={id} control="segments" field={{ ...field, label: t('editor.form.kind'), choices }}
+            descriptions={descriptions} value={shown} readOnly={readOnly}
+            help={words && t(words[1])} onChange={(value) => {
+                if (typeof value === 'string') {
+                    onChoose(value);
+                }
+            }}
+        />
     );
 }

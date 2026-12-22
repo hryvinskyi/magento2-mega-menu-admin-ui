@@ -19,6 +19,7 @@ import type { Choices, ImportPreview, ImportRefusal } from '../domain/menu-impor
 import type { MenusData } from '../domain/model.ts';
 import type { NewMenuRequest } from '../domain/new-menu.ts';
 import type { ImportedName } from '../domain/row-actions.ts';
+import type { Bar } from '../../shared/domain/fit.ts';
 
 /** What the server refused, as its code; the page knows some codes and words the others as a failure. */
 export interface WriteRefused {
@@ -46,7 +47,8 @@ export interface MenusPageClient {
     /** The menus as the server has them now; rejects when the answer is anything but the page's document. */
     read(signal: AbortSignal): Promise<MenusData>;
     /** Creates a menu; answers the new menu's id. */
-    create(menu: NewMenuRequest, signal: AbortSignal): Promise<WriteAnswer<{ readonly id: number }>>;
+    create(menu: NewMenuRequest | { readonly retryId: number }, signal: AbortSignal):
+        Promise<WriteAnswer<{ readonly id: number; readonly queued?: boolean }>>;
     /** Gives a menu another name; its identifier stays. */
     rename(id: number, name: string, signal: AbortSignal): Promise<WriteAnswer>;
     /** Copies a menu; answers the copy's id. */
@@ -58,6 +60,39 @@ export interface MenusPageClient {
     /** Imports a file's menus as drafts, with a choice for each link this shop does not have. */
     importMenus(file: string, choices: Choices, signal: AbortSignal): Promise<ImportAnswer>;
 }
+
+/** A menu's saved draft written whole: its bars, and how much of what only the written draft shows needs a look. */
+export interface DraftBars {
+    readonly id: number;
+    /** One for each store view the draft is checked for, and each different one a customer group is given. */
+    readonly bars: readonly Bar[];
+    readonly warnings: number;
+}
+
+/** A font a bar is drawn in: its family as CSS names it, and the file that holds it. */
+export interface BarFont {
+    readonly fontFamily: string;
+    readonly fontUrl: string | null;
+    readonly weight: number;
+}
+
+/** The bars of every menu's saved draft, with the fonts to measure them in. */
+export interface MenuBars {
+    read(signal: AbortSignal): Promise<{ readonly menus: readonly DraftBars[]; readonly fonts: readonly BarFont[] }>;
+}
+
+/** What needs a look in a menu's draft besides what the list was drawn with. */
+export interface MoreFound {
+    readonly count: number;
+    /** Whether a bar was counted that only a font standing in for its own says is too wide. */
+    readonly estimated: boolean;
+}
+
+/** By menu id; a menu with nothing more is left out. */
+export type LaterFindings = ReadonlyMap<number, MoreFound>;
+
+/** Finds what the list could not tell when it was drawn: it takes every draft written whole, and its bars measured. */
+export type FindLaterFindings = (signal: AbortSignal) => Promise<LaterFindings>;
 
 /** A file the person chose: its name and size as the browser gives them, and its text, read when asked for. */
 export interface ChosenFile {

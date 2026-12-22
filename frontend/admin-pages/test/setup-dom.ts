@@ -13,6 +13,7 @@
  */
 import { after } from 'node:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import './page-comparisons.ts';
 
 GlobalRegistrator.register({ url: 'https://admin.test/', width: 1280, height: 900 });
 

@@ -13,13 +13,14 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import { act, cleanup, renderHook, type RenderHookResult } from '@testing-library/preact';
 import type { Logger } from '@hryvinskyi/admin-ui';
-import { DRAFT_REVISION, editorData, readOnlyData } from '../../test/editor-document-fixtures.ts';
+import { DRAFT_REVISION, editorData, loadedBase, readOnlyData } from '../../test/editor-document-fixtures.ts';
 import { treeOf } from '../../test/editor-fixtures.ts';
+import { startingDesign, startingPlacement } from '../../test/draft-fixtures.ts';
 import { editorFacts } from '../../test/editor-harness.tsx';
 import { fakeTime } from '../../test/fake-time.ts';
 import { SAVE_AFTER_MS } from '../application/autosave.ts';
 import { draftOf, type EditorState } from '../application/editor-state.ts';
-import type { DraftLoading, DraftSaving, LoadedDraft, SaveAnswer } from '../application/ports.ts';
+import type { ChangeCounting, DraftContent, DraftLoading, DraftSaving, LoadedDraft, SaveAnswer } from '../application/ports.ts';
 import type { TreeEdit } from '../application/tree-edits.ts';
 import type { Tree } from '../domain/tree.ts';
 import { useEditor, type EditorControls } from './use-editor.ts';
@@ -77,15 +78,17 @@ function open(data: Record<string, unknown> = editorData()): Opened {
         },
     };
     const writing: DraftSaving = {
-        save: (tree: Tree, revision: number): Promise<SaveAnswer> => {
-            sent.push({ revision, tree: tree.revision });
+        save: (content: DraftContent, revision: number): Promise<SaveAnswer> => {
+            sent.push({ revision, tree: content.tree.revision });
 
             return new Promise<SaveAnswer>((resolve) => void saving.push(resolve));
         },
     };
+    // The count of the changes is the header's to show; the screen's own tests leave it unanswered.
+    const counting: ChangeCounting = { count: (): Promise<number> => new Promise<number>(() => undefined) };
     const time = fakeTime();
     const view = renderHook<EditorControls, never>(
-        () => useEditor(facts, { loading, saving: writing, timers: time.timers, clock: time.clock }, logger),
+        () => useEditor(facts, { loading, saving: writing, counting, timers: time.timers, clock: time.clock }, logger),
     );
     const take = <T, >(waiters: ((value: T) => void)[], what: string): ((value: T) => void) => {
         const waiter = waiters.shift();
@@ -112,7 +115,9 @@ function open(data: Record<string, unknown> = editorData()): Opened {
         state: (): EditorState => controls().state,
         async read(revision = DRAFT_REVISION, titles: readonly string[] = ['Bags', 'Sale']): Promise<void> {
             await act(async () => {
-                take(reading, 'reading')({ tree: barOf(titles), revision });
+                take(reading, 'reading')({
+                    ...loadedBase, tree: barOf(titles), design: startingDesign(), placement: startingPlacement(), revision, changed: 0,
+                });
                 await settled();
             });
         },
@@ -170,8 +175,8 @@ describe('a change a person makes', () => {
         editor.advance();
 
         assert.deepEqual(editor.sent, [{ revision: DRAFT_REVISION, tree: 2 }], 'one save for the burst');
-        await editor.answerSave({ kind: 'saved', revision: DRAFT_REVISION + 1 });
-        assert.deepEqual(draftOf(editor.state())?.standing, { kind: 'saved', at: editor.time.now() });
+        await editor.answerSave({ kind: 'saved', revision: DRAFT_REVISION + 1, headers: [] });
+        assert.deepEqual(draftOf(editor.state())?.standing, { kind: 'saved', at: editor.time.now(), asked: false });
     });
 
     it('is saved against the revision the save before it answered, so a second save needs no reload', async () => {
@@ -180,7 +185,7 @@ describe('a change a person makes', () => {
 
         editor.edit('Luggage');
         editor.advance();
-        await editor.answerSave({ kind: 'saved', revision: DRAFT_REVISION + 1 });
+        await editor.answerSave({ kind: 'saved', revision: DRAFT_REVISION + 1, headers: [] });
         editor.edit('Bags again');
         editor.advance();
 
@@ -230,8 +235,12 @@ describe('a tree the engine will not read', () => {
         editor.edit('Luggage');
         editor.advance();
 
-        await editor.answerSave({ kind: 'refusedTree', path: 'kids[0].ident' });
-        assert.deepEqual(draftOf(editor.state())?.standing, { kind: 'refusedTree', path: 'kids[0].ident' });
+        await editor.answerSave({ kind: 'refusedTree', path: 'kids[0].link.id' });
+        assert.deepEqual(
+            draftOf(editor.state())?.standing,
+            { kind: 'refusedTree', path: 'Luggage › Links to' },
+            'the part by its name and the field by its label'
+        );
 
         editor.edit('Mended');
         editor.advance();

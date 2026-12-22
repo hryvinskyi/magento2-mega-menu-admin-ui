@@ -23,12 +23,16 @@ test(
         ).toContainText('Someone else has saved this menu, so nothing you change here is saved any more.');
         await expect(editor.strips.getByRole('button', { name: 'Read the menu again' })).toBeVisible();
         expect(await editor.barNames(), 'what was changed is still on the screen').toEqual(['Gamma', 'Alpha', 'Beta']);
-        await expect(editor.previewNotes, 'the preview says why it stays as it was').toContainText('someone else has saved this menu');
+        await editor.previewReady();
+        const links = editor.preview.locator('.mm__bar > .mm__item > .mm__link');
+        await expect(links, 'the preview still follows the local edit after the save conflict').toHaveText(['Gamma', 'Alpha', 'Beta']);
+        await expect(editor.previewNotes).toBeEmpty();
         expect((await shop.draftOf(menu.id)).kids.map(part => part['id']), 'the other admin’s menu is what the engine holds').toEqual(['i_delta']);
 
         await editor.strips.getByRole('button', { name: 'Read the menu again' }).click();
 
         await expect.poll(() => editor.barNames(), 'reading again shows the other admin’s menu').toEqual(['Delta']);
+        await expect(links).toHaveText(['Delta']);
         await expect(editor.strips).toHaveCount(0);
     },
 );

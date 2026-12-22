@@ -17,7 +17,7 @@ import { createLatestRequest, type Logger } from '@hryvinskyi/admin-ui';
 import type { LinkChoice } from '../domain/menu-import.ts';
 import type { MenuRow } from '../domain/model.ts';
 import type { NewMenuForm } from '../domain/new-menu.ts';
-import { deleteMenu, duplicateMenu, openEditor, saveRename, submitNewMenu, type MenuActionDeps } from '../application/menu-actions.ts';
+import { askAgain, deleteMenu, duplicateMenu, saveRename, startCatalogue, submitNewMenu, type MenuActionDeps } from '../application/menu-actions.ts';
 import { chooseImportFile, exportEveryMenu, exportMenu, runImport, type TransferDeps } from '../application/menu-transfers.ts';
 import { reloadMenus } from '../application/menus-state.ts';
 import { openScreen, screenReducer, type MenusScreen } from '../application/menus-screen.ts';
@@ -43,8 +43,10 @@ export interface MenusPageActions {
     closeDrawer(): void;
     changeForm(form: NewMenuForm): void;
     submit(): void;
-    /** Opens the editor of a row's menu. */
-    openEditor(row: MenuRow): void;
+    startCatalogue(): void;
+    openVersions(address: string): void;
+    /** Asks AI Models again for a draft it failed to make. */
+    askAgain(row: MenuRow): void;
     /** Opens a row's menu, or closes the one open (null). */
     toggleMenu(id: number | null): void;
     startRename(id: number): void;
@@ -56,6 +58,8 @@ export interface MenusPageActions {
     /** Leaves what is happening in a row: its menu, its rename, its question. */
     leaveRow(): void;
     dismissMessage(): void;
+    /** Dismisses the failure the open drawer shows. */
+    dismissFailure(): void;
     /** Opens the drawer "Import a menu". */
     openImport(): void;
     chooseFile(file: ChosenFile): void;
@@ -75,11 +79,12 @@ export function useMenusPage(
     ports: TransferPorts,
     logger: Logger,
     open: (address: string) => void,
+    firstName: string,
 ): MenusPageControls {
     const [screen, dispatch] = useReducer(
         screenReducer,
         client,
-        (printed: MenusPageClient) => openScreen(printed, (error) => logger.error(UNREADABLE, error)),
+        (printed: MenusPageClient) => openScreen(printed, (error) => logger.error(UNREADABLE, error), firstName),
     );
     const latest = useRef(screen);
     latest.current = screen;
@@ -115,7 +120,9 @@ export function useMenusPage(
             },
             changeForm: (form) => dispatch({ type: 'formChanged', form }),
             submit: () => void submitNewMenu(deps),
-            openEditor: (row) => openEditor(deps, row),
+            startCatalogue: () => void startCatalogue(deps, firstName),
+            openVersions: open,
+            askAgain: (row) => void askAgain(deps, row),
             toggleMenu: (id) => dispatch({ type: 'rowMenu', id }),
             startRename: (id) => dispatch({ type: 'renameOpened', id }),
             typeRename: (name) => dispatch({ type: 'renameTyped', name }),
@@ -125,6 +132,7 @@ export function useMenusPage(
             confirmDelete: (row) => void deleteMenu(deps, row),
             leaveRow: () => dispatch({ type: 'rowLeft' }),
             dismissMessage: () => dispatch({ type: 'messageDismissed' }),
+            dismissFailure: () => dispatch({ type: 'failureDismissed' }),
             openImport: () => dispatch({ type: 'importOpened' }),
             chooseFile: (file) => void chooseImportFile(transfers, file),
             pickChoice: (key, choice) => dispatch({ type: 'importPicked', key, choice }),
@@ -132,7 +140,7 @@ export function useMenusPage(
             exportMenu: (row) => void exportMenu(transfers, row),
             exportAll: () => void exportEveryMenu(transfers),
         };
-    }, [client, ports, gate, request, previews, files, open]);
+    }, [client, ports, gate, request, previews, files, open, firstName]);
 
     return { screen, actions };
 }

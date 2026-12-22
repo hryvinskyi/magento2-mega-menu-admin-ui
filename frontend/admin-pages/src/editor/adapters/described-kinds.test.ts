@@ -20,6 +20,7 @@ import {
     offeredValue,
 } from '../../test/editor-document-fixtures.ts';
 import {
+    designFieldsOf,
     fieldOf,
     glyphOf,
     groupOf,
@@ -74,6 +75,10 @@ describe('a kind’s fields', () => {
         assert.deepEqual([badge.required, badge.maxLength], [false, 40]);
         assert.deepEqual(field('cats', 'root').referenceKinds, ['cat', 'root']);
     });
+
+    it('carries the reference a title left empty stands in for, and none for a title nothing stands in for', () => {
+        assert.deepEqual([field('item', 't').fallbackField, field('item', 'badge').fallbackField], ['link', undefined]);
+    });
 });
 
 describe('the values a field offers', () => {
@@ -124,7 +129,13 @@ describe('every other thing a kind says about itself', () => {
         assert.deepEqual(kinds.references.map((one) => one.code), ['cat', 'url', 'none']);
         assert.deepEqual([partKind(kinds, 'links')?.placeOfChildren, partKind(kinds, 'item')?.placeOfChildren], ['block', null]);
         assert.equal(partKind(kinds, 'item')?.submenuField, 'sub');
-        assert.deepEqual([panel?.places, panel?.maxDepth, panel?.startingChildren], [['top'], null, ['col']]);
+        assert.deepEqual([panel?.places, panel?.maxDepth], [['top'], null]);
+        assert.deepEqual(panel?.startingParts, [
+            { kind: 'col', values: { w: 3 }, ofItemCategory: false, parts: [
+                { kind: 'cats', values: { hideEmpty: true }, ofItemCategory: true, parts: [] },
+            ] },
+            { kind: 'col', values: { w: 9 }, ofItemCategory: false, parts: [] },
+        ]);
         assert.equal(kinds.submenus.find((shape) => shape.code === 'drop')?.maxDepth, 3);
         assert.deepEqual(kinds.references.find((one) => one.code === 'cat')?.fields.map((one) => one.minimum), [2]);
     });
@@ -197,5 +208,95 @@ describe('the glyph a kind is drawn with and the section each field stands in', 
         assert.equal(glyphOf(item), '', 'a kind the engine describes without a glyph');
         assert.deepEqual(item.fields.map((one) => groupOf(one)), item.fields.map(() => ''));
         assert.ok(item.fields.length > 0, 'the kind has fields to stand in that section');
+    });
+});
+
+/** A kind whose design is an item's: a colour, a size, and a beside-the-title record whose `v` is one of two fields. */
+const designed = (): Record<string, unknown> => describedKind({
+    code: 'item',
+    label: 'An item',
+    fields: [describedField({ name: 'sub', label: 'Opens', type: 'choice' })],
+    designFields: [
+        describedField({ name: 'c', label: 'Its own colour', type: 'colour', group: 'Colours' }),
+        describedField({ name: 'fs', label: 'Size', type: 'choice', group: 'Typography' }),
+        describedField({ name: 'ic', label: 'Beside the title', type: 'record', group: 'Icon or picture' }),
+        describedField({ in: 'ic', name: 'k', label: 'Beside the title', type: 'choice', required: true }),
+        describedField({ in: 'ic', name: 'v', label: 'Icon', type: 'icon', required: true }),
+        describedField({ in: 'ic', name: 'v', label: 'Picture', type: 'picture', required: true }),
+        describedField({ name: 'future', label: 'Newer', type: 'constellation' }),
+        describedField({ name: 'panel', label: 'Its panel', type: 'record', group: 'Its panel' }),
+        describedField({ in: 'panel', name: 'bg', label: 'Background', type: 'colour' }),
+    ],
+    designChoices: [
+        { ...offeredValue('fs', '12', '12 px'), at: 1 },
+        { ...offeredValue('fs', '14', '14 px'), at: 1 },
+        { ...offeredValue('k', 'icon', 'An icon', 'ic'), at: 3 },
+        { ...offeredValue('v', 'star', 'star', 'ic'), at: 4 },
+        { ...offeredValue('v', 'bolt', 'bolt', 'ic'), at: 4 },
+    ],
+    designShownWhen: [
+        { at: 4, places: [], field: 'k', values: ['icon'] },
+        { at: 5, places: [], field: 'k', values: ['img'] },
+        { at: 7, places: ['top', 'orbit'], field: null, values: [] },
+        { at: 7, places: [], field: 'sub', values: ['mega', 'tabs'] },
+    ],
+});
+
+const itemOfDesign = (): KindDescription => {
+    const read = partKind(kindsOf(editorData({ partKinds: [designed()] })), 'item');
+    assert.ok(read !== null, 'the shop has the kind');
+
+    return read;
+};
+
+describe('a kind’s own design', () => {
+    it('is read with its fields in their order and the three types of field that only a design has', () => {
+        const design = designFieldsOf(itemOfDesign());
+
+        assert.deepEqual(names(design), ['c', 'fs', 'ic', 'panel'], 'a field of a type this screen cannot draw is left out');
+        assert.deepEqual(design.map((one) => one.type), ['colour', 'choice', 'record', 'record']);
+        assert.ok(design[0]);
+        assert.deepEqual(groupOf(design[0]), 'Colours');
+        assert.deepEqual(names(itemOfDesign().fields), ['sub'], 'and the part’s own fields stay apart from it');
+    });
+
+    it('is none for a kind whose description carries none, as an engine older than this screen describes its kinds', () => {
+        const { designFields: _fields, designChoices: _choices, designShownWhen: _shown, ...older } = designed();
+        const read = partKind(kindsOf(editorData({ partKinds: [older, designed()] })), 'item');
+
+        assert.deepEqual(names(designFieldsOf(itemOfDesign())), ['c', 'fs', 'ic', 'panel']);
+        assert.deepEqual(read === null ? null : designFieldsOf(read), []);
+    });
+
+    it('gives each field the values offered at its own place in the list, so two fields of one name keep their own', () => {
+        const record = designFieldsOf(itemOfDesign()).find((one) => one.name === 'ic');
+        const [k, icon, picture] = record?.fields ?? [];
+
+        assert.deepEqual(k?.choices.map((choice) => choice.value), ['icon']);
+        assert.deepEqual([icon?.type, icon?.choices.map((choice) => choice.value)], ['icon', ['star', 'bolt']]);
+        assert.deepEqual([picture?.type, picture?.choices], ['picture', []]);
+        assert.deepEqual(designFieldsOf(itemOfDesign()).find((one) => one.name === 'fs')?.choices.map((choice) => choice.value), ['12', '14']);
+    });
+
+    it('gives each field the conditions it is shown under, the places this screen knows and the field beside it', () => {
+        const design = designFieldsOf(itemOfDesign());
+        const [, icon, picture] = design.find((one) => one.name === 'ic')?.fields ?? [];
+
+        assert.deepEqual(icon?.shownWhen, [{ places: [], field: 'k', values: ['icon'] }]);
+        assert.deepEqual(picture?.shownWhen, [{ places: [], field: 'k', values: ['img'] }]);
+        assert.deepEqual(design.find((one) => one.name === 'panel')?.shownWhen, [
+            { places: ['top'], field: null, values: [] },
+            { places: [], field: 'sub', values: ['mega', 'tabs'] },
+        ]);
+        assert.deepEqual(design.find((one) => one.name === 'c')?.shownWhen, []);
+    });
+
+    it('refuses a condition that names a field place the list does not have, with the place of it', () => {
+        const broken = { ...designed(), designShownWhen: [{ at: 4, places: [], field: 5, values: [] }] };
+
+        assert.throws(
+            () => kindsOf(editorData({ partKinds: [broken] })),
+            (error: unknown) => isContractError(error) && error.path === place('partKinds', 0, 'designShownWhen', 0, 'field')
+        );
     });
 });

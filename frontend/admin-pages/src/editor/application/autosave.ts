@@ -10,12 +10,14 @@
  * - **A burst of changes is one save.** Each change starts the wait again, and the save goes out once the person has
  *   stopped for `SAVE_AFTER_MS`, carrying everything they did.
  * - **One save is on its way at a time.** A wait that comes due while a save is out sends nothing; the save that is
- *   out answers first, and the change made meanwhile is carried by the next one — which is why an accepted save
- *   that turns out to be behind the screen starts the wait again by itself.
+ *   out answers first, and the change made meanwhile is carried by the next one — which is why a save that turns out
+ *   to be behind the screen starts the wait again by itself, accepted, refused or failed.
  * - **The revision travels with the tree.** The save names the revision the draft was read at, and the revision an
  *   accepted save answers is the one the next save names, so a person saves all afternoon without reloading.
- * - **A refusal of the tree waits for the next change.** The engine will not read what is on the screen, so sending
- *   it again would be refused again; the person mends the part and that change saves.
+ * - **A save carries the whole draft.** The tree, the Design and the placement travel together, and a change of any of
+ *   them starts the wait; what an accepted save carried is what the screen counts as saved.
+ * - **A refusal waits for the next change.** The engine will not read what is on the screen — the tree, the Design
+ *   or the placement — so sending it again would be refused again; the person mends it and that change saves.
  * - **A person may ask for the save now.** The same save goes out at once instead of at the end of the wait, which
  *   is how a draft becomes one the shop has without waiting for it. A save already on its way is not doubled, and a
  *   draft the shop already has sends nothing.
@@ -26,7 +28,15 @@
  * The waiting and the clock are ports: a test moves time by hand, and nothing here reads the browser's.
  */
 import { isAnsweredRefusal, failureOf } from '@hryvinskyi/admin-ui';
-import { autosaveStopped, draftOf, unsaved, type EditorEvent, type EditorState } from './editor-state.ts';
+import {
+    autosaveStopped,
+    draftOf,
+    unsaved,
+    type DraftOnScreen,
+    type EditorEvent,
+    type EditorState,
+} from './editor-state.ts';
+import type { Tree } from '../domain/tree.ts';
 import type { DraftSaving, SaveAnswer } from './ports.ts';
 
 /** How long after the last change the draft is saved, in milliseconds. */
@@ -44,6 +54,7 @@ export interface Clock {
 }
 
 export interface AutosaveDeps {
+    readonly explicitOnly?: boolean;
     readonly saving: DraftSaving;
     readonly timers: Timers;
     readonly clock: Clock;
@@ -52,10 +63,15 @@ export interface AutosaveDeps {
     readonly state: () => EditorState;
     /** Told every fault of a save; an answered refusal is an outcome, not a fault. */
     readonly report: (error: unknown) => void;
+    /**
+     * Names the place of the menu the engine refused, as the person knows it: the path the engine names it by, read in
+     * the tree that was sent.
+     */
+    readonly whereIs: (path: string, tree: Tree) => string;
 }
 
 export interface Autosave {
-    /** The tree changed: save it once the person stops changing it. */
+    /** The tree, the Design or the placement changed: save the draft once the person stops changing it. */
     changed(): void;
     /** Save what is on the screen now, without waiting for the person to stop. */
     saveNow(): void;
@@ -75,46 +91,65 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
     };
 
     const wait = (): void => {
+        if (deps.explicitOnly || controller.signal.aborted) return;
         giveUpWait?.();
         giveUpWait = deps.timers.after(SAVE_AFTER_MS, () => {
             giveUpWait = null;
-            void send();
+            void send(false);
         });
     };
 
-    /** What the screen does with each answer, and whether the save that follows is due at once. */
-    const answers: { readonly [K in SaveAnswer['kind']]: (answer: SaveAnswer<K>, sentTree: number) => boolean } = {
-        saved: (answer, sentTree) => {
-            deps.dispatch({ type: 'saved', revision: answer.revision, savedTree: sentTree, at: deps.clock.now() });
-
-            return true;
+    /** What the screen does with each answer. */
+    const answers: {
+        readonly [K in SaveAnswer['kind']]: (answer: SaveAnswer<K>, sent: DraftOnScreen, asked: boolean) => void;
+    } = {
+        saved: (answer, sent, asked) => {
+            deps.dispatch({
+                type: 'saved',
+                revision: answer.revision,
+                savedTree: sent.tree.revision,
+                savedDesign: sent.design,
+                savedPlacement: sent.placement,
+                headers: answer.headers,
+                at: deps.clock.now(),
+                asked,
+            });
         },
-        refusedTree: (answer) => {
-            deps.dispatch({ type: 'saveRefusedTree', path: answer.path });
-
-            return false;
+        refusedTree: (answer, sent) => {
+            deps.dispatch({ type: 'saveRefusedTree', path: deps.whereIs(answer.path, sent.tree) });
+        },
+        refusedDesign: (answer) => {
+            deps.dispatch({ type: 'saveRefusedDesign', path: answer.path });
+        },
+        refusedPlacement: (answer) => {
+            deps.dispatch({ type: 'saveRefusedPlacement', path: answer.path });
         },
         stale: () => {
             deps.dispatch({ type: 'saveStale' });
-
-            return false;
         },
     };
 
-    const answered = <K extends SaveAnswer['kind']>(answer: SaveAnswer<K>, sentTree: number): boolean =>
-        answers[answer.kind](answer, sentTree);
+    const answered = <K extends SaveAnswer['kind']>(answer: SaveAnswer<K>, sent: DraftOnScreen, asked: boolean): void =>
+        answers[answer.kind](answer, sent, asked);
 
-    async function send(): Promise<void> {
+    /** Whether the person changed the menu while the save of `sent` was on its way, whatever became of that save. */
+    const changedSince = (sent: DraftOnScreen, now: DraftOnScreen): boolean => unsaved({
+        ...now, saved: sent.tree.revision, savedDesign: sent.design, savedPlacement: sent.placement,
+    });
+
+    /** Sends what is on the screen; `asked` says whether the person asked for this save rather than the wait. */
+    async function send(asked: boolean): Promise<void> {
         const draft = draftOf(deps.state());
         if (onItsWay || draft === null || autosaveStopped(draft) || !unsaved(draft)) {
             return;
         }
-        const sentTree = draft.tree.revision;
         onItsWay = true;
         deps.dispatch({ type: 'saveStarted' });
-        let again = false;
         try {
-            again = answered(await deps.saving.save(draft.tree, draft.revision, controller.signal), sentTree);
+            const content = { tree: draft.tree, design: draft.design, placement: draft.placement };
+            const answer = await deps.saving.save(content, draft.revision, controller.signal);
+            if (controller.signal.aborted) return;
+            answered(answer, draft, asked);
         } catch (error) {
             if (controller.signal.aborted) {
                 return;
@@ -127,7 +162,7 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
             onItsWay = false;
         }
         const after = draftOf(deps.state());
-        if (again && after !== null && !autosaveStopped(after) && unsaved(after)) {
+        if (after !== null && !autosaveStopped(after) && unsaved(after) && changedSince(draft, after)) {
             wait();
         }
     }
@@ -145,7 +180,7 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
             }
             giveUpWait?.();
             giveUpWait = null;
-            void send();
+            void send(true);
         },
         cancel(): void {
             giveUpWait?.();

@@ -33,11 +33,13 @@ export interface Notice {
 const LINK_TITLES = {
     cat: 'menus.import.link.cat',
     cms: 'menus.import.link.cms',
+    other: 'menus.import.link.other',
 } as const satisfies Readonly<Record<LinkKind, string>>;
 
 const LINK_PLACES = {
     cat: 'menus.import.where.cat',
     cms: 'menus.import.where.cms',
+    other: 'menus.import.where.other',
 } as const satisfies Readonly<Record<LinkKind, string>>;
 
 const CHOICES = {
@@ -46,7 +48,12 @@ const CHOICES = {
 } as const satisfies Readonly<Record<LinkChoice, string>>;
 
 const EFFECTS: { readonly [C in LinkEffectCode]: (effect: LinkEffect<C>, words: Translator) => string } = {
-    leaveOut: (_effect, words) => words.t('menus.import.effect.leaveOut'),
+    leaveOut: ({ rest, submenu, block }, words) => [
+        words.t('menus.import.effect.leaveOut'),
+        ...(rest.length === 0 ? [] : [words.t('menus.import.effect.rest', words.list(rest))]),
+        ...(submenu ? [words.t('menus.import.effect.submenu')] : []),
+        ...(block ? [words.t('menus.import.effect.block')] : []),
+    ].join(' '),
     keepAddress: (effect, words) => words.t('menus.import.effect.keepAddress', effect.address),
 };
 
@@ -70,7 +77,7 @@ const REFUSALS: { readonly [C in ImportRefusalCode]: (refusal: ImportRefusal<C>,
     }),
     invalid: (refusal, words) => ({
         title: words.t('menus.import.invalid.title'),
-        text: words.t('menus.import.invalid.text', refusal.path),
+        text: words.t('menus.import.invalid.text', refusal.reason, refusal.path),
     }),
 };
 

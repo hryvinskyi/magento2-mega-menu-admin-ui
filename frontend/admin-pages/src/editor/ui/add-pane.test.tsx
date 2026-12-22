@@ -5,9 +5,9 @@
  */
 
 /**
- * The pane a person adds to the menu with: the search over what the shop has, what each result says about itself,
- * and the three things no search of a shop can find — an address of one's own, a title that leads nowhere, and the
- * subcategories of a category.
+ * The pane a person adds to the menu with: what the shop has to link to, listed before anything is typed, the things
+ * of one's own that no list of the shop holds, and a search once words are typed. One press on a row adds it and
+ * leaves the pane.
  *
  * What the pane asks for is put through the menu's own model here, so each case shows the menu as it would stand
  * after the change rather than only the change that was asked for.
@@ -16,32 +16,41 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import { cleanup, fireEvent, screen, within } from '@testing-library/preact';
 import type { Logger } from '@hryvinskyi/admin-ui';
-import { editorWording } from '../../test/editor-document-fixtures.ts';
 import { editorDescriptions, storedTree, treeOf } from '../../test/editor-fixtures.ts';
-import { drawInPage } from '../../test/editor-harness.tsx';
+import { drawInPage, testPage } from '../../test/editor-harness.tsx';
 import { fakeTime, type FakeTime } from '../../test/fake-time.ts';
 import { SEARCH_AFTER_MS } from '../application/adding.ts';
-import type { FoundPage, FoundThing, ThingSearching } from '../application/ports.ts';
+import type { CatalogueListing, FoundPage, FoundThing, ThingSearching } from '../application/ports.ts';
 import { applyEdit, type TreeEdit } from '../application/tree-edits.ts';
+import type { Catalogue } from '../domain/catalogue-rows.ts';
 import type { StoredObject, StoredValue } from '../domain/stored-values.ts';
 import type { Part, Tree } from '../domain/tree.ts';
 import { AddPane } from './AddPane.tsx';
+import { CatalogueProvider } from './CatalogueProvider.tsx';
 
 afterEach(cleanup);
 
-const STORE_VIEW = 2;
+const { t, tn } = testPage().translator;
 
-/** A phrase as the tests word it, with the values it is given filled in. */
-const worded = (key: string, ...values: readonly (string | number)[]): string =>
-    values.reduce<string>((text, value, at) => text.replace(`%${String(at + 1)}`, String(value)), editorWording(key));
+const STORE_VIEW = 2;
 
 const CATEGORY: StoredObject = { k: 'cat', id: 12 };
 const PAGE: StoredObject = { k: 'cms', id: 'contact' };
 
+const catalogue: Catalogue = {
+    categories: [
+        { id: 12, parentId: 2, level: 1, name: 'Bags', products: 0, active: true, ownName: false, tabEligible: true, included: true },
+        { id: 13, parentId: 12, level: 2, name: 'Satchels', products: 20, active: true, ownName: false, tabEligible: true, included: true },
+        { id: 14, parentId: 2, level: 1, name: 'Hats', products: 3, active: false, ownName: false, tabEligible: false, included: true },
+    ],
+    pages: [{ identifier: 'contact', title: 'Contact us', active: true }],
+};
+
 const bags: FoundThing = { kind: 'cat', label: 'A category', reference: CATEGORY, name: 'Bags', path: 'Women' };
 const contact: FoundThing = { kind: 'cms', label: 'A page', reference: PAGE, name: 'Contact us', path: 'contact' };
 
-const item = (id: string, link: StoredValue = { k: 'none' }): StoredValue => ({ id, k: 'item', link, sub: 'none' });
+const item = (id: string, link: StoredValue = { k: 'none' }, sub = 'none', kids?: readonly StoredValue[]): StoredValue =>
+    (kids === undefined ? { id, k: 'item', link, sub } : { id, k: 'item', link, sub, kids });
 
 const bar = (...kids: readonly StoredValue[]): Tree => treeOf(storedTree(kids));
 
@@ -55,11 +64,16 @@ interface Drawn {
     readonly tree: Tree;
     readonly edits: TreeEdit[];
     readonly asked: Asked[];
+    /** The store views the catalogue was asked for. */
+    readonly listed: number[];
+    /** How many times the pane asked to be left. */
+    readonly lefts: () => number;
     readonly time: FakeTime;
     /** Types words into the search and lets the wait and the answer through. */
     search(words: string, answer?: FoundPage): Promise<void>;
-    /** Lets the answer of the search on its way reach the screen. */
-    answer(answer: FoundPage): Promise<void>;
+    answerSearch(answer: FoundPage): Promise<void>;
+    /** Answers the listing of the catalogue. */
+    listing(answer: Catalogue | Error): Promise<void>;
     /** The menu as it stands once the model has made the one change the pane asked for. */
     changed(): Tree;
 }
@@ -72,11 +86,20 @@ const settled = async (): Promise<void> => {
 
 const found = (things: readonly FoundThing[], more = false): FoundPage => ({ things, more });
 
-function draw(tree: Tree, into: string | null = null): Drawn {
+interface Options {
+    readonly into?: string | null;
+    /** Whether the shop can list its catalogue. */
+    readonly catalogued?: boolean;
+}
+
+function draw(tree: Tree, options: Options = {}): Drawn {
     const descriptions = editorDescriptions();
     const edits: TreeEdit[] = [];
     const asked: Asked[] = [];
+    const listed: number[] = [];
     const answers: ((page: FoundPage) => void)[] = [];
+    const listings: { resolve(answer: Catalogue): void; reject(error: Error): void }[] = [];
+    let left = 0;
     const searching: ThingSearching = {
         find: (words: string, storeId: number, page: number): Promise<FoundPage> => {
             asked.push({ words, storeId, page });
@@ -84,23 +107,32 @@ function draw(tree: Tree, into: string | null = null): Drawn {
             return new Promise<FoundPage>((resolve) => void answers.push(resolve));
         },
     };
+    const listing: CatalogueListing = {
+        of: (storeId: number): Promise<Catalogue> => {
+            listed.push(storeId);
+
+            return new Promise<Catalogue>((resolve, reject) => void listings.push({ resolve, reject }));
+        },
+    };
     const time = fakeTime();
     const logger: Logger = { error: (): void => undefined };
     drawInPage(
-        <AddPane
-            tree={tree}
-            descriptions={descriptions}
-            into={into}
-            storeId={STORE_VIEW}
-            searching={searching}
-            timers={time.timers}
-            onAdd={(edit) => void edits.push(edit)}
-            onBack={() => undefined}
-            logger={logger}
-        />
+        <CatalogueProvider listing={options.catalogued === false ? null : listing} storeId={STORE_VIEW} logger={logger}>
+            <AddPane
+                tree={tree}
+                descriptions={descriptions}
+                into={options.into ?? null}
+                storeId={STORE_VIEW}
+                searching={searching}
+                timers={time.timers}
+                onAdd={(edit) => void edits.push(edit)}
+                onBack={() => void (left += 1)}
+                logger={logger}
+            />
+        </CatalogueProvider>
     );
 
-    const answer = async (page: FoundPage): Promise<void> => {
+    const answerSearch = async (page: FoundPage): Promise<void> => {
         const next = answers.shift();
         assert.ok(next !== undefined, 'a search is on its way');
         next(page);
@@ -111,12 +143,24 @@ function draw(tree: Tree, into: string | null = null): Drawn {
         tree,
         edits,
         asked,
+        listed,
+        lefts: () => left,
         time,
-        answer,
+        answerSearch,
         async search(words: string, page: FoundPage = found([bags])): Promise<void> {
-            fireEvent.input(screen.getByRole('searchbox'), { target: { value: words } });
+            fireEvent.input(screen.getByRole('searchbox', { name: t('editor.add.search.label') }), { target: { value: words } });
             time.advance(SEARCH_AFTER_MS);
-            await answer(page);
+            await answerSearch(page);
+        },
+        async listing(answer: Catalogue | Error): Promise<void> {
+            const next = listings.shift();
+            assert.ok(next !== undefined, 'the catalogue is being listed');
+            if (answer instanceof Error) {
+                next.reject(answer);
+            } else {
+                next.resolve(answer);
+            }
+            await settled();
         },
         changed(): Tree {
             assert.ok(edits.length === 1, `one change was asked for, not ${String(edits.length)}`);
@@ -138,221 +182,277 @@ function lastInBar(tree: Tree): Part {
     return part;
 }
 
-const result = (name: string): HTMLElement => {
-    const heading = screen.getByText(name);
-    const row = heading.closest('li');
-    assert.ok(row !== null, `${name} is a result of the search`);
+const group = (key: string): HTMLElement => screen.getByRole('group', { name: t(key) });
 
-    return row;
-};
+/** The row that adds the thing called `label`; the rows of a list are told apart by what they add, not by what they say. */
+function row(label: string, among: HTMLElement | null = null): HTMLElement {
+    const found = (among === null ? screen : within(among)).getAllByRole('button')
+        .find((button) => button.querySelector('[data-row-label]')?.textContent === label);
+    assert.ok(found !== undefined, `a row adds ${label}`);
 
-describe('the search over what the shop has', () => {
-    it('asks for the words typed, in the store view the pane was given', async () => {
+    return found;
+}
+
+const rowsOf = (among: HTMLElement): readonly (string | null)[] =>
+    within(among).getAllByRole('button').map((button) => button.querySelector('[data-row-label]')?.textContent ?? null);
+
+describe('what the shop has, listed before anything is typed', () => {
+    it('is asked for in the store view the pane was given, and waited for', () => {
         const drawn = draw(bar(item('one')));
 
-        await drawn.search('bag');
-
-        assert.deepEqual(drawn.asked, [{ words: 'bag', storeId: STORE_VIEW, page: 1 }]);
+        assert.deepEqual(drawn.listed, [STORE_VIEW]);
+        assert.ok(screen.getByText(t('editor.add.catalogue.loading')));
     });
 
-    it('shows each thing with what it is and what tells it from another of the same name', async () => {
+    it('is every category by the way down to it, then every page, each under its own heading', async () => {
         const drawn = draw(bar(item('one')));
 
-        await drawn.search('bag', found([bags, contact]));
+        await drawn.listing(catalogue);
 
-        assert.ok(within(result('Bags')).getByText('A category'));
-        assert.ok(within(result('Bags')).getByText('Women'));
-        assert.ok(within(result('Contact us')).getByText('A page'));
+        assert.deepEqual(rowsOf(group('editor.add.group.categories')), ['Bags', 'Bags › Satchels', 'Hats']);
+        assert.deepEqual(rowsOf(group('editor.add.group.pages')), ['Contact us']);
     });
 
-    it('says nothing was found when the shop has nothing of that name', async () => {
-        const drawn = draw(bar(item('one')));
-
-        await drawn.search('bag', found([]));
-
-        assert.ok(screen.getByText(worded('editor.add.search.none')));
-    });
-
-    it('asks for the next page when more are offered, and keeps what is already shown', async () => {
-        const drawn = draw(bar(item('one')));
-        await drawn.search('bag', found([bags], true));
-
-        fireEvent.click(screen.getByRole('button', { name: worded('editor.add.search.more') }));
-        await drawn.answer(found([contact]));
-
-        assert.deepEqual(drawn.asked.map((one) => one.page), [1, 2]);
-        assert.ok(screen.getByText('Bags'));
-        assert.ok(screen.getByText('Contact us'));
-    });
-});
-
-describe('a thing the menu already leads to', () => {
-    it('says so in the result', async () => {
+    it('says how many products a category lists, that the bar already leads to it, or that it is switched off', async () => {
         const drawn = draw(bar(item('one', CATEGORY)));
 
-        await drawn.search('bag', found([bags, contact]));
+        await drawn.listing(catalogue);
 
-        assert.ok(within(result('Bags')).getByText(worded('editor.add.inMenu')));
-        assert.ok(within(result('Contact us')).queryByText(worded('editor.add.inMenu')) === null);
+        const categories = group('editor.add.group.categories');
+        assert.ok(within(row('Bags', categories)).getByText(t('editor.add.tag.inBar')));
+        assert.ok(within(row('Bags › Satchels', categories)).getByText(tn('editor.form.reference.products', 20)));
+        assert.ok(within(row('Hats', categories)).getByText(t('editor.add.tag.off')));
+    });
+
+    it('says how many products a category of the bar lists when it is added under a part, where the bar is not asked', async () => {
+        const drawn = draw(bar(item('one', CATEGORY), item('two', { k: 'none' }, 'drop', [])), { into: 'two' });
+
+        await drawn.listing(catalogue);
+
+        assert.ok(within(row('Bags', group('editor.add.group.categories'))).getByText(tn('editor.form.reference.products', 0)));
+    });
+
+    it('names a page by its address under the shop', async () => {
+        const drawn = draw(bar(item('one')));
+
+        await drawn.listing(catalogue);
+
+        assert.ok(within(row('Contact us', group('editor.add.group.pages'))).getByText('/contact'));
+    });
+
+    it('says it could not be listed, and leaves what no list holds to be added', async () => {
+        const drawn = draw(bar(item('one')));
+
+        await drawn.listing(new Error('down'));
+
+        assert.ok(screen.getByText(t('editor.add.catalogue.failed')));
+        assert.ok(group('editor.add.group.own'));
+    });
+
+    it('is not asked for where the shop cannot list it, and then offers only what no list holds', () => {
+        const drawn = draw(bar(item('one')), { catalogued: false });
+
+        assert.deepEqual(drawn.listed, []);
+        assert.ok(group('editor.add.group.own'));
+        assert.equal(screen.queryByText(t('editor.add.catalogue.loading')), null);
     });
 });
 
-describe('adding a thing the search found', () => {
-    const cases: readonly { readonly name: string; readonly thing: FoundThing; readonly reference: StoredObject }[] = [
-        { name: 'a category', thing: bags, reference: CATEGORY },
-        { name: 'a page of the shop', thing: contact, reference: PAGE },
+describe('adding a category or a page from the list', () => {
+    const cases: readonly { readonly name: string; readonly row: string; readonly reference: StoredObject }[] = [
+        { name: 'a category', row: 'Bags › Satchels', reference: { k: 'cat', id: 13 } },
+        { name: 'a page of the shop', row: 'Contact us', reference: PAGE },
     ];
 
     for (const one of cases) {
-        it(`puts an item linking to ${one.name} last in the bar`, async () => {
+        it(`puts an item linking to ${one.name} last in the bar and leaves the pane`, async () => {
             const drawn = draw(bar(item('one'), item('two')));
-            await drawn.search('any', found([one.thing]));
+            await drawn.listing(catalogue);
 
-            fireEvent.click(within(result(one.thing.name)).getByRole('button', {
-                name: worded('editor.add.way', 'item'),
-            }));
+            fireEvent.click(row(one.row));
 
             const last = lastInBar(drawn.changed());
             assert.ok(last.kind === 'item');
             assert.deepEqual(last.values['link'], one.reference);
             assert.ok(drawn.changed().parts.length === 3);
+            assert.equal(drawn.lefts(), 1, 'one press added it and left the pane');
         });
     }
 
-    it('puts a category group over the category when that is the way chosen', async () => {
-        const drawn = draw(bar(item('one')));
-        await drawn.search('bag', found([bags]));
+    it('adds into the part the pane was opened on, which holds it, rather than at the end of the bar', async () => {
+        const drawn = draw(bar(item('one', { k: 'none' }, 'drop', [])), { into: 'one' });
+        await drawn.listing(catalogue);
 
-        fireEvent.click(within(result('Bags')).getByRole('button', { name: worded('editor.add.way', 'cats') }));
-
-        const last = lastInBar(drawn.changed());
-        assert.ok(last.kind === 'cats');
-        assert.deepEqual(last.values['root'], CATEGORY);
-    });
-
-    it('offers no way the menu would refuse', async () => {
-        const drawn = draw(bar(item('one')));
-
-        await drawn.search('bag', found([contact]));
-
-        assert.deepEqual(
-            within(result('Contact us')).getAllByRole('button').map((button) => button.textContent),
-            [worded('editor.add.way', 'item')]
-        );
-    });
-});
-
-describe('the part the pane adds into', () => {
-    /** A bar of one item opening a panel of one column, which holds nothing yet. */
-    const withPanel = (): Tree => treeOf(storedTree([{
-        id: 'one',
-        k: 'item',
-        link: { k: 'none' },
-        sub: 'mega',
-        kids: [{ id: 'col', k: 'col', w: 12, kids: [] }],
-    }]));
-
-    it('is said in the head of the pane', () => {
-        draw(withPanel(), 'col');
-
-        assert.ok(screen.getByRole('heading', { name: worded('editor.add.under', 'col') }));
-    });
-
-    it('is the bar when the pane adds into no part of the menu', () => {
-        draw(bar(item('one')));
-
-        assert.ok(screen.getByRole('heading', { name: worded('editor.add.title') }));
-    });
-
-    it('is offered only the kinds that stand inside it, and holds what is added', async () => {
-        const drawn = draw(withPanel(), 'col');
-        await drawn.search('bag', found([bags]));
-
-        assert.deepEqual(
-            within(result('Bags')).getAllByRole('button').map((button) => button.textContent),
-            [worded('editor.add.way', 'cats')],
-            'a group of subcategories stands in a column; an item of the bar does not'
-        );
-        fireEvent.click(within(result('Bags')).getByRole('button', { name: worded('editor.add.way', 'cats') }));
+        fireEvent.click(row('Bags › Satchels'));
 
         const changed = drawn.changed();
-        const column = changed.parts[0]?.children[0];
-        assert.ok(column !== undefined && column.id === 'col', 'the column is where it was');
-        assert.deepEqual(column.children.map((one) => one.kind), ['cats'], 'and the group stands inside it');
         assert.equal(changed.parts.length, 1, 'nothing was put at the end of the bar');
-    });
-
-    it('holds the kinds that stand inside it and lead nowhere of the shop, each added as it is pressed', () => {
-        const drawn = draw(withPanel(), 'col');
-
-        const own = screen.getByRole('group', { name: worded('editor.add.kinds.title') });
-        assert.deepEqual(
-            within(own).getAllByRole('button').map((button) => button.textContent),
-            [worded('editor.add.kinds.add', 'links')],
-            'a block of links leads nowhere, so nothing is searched for to add one; a group leads by a category'
-        );
-        fireEvent.click(within(own).getByRole('button', { name: worded('editor.add.kinds.add', 'links') }));
-
-        const column = drawn.changed().parts[0]?.children[0];
-        assert.deepEqual(column?.children.map((one) => one.kind), ['links'], 'and it stands inside the column');
-    });
-
-    it('holds no such kinds where everything that stands inside it leads by something of the shop', () => {
-        draw(bar(item('one')));
-
-        assert.ok(screen.queryByRole('group', { name: worded('editor.add.kinds.title') }) === null);
-    });
-
-    it('offers nothing for a thing nothing inside it accepts, rather than a place elsewhere in the menu', async () => {
-        const drawn = draw(withPanel(), 'col');
-
-        await drawn.search('contact', found([contact]));
-
-        assert.ok(within(result('Contact us')).getByText(worded('editor.add.nowhere')));
-        assert.equal(within(result('Contact us')).queryAllByRole('button').length, 0, 'and no way to add it');
+        assert.deepEqual(changed.parts[0]?.children.map((one) => one.kind), ['item']);
     });
 });
 
-describe('what no search can find', () => {
-    /** Types a title and the fields of the kind of reference chosen by hand, then adds it. */
-    const byHand = (kind: string, fields: Readonly<Record<string, string>> = {}, title = 'Our sale'): void => {
-        const form = screen.getByRole('group', { name: worded('editor.add.own.title') });
-        fireEvent.input(within(form).getByLabelText('t'), { target: { value: title } });
-        fireEvent.change(within(form).getByLabelText('link'), { target: { value: kind } });
-        for (const [name, value] of Object.entries(fields)) {
-            fireEvent.input(within(form).getByLabelText(name), { target: { value } });
-        }
-        fireEvent.click(within(form).getByRole('button', { name: worded('editor.add.own.add') }));
-    };
-
-    it('holds an address of one\'s own, which becomes an item with that title', () => {
+describe('what no list of the shop holds', () => {
+    it('is an address, a title that leads nowhere and a group of subcategories, each with what it is', async () => {
         const drawn = draw(bar(item('one')));
+        await drawn.listing(catalogue);
 
-        byHand('url', { u: '/sale' });
+        const own = group('editor.add.group.own');
+        assert.deepEqual(rowsOf(own), [t('editor.add.row.address'), t('editor.add.row.title'), t('editor.add.row.group')]);
+        assert.ok(within(own).getByText(t('editor.add.row.address.about')));
+        assert.ok(within(own).getByText(t('editor.add.row.title.about')));
+        assert.ok(within(own).getByText(t('editor.add.row.group.about')));
+    });
+
+    it('adds an address as an item with the start of one to finish, titled so it can be told from another', () => {
+        const drawn = draw(bar(item('one')), { catalogued: false });
+
+        fireEvent.click(row(t('editor.add.row.address')));
 
         const last = lastInBar(drawn.changed());
         assert.ok(last.kind === 'item');
-        assert.deepEqual(last.values['link'], { k: 'url', u: '/sale' });
-        assert.deepEqual(last.values['t'], { '*': 'Our sale' });
+        assert.deepEqual(last.values['link'], { k: 'url', u: 'https://' });
+        assert.deepEqual(last.values['t'], { '*': t('editor.add.row.address.start') });
+        assert.equal(drawn.lefts(), 1);
     });
 
-    it('holds a title that leads nowhere, which becomes an item with no link', () => {
-        const drawn = draw(bar(item('one')));
+    it('adds a title that leads nowhere as an item that opens a dropdown', () => {
+        const drawn = draw(bar(item('one')), { catalogued: false });
 
-        byHand('none', {}, 'Shop');
+        fireEvent.click(row(t('editor.add.row.title')));
 
         const last = lastInBar(drawn.changed());
         assert.ok(last.kind === 'item');
         assert.deepEqual(last.values['link'], { k: 'none' });
-        assert.deepEqual(last.values['t'], { '*': 'Shop' });
+        assert.deepEqual(last.values['t'], { '*': t('editor.add.row.title.start') });
+        assert.equal(last.values['sub'], 'drop');
     });
 
-    it('is not offered until everything it needs is filled in', () => {
-        draw(bar(item('one')));
-        const form = screen.getByRole('group', { name: worded('editor.add.own.title') });
+    it('adds a group of subcategories over the top of the catalogue', () => {
+        const drawn = draw(bar(item('one')), { catalogued: false });
 
-        fireEvent.change(within(form).getByLabelText('link'), { target: { value: 'url' } });
+        fireEvent.click(row(t('editor.add.row.group')));
 
-        assert.ok(within(form).getByRole('button', { name: worded('editor.add.own.add') }).hasAttribute('disabled'));
+        assert.equal(lastInBar(drawn.changed()).kind, 'cats');
+    });
+
+    it('is not offered a title that leads nowhere under another item, where it would open nothing', () => {
+        draw(bar(item('one', { k: 'none' }, 'drop', [])), { into: 'one', catalogued: false });
+
+        assert.deepEqual(rowsOf(group('editor.add.group.own')), [t('editor.add.row.address'), t('editor.add.row.group')]);
+    });
+});
+
+describe('the search over what the shop has', () => {
+    const type = (words: string): void => {
+        fireEvent.input(screen.getByRole('searchbox', { name: t('editor.add.search.label') }), { target: { value: words } });
+    };
+
+    it('leaves the categories and the pages under their headings, those whose name or way down holds the words', async () => {
+        const drawn = draw(bar(item('one')));
+        await drawn.listing(catalogue);
+
+        type(' bAGS ');
+
+        const categories = group('editor.add.group.categories');
+        assert.deepEqual(rowsOf(categories), ['Bags', 'Bags › Satchels']);
+        assert.ok(within(row('Bags › Satchels', categories)).getByText(tn('editor.form.reference.products', 20)));
+        assert.equal(screen.queryByRole('group', { name: t('editor.add.group.pages') }), null);
+        assert.equal(screen.queryByRole('group', { name: t('editor.add.group.own') }), null);
+
+        type('contact');
+
+        assert.ok(within(row('Contact us', group('editor.add.group.pages'))).getByText('/contact'));
+        assert.equal(screen.queryByRole('group', { name: t('editor.add.group.categories') }), null);
+        assert.equal(screen.queryByText(t('editor.add.search.searching')), null, 'what is listed is not waited for');
+    });
+
+    it('adds under them only what the lists cannot hold, a thing of another kind the shop found', async () => {
+        const brand: FoundThing = { kind: 'brand', label: 'A brand', reference: { k: 'brand', id: 4 }, name: 'Bagsmith', path: 'Makers' };
+        const drawn = draw(bar(item('one')));
+        await drawn.listing(catalogue);
+
+        await drawn.search('bag', found([bags, brand]));
+
+        assert.deepEqual(rowsOf(group('editor.add.group.categories')), ['Bags', 'Bags › Satchels']);
+        assert.deepEqual(rowsOf(screen.getByRole('group', { name: 'A brand' })), ['Bagsmith']);
+        assert.ok(within(row('Bagsmith')).getByText('Makers'));
+    });
+
+    it('puts what the shop found under the same headings where the shop cannot list its catalogue', async () => {
+        const drawn = draw(bar(item('one')), { catalogued: false });
+
+        await drawn.search('a', found([bags, contact]));
+
+        assert.ok(within(row('Bags', group('editor.add.group.categories'))).getByText('Women'));
+        assert.ok(within(row('Contact us', group('editor.add.group.pages'))).getByText('contact'));
+    });
+
+    it('says nothing is called what was typed once neither the lists nor the shop have anything of that name', async () => {
+        const drawn = draw(bar(item('one')));
+        await drawn.listing(catalogue);
+
+        type('zzz');
+        assert.equal(screen.queryByText(t('editor.add.none', 'zzz')), null, 'the shop has not answered yet');
+        await drawn.search('zzz', found([]));
+
+        assert.ok(screen.getByText(t('editor.add.none', 'zzz')));
+    });
+
+    it('asks for the next page when more are offered, and keeps what is already shown', async () => {
+        const drawn = draw(bar(item('one')), { catalogued: false });
+        await drawn.search('bag', found([bags], true));
+
+        fireEvent.click(screen.getByRole('button', { name: t('editor.add.search.more') }));
+        await drawn.answerSearch(found([contact]));
+
+        assert.deepEqual(drawn.asked.map((one) => [one.words, one.storeId, one.page]), [['bag', STORE_VIEW, 1], ['bag', STORE_VIEW, 2]]);
+        assert.ok(row('Bags'));
+        assert.ok(row('Contact us'));
+    });
+
+    it('shows nothing found for the words before the ones that are typed now', async () => {
+        const drawn = draw(bar(item('one')), { catalogued: false });
+        const typed = (words: string) =>
+            fireEvent.input(screen.getByRole('searchbox', { name: t('editor.add.search.label') }), { target: { value: words } });
+        typed('bag');
+        drawn.time.advance(SEARCH_AFTER_MS);
+        typed('contact');
+        await drawn.answerSearch(found([bags]));
+
+        assert.equal(screen.queryByText('Bags'), null);
+        drawn.time.advance(SEARCH_AFTER_MS);
+        await drawn.answerSearch(found([contact]));
+        assert.ok(row('Contact us'));
+    });
+
+    it('says in a row that the bar already leads to the thing', async () => {
+        const drawn = draw(bar(item('one', CATEGORY)), { catalogued: false });
+
+        await drawn.search('bag', found([bags, contact]));
+
+        assert.ok(within(row('Bags')).getByText(t('editor.add.tag.inBar')));
+        assert.equal(within(row('Contact us')).queryByText(t('editor.add.tag.inBar')), null);
+    });
+
+    it('adds a thing it found as one item and leaves the pane', async () => {
+        const drawn = draw(bar(item('one')), { catalogued: false });
+        await drawn.search('any', found([contact]));
+
+        fireEvent.click(row('Contact us'));
+
+        const last = lastInBar(drawn.changed());
+        assert.ok(last.kind === 'item');
+        assert.deepEqual(last.values['link'], PAGE);
+        assert.equal(drawn.lefts(), 1);
+    });
+
+    it('shows a thing nothing the pane adds into accepts as a row nobody can press', async () => {
+        const nothing: FoundThing = { kind: 'zzz', label: 'Odd', reference: { k: 'zzz' }, name: 'Odd one', path: '' };
+        const drawn = draw(bar(item('one')), { catalogued: false });
+
+        await drawn.search('odd', found([nothing]));
+
+        assert.ok(row('Odd one').hasAttribute('disabled'));
+        assert.ok(within(row('Odd one')).getByText(t('editor.add.nowhere')));
     });
 });

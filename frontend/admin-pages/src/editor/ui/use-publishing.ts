@@ -14,17 +14,20 @@
  */
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { createLatestRequest, type Logger } from '@hryvinskyi/admin-ui';
-import type { Clock } from '../application/autosave.ts';
-import type { MenuPublishing } from '../application/ports.ts';
+import type { WordedMoment } from '../domain/menu-versions.ts';
+import type { MenuPublishing, PublishInput } from '../application/ports.ts';
 import { publishDraft, type PublishStanding } from '../application/publishing.ts';
 
 const UNPUBLISHED = 'The menu could not be published.';
 
-/** What the publishing reaches: the endpoint an admin who may publish holds, and the clock. */
+/** What the publishing reaches: the endpoint an admin who may publish holds, and the draft it would publish. */
 export interface PublishingPorts {
     /** Null when this admin's role may not publish. */
     readonly publishing: MenuPublishing | null;
-    readonly clock: Clock;
+    readonly revision: number | null;
+    readonly stale: () => void;
+    /** Told the revision that is sent, as it is sent. */
+    readonly sent: (revision: number) => void;
 }
 
 export interface Publishing {
@@ -35,14 +38,21 @@ export interface Publishing {
     readonly ask: (() => void) | null;
     /** Closes it, publishing nothing. */
     readonly leave: () => void;
-    /** Publishes the stored draft and closes the drawer, which says where it stands. */
-    readonly publish: () => void;
+    /**
+     * Publishes the stored draft and closes the drawer, which says where it stands; `wentLive` is told once it is
+     * live and since when, and `scheduled` when it goes live at a set time.
+     */
+    readonly publish: (
+        chosen: Omit<PublishInput, 'revision'>,
+        wentLive: (since: WordedMoment) => void,
+        scheduled: (at: WordedMoment) => void
+    ) => void;
 }
 
 export function usePublishing(ports: PublishingPorts, logger: Logger): Publishing {
-    const { publishing, clock } = ports;
+    const { publishing, revision, stale, sent } = ports;
     const [standing, stand] = useState<PublishStanding>({ kind: 'fresh' });
-    const [asking, setAsking] = useState(false);
+    const [reviewed, review] = useState<number | null>(null);
     const request = useMemo(
         () => createLatestRequest((error: unknown): void => logger.error(UNPUBLISHED, error)),
         [logger]
@@ -51,14 +61,16 @@ export function usePublishing(ports: PublishingPorts, logger: Logger): Publishin
 
     return useMemo((): Publishing => ({
         standing,
-        asking: asking && publishing !== null,
-        ask: publishing === null ? null : (): void => setAsking(true),
-        leave: (): void => setAsking(false),
-        publish: (): void => {
-            setAsking(false);
-            if (publishing !== null) {
-                void publishDraft({ publishing, request, now: (): number => clock.now(), stand });
+        asking: reviewed !== null && reviewed === revision && publishing !== null,
+        ask: publishing === null ? null : (): void => review(revision),
+        leave: (): void => review(null),
+        publish: (chosen, wentLive, scheduled): void => {
+            review(null);
+            if (publishing && reviewed !== null && reviewed === revision) {
+                void publishDraft({
+                    publishing, input: { ...chosen, revision: reviewed }, stale, sent, request, stand, wentLive, scheduled,
+                });
             }
         },
-    }), [standing, asking, publishing, request, clock]);
+    }), [standing, reviewed, revision, stale, sent, publishing, request]);
 }

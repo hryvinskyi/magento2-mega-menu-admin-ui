@@ -210,3 +210,6 @@
 "Developer","Arendaja"
 "Log Publishing and Switching","Avaldamise ja vahetuse logimine"
 "Writes each publish and each scheduled switch to var/log/mega_menu.log, with the cache tags it cleared.","Kirjutab iga avaldamise ja iga ajastatud vahetuse faili var/log/mega_menu.log koos puhastatud vahemälusiltidega."
+"Checks","Kontrollid"
+"Check Addresses Outside the Shop","Kontrolli poest väljaspool olevaid aadresse"
+"Once a night, the server asks each address outside the shop that a menu links to whether it still answers, and the editor’s Checks show what it found. With No, no address is asked, and the Checks say the addresses are not checked.","Kord öö jooksul küsib server igalt poest väljaspool olevalt aadressilt, millele menüü viitab, kas see veel vastab, ja redaktori Kontrollid näitavad, mida ta leidis. Valikuga Ei ühtki aadressi ei küsita ja Kontrollid ütlevad, et aadresse ei kontrollita."

@@ -1,0 +1,111 @@
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+/* The admin's desktop minimum would push the row controls outside a narrow window. */
+body:has([data-role='mega-menu-menus']) {
+    min-width: 0;
+}
+
+/* The header's own action begins with its glyph, so it needs no more room there than at its end. */
+[data-role='mega-menu-menus'] .hui-page__actions .hui-button--primary {
+    padding: 8px 14px;
+}
+
+/* The shop with no menu says more than a list that failed: it gets a wider text and more air. */
+.mega-menu-menus__state .hui-cardstate__text {
+    max-width: 420px;
+}
+
+.mega-menu-menus__state .hui-cardstate[data-tone='neutral'] {
+    padding-top: 52px;
+}
+
+.mega-menu-menus__state .hui-cardstate[data-tone='neutral'] .hui-cardstate__text {
+    max-width: 460px;
+}
+
+/* What the checks of a draft found: the plain badge, its glyph in the warning ink. */
+.mega-menu-menus__title .hui-badge--neutral .hui-icon {
+    color: var(--hui-warn);
+}
+
+/* The side column's panels are smaller than the card of menus, and so are the glyphs of their buttons. */
+[data-role='mega-menu-menus'] .hui-panel .hui-button--secondary .hui-icon {
+    width: 16px;
+    height: 16px;
+}
+
+.mega-menu-menus__inline .hui-button--link {
+    font-size: 13px;
+}
+
+/* A drawer asks several questions one under another, so the answers to each stand closer than on a page. */
+[data-role='mega-menu-menus'] .hui-radios--cards {
+    gap: 6px;
+}
+
+[data-role='mega-menu-menus'] .hui-radios--cards .hui-radio {
+    padding: 9px 12px;
+}
+
+.mega-menu-menus__panel .hui-panel__body > a {
+    align-self: stretch;
+    justify-content: flex-start;
+    padding: 13px 18px 14px;
+    border-top: 1px solid var(--hui-line-faint);
+    font-size: 13px;
+}
+
+.mega-menu-menus__view .mega-menu-menus__view-menu {
+    max-width: 20ch;
+    text-align: right;
+}
+
+.mega-menu-menus__view,
+.mega-menu-menus__name,
+.mega-menu-menus__store {
+    overflow-wrap: anywhere;
+}
+
+.mega-menu-menus__title .hui-badge {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+/* The name's link lies over the row's words; a badge with a hint stands above it, so the pointer finds the hint. */
+.mega-menu-menus__title .hui-badge[title] {
+    position: relative;
+    z-index: 1;
+}
+
+@media (max-width: 640px) {
+    .mega-menu-menus__item .mega-menu-menus__row {
+        flex-wrap: wrap;
+    }
+
+    .mega-menu-menus__row .mega-menu-menus__lead {
+        flex-basis: 100%;
+        padding: 14px 14px 8px;
+    }
+
+    .mega-menu-menus__row .mega-menu-menus__actions {
+        padding: 0 14px 14px 64px;
+    }
+
+    .mega-menu-menus__item .mega-menu-menus__inline {
+        padding: 0 14px 14px;
+    }
+
+    .mega-menu-menus__stores .mega-menu-menus__store {
+        grid-template-columns: 20px minmax(0, 1fr);
+        row-gap: 2px;
+    }
+
+    .mega-menu-menus__store-note {
+        grid-column: 2;
+    }
+}

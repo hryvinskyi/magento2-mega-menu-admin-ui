@@ -210,3 +210,6 @@
 "Developer","Προγραμματιστής"
 "Log Publishing and Switching","Καταγραφή δημοσίευσης και εναλλαγής"
 "Writes each publish and each scheduled switch to var/log/mega_menu.log, with the cache tags it cleared.","Γράφει κάθε δημοσίευση και κάθε προγραμματισμένη εναλλαγή στο var/log/mega_menu.log, με τις ετικέτες cache που καθάρισε."
+"Checks","Έλεγχοι"
+"Check Addresses Outside the Shop","Έλεγχος διευθύνσεων εκτός καταστήματος"
+"Once a night, the server asks each address outside the shop that a menu links to whether it still answers, and the editor’s Checks show what it found. With No, no address is asked, and the Checks say the addresses are not checked.","Μία φορά κάθε νύχτα, ο διακομιστής ρωτά κάθε διεύθυνση εκτός του καταστήματος στην οποία οδηγεί ένα μενού αν απαντά ακόμη, και οι Έλεγχοι του επεξεργαστή δείχνουν τι βρήκε. Με Όχι, καμία διεύθυνση δεν ερωτάται και οι Έλεγχοι αναφέρουν ότι οι διευθύνσεις δεν ελέγχονται."

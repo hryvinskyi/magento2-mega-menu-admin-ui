@@ -14,25 +14,19 @@
  * the field's own description. The engine checks every one of them again when the draft is saved.
  */
 import { phrase, type Phrase } from '@hryvinskyi/admin-ui';
+import { hexColour } from './hex.ts';
 import { referenceKind, type Descriptions, type FieldDescription, type FieldType } from './kind-descriptions.ts';
+import { shownPictureOf } from './shown-picture.ts';
 import { REFERENCE_KIND_FIELD, type StoredObject, type StoredValue } from './stored-values.ts';
 
 /** The store view code a title is kept under for every store view that has none of its own. */
 export const DEFAULT_STORE_VIEW = '*';
 
-const STORE_VIEW_CODE = /^[a-z][a-z0-9_]*$/i;
 const WHOLE_NUMBER = /^-?\d+$/;
 
 /** Whether a stored value is an object of fields. */
 export const isObject = (value: StoredValue | undefined): value is StoredObject =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/** Whether `code` is a store view code a title may be kept under. */
-export const isStoreViewCode = (code: string): boolean => STORE_VIEW_CODE.test(code);
-
-/** The store views that hold a title, in the order the part keeps them. */
-export const titleCodes = (value: StoredValue | undefined): readonly string[] =>
-    (isObject(value) ? Object.entries(value).filter(([, text]) => typeof text === 'string').map(([code]) => code) : []);
 
 /** The title kept for one store view; empty when it has none. */
 export function titleOf(value: StoredValue | undefined, code: string): string {
@@ -122,6 +116,11 @@ const wholeByType: { readonly [T in FieldType]: Whole } = {
     record: (descriptions, field, value) => isObject(value) && wholeFields(descriptions, field.fields, value),
     records: (descriptions, field, value) =>
         Array.isArray(value) && value.every((entry) => isObject(entry) && wholeFields(descriptions, field.fields, entry)),
+    colour: (_descriptions, _field, value) => typeof value === 'string' && hexColour(value) !== null,
+    icon: (_descriptions, field, value) =>
+        typeof value === 'string' && (field.choices.length === 0 || field.choices.some((choice) => choice.value === value)),
+    picture: (_descriptions, _field, value) => typeof value === 'string' && value !== '',
+    shownPicture: (_descriptions, _field, value) => shownPictureOf(value) !== null,
 };
 
 /**

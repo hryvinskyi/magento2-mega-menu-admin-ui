@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenuAdminUi\Model\Settings;
 
+use Hryvinskyi\AdminUi\Api\Page\StoreViewListInterface;
 use Hryvinskyi\MegaMenuApi\Api\Config\MenuSwitchInterface;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Store\Model\ScopeInterface;
@@ -16,9 +17,7 @@ use Magento\Store\Model\ScopeInterface;
 /**
  * The reminder at the top of the module's settings page that the module is switched off in the scope shown
  *
- * "Enabled" is set for the shop and for each website. At the default scope the reminder speaks of every store view;
- * at a website's scope, and at a store view's (whose "Enabled" is its website's), of the store views of that
- * website. Any other section's page holds no reminder.
+ * A website can override the default. Only report that every store view is off when none of them is enabled.
  */
 class SwitchedOffReminder
 {
@@ -26,9 +25,12 @@ class SwitchedOffReminder
 
     /**
      * @param ScopeConfigInterface $config
+     * @param StoreViewListInterface $stores
      */
-    public function __construct(private readonly ScopeConfigInterface $config)
-    {
+    public function __construct(
+        private readonly ScopeConfigInterface $config,
+        private readonly StoreViewListInterface $stores
+    ) {
     }
 
     /**
@@ -51,13 +53,21 @@ class SwitchedOffReminder
             return $this->unlessEnabled(ScopeInterface::SCOPE_WEBSITES, $websiteId, $this->ofTheWebsite());
         }
 
-        return $this->unlessEnabled(
-            ScopeConfigInterface::SCOPE_TYPE_DEFAULT,
-            null,
-            (string) __(
-                'Mega Menu is switched off. Every store view shows its theme’s own menu; the menus, their versions '
-                . 'and their schedules are kept.'
-            )
+        if ($this->config->isSetFlag(MenuSwitchInterface::XML_PATH_ENABLED)) {
+            return null;
+        }
+        foreach ($this->stores->all() as $store) {
+            $id = $store['id'];
+            if ($this->config->isSetFlag(MenuSwitchInterface::XML_PATH_ENABLED, ScopeInterface::SCOPE_STORES, $id)) {
+                return (string)__(
+                    'Mega Menu is switched off by default. Websites that enable it still show their menus.'
+                );
+            }
+        }
+
+        return (string)__(
+            'Mega Menu is switched off. Every store view shows its theme’s own menu; the menus, their versions '
+            . 'and their schedules are kept.'
         );
     }
 

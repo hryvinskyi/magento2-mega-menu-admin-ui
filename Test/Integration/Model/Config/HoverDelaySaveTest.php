@@ -36,7 +36,7 @@ class HoverDelaySaveTest extends TestCase
             $this->save('0.15s');
             self::fail('The delay was accepted.');
         } catch (LocalizedException $e) {
-            self::assertSame('Enter a whole number of milliseconds from 0 to 1000.', $e->getMessage());
+            self::assertSame('Hover Opens After: Enter a whole number of milliseconds from 0 to 1000.', $e->getMessage());
         }
 
         self::assertSame('200', $this->stored());

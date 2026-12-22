@@ -11,9 +11,12 @@ namespace Hryvinskyi\MegaMenuAdminUi\Test\Integration\Controller\Adminhtml\Edito
 
 use Hryvinskyi\MegaMenuAdminUi\Model\Admin\AdminResources;
 use Hryvinskyi\MegaMenuAdminUi\Test\Integration\Fixture\AsksAsTheMenusPage;
+use Hryvinskyi\MegaMenuAdminUi\Test\Integration\Fixture\MenuCampaigns;
 use Hryvinskyi\MegaMenuAdminUi\Test\Integration\Fixture\ShopMenus;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenEntryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Version\MenuVersionsInterface;
+use Hryvinskyi\MegaMenuApi\Api\Version\PublishingScheduleInterface;
 use Hryvinskyi\MegaMenuApi\Api\WrittenMenuLookupInterface;
 use Magento\Framework\App\Request\Http as HttpRequest;
 use Magento\TestFramework\Fixture\AppArea;
@@ -29,7 +32,9 @@ use Magento\TestFramework\TestCase\AbstractBackendController;
  * The session's form key is the only thing standing between a page on another site and a menu of this shop going
  * live, so a request that cannot name it changes nothing at all — it is sent once a draft differs from what is live,
  * which is when ignoring it would be seen. A second publish of a draft that is already live comes back as the
- * engine's own refusal rather than as a failure, which is the whole chain from the engine to the wire.
+ * engine's own refusal rather than as a failure, which is the whole chain from the engine to the wire. A publish
+ * given a time of the shop waits for the instant the shop's clocks show it, and one given a time that has passed is
+ * refused with that reason.
  *
  * What publishing itself does to the stored versions and the headers of store views is the engine's own, proven
  * over the real tables where it lives; here it is the way in that is read.
@@ -42,6 +47,7 @@ class EditorPublishTest extends AbstractBackendController
     private const PUBLISH = 'backend/hryvinskyi_mega_menu/editor/publish';
     private const DEFAULT_STORE_VIEW = 1;
     private const ALREADY_LIVE = 422;
+    private const REFUSED = 422;
 
     /**
      * @var string
@@ -78,16 +84,16 @@ class EditorPublishTest extends AbstractBackendController
         ShopMenus::draft($menu->getId(), ['Bags' => []]);
         $address = self::PUBLISH . '/id/' . $menu->getId();
 
-        $answer = $this->post($address, []);
+        $answer = $this->post($address, ['revision' => $this->revision($menu->getId())]);
 
         self::assertSame(
-            [['version' => 1], ['Bags']],
-            [$answer, $this->printedBar($menu->getId())],
+            [1, null, ['Bags']],
+            [$answer['version'] ?? null, $answer['pending'] ?? null, $this->printedBar($menu->getId())],
             'the publish answers the number the new live version got, and the stored draft is what is given out'
         );
 
         ShopMenus::draft($menu->getId(), ['Luggage' => []]);
-        $this->postWithTheWrongFormKey($address);
+        $this->postWithTheWrongFormKey($address, $this->revision($menu->getId()));
 
         self::assertSame(
             ['Bags'],
@@ -96,17 +102,87 @@ class EditorPublishTest extends AbstractBackendController
         );
     }
 
+    public function testPublishingRequiresTheReviewedRevision(): void
+    {
+        $menu = ShopMenus::create('Main menu', MenuInterface::PLACE_MANUAL, []);
+
+        $answer = $this->post(self::PUBLISH . '/id/' . $menu->getId(), [], 400);
+
+        self::assertSame(['error' => 'revision'], $answer);
+    }
+
+    public function testPublishingAfterAnotherSaveReturnsAConflictAndKeepsTheLiveMenu(): void
+    {
+        $id = ShopMenus::create('Main menu', MenuInterface::PLACE_HEADER, [self::DEFAULT_STORE_VIEW])->getId();
+        ShopMenus::draft($id, ['Bags' => []]);
+        ShopMenus::publish($id);
+        ShopMenus::draft($id, ['Sale' => []]);
+        $reviewed = $this->revision($id);
+        ShopMenus::draft($id, ['Luggage' => []]);
+
+        $answer = $this->post(self::PUBLISH . '/id/' . $id, ['revision' => $reviewed], 409);
+
+        self::assertSame(['refused' => 'stale_draft'], $answer);
+        self::assertSame(['Bags'], $this->printedBar($id));
+    }
+
     public function testPublishingADraftThatIsAlreadyLiveComesBackAsTheEnginesOwnRefusal(): void
     {
         $menu = ShopMenus::create('Main menu', MenuInterface::PLACE_HEADER, [self::DEFAULT_STORE_VIEW]);
         ShopMenus::draft($menu->getId(), ['Bags' => []]);
         $address = self::PUBLISH . '/id/' . $menu->getId();
-        $this->post($address, []);
+        $body = ['revision' => $this->revision($menu->getId())];
+        $this->post($address, $body);
 
-        $answer = $this->post($address, [], self::ALREADY_LIVE);
+        $answer = $this->post($address, $body, self::ALREADY_LIVE);
 
         self::assertSame(['refused' => 'nothing_to_publish'], $answer);
         self::assertSame(['Bags'], $this->printedBar($menu->getId()));
+    }
+
+    public function testAPublishAtATimeOfTheShopWaitsForTheInstantItsClocksShowIt(): void
+    {
+        $menu = ShopMenus::create('Main menu', MenuInterface::PLACE_HEADER, [self::DEFAULT_STORE_VIEW]);
+        ShopMenus::draft($menu->getId(), ['Bags' => []]);
+
+        $answer = $this->post(
+            self::PUBLISH . '/id/' . $menu->getId(),
+            ['revision' => $this->revision($menu->getId()), 'at' => '2099-03-02T10:30', 'note' => 'Bags first']
+        );
+
+        self::assertSame(
+            MenuCampaigns::instantOf('2099-03-02 10:30'),
+            $this->at($answer, 'pending', 'liveFrom', 'at')
+        );
+        $schedule = Bootstrap::getObjectManager()->get(PublishingScheduleInterface::class);
+        self::assertInstanceOf(PublishingScheduleInterface::class, $schedule);
+        $pending = $schedule->pendingOf($menu->getId());
+        self::assertSame(
+            [$this->at($answer, 'pending', 'version'), 'Bags first'],
+            [$pending?->getId(), $pending?->getNote()]
+        );
+    }
+
+    public function testAPublishSetForATimeThatHasPassedComesBackWithThatReason(): void
+    {
+        $menu = ShopMenus::create('Main menu', MenuInterface::PLACE_HEADER, [self::DEFAULT_STORE_VIEW]);
+        ShopMenus::draft($menu->getId(), ['Bags' => []]);
+
+        $answer = $this->post(
+            self::PUBLISH . '/id/' . $menu->getId(),
+            ['revision' => $this->revision($menu->getId()), 'at' => '2001-03-02T10:30'],
+            self::REFUSED
+        );
+
+        self::assertSame(['refused' => 'time_not_ahead'], $answer);
+    }
+
+    private function revision(int $menuId): int
+    {
+        $versions = $this->testObjects()->get(MenuVersionsInterface::class);
+        self::assertInstanceOf(MenuVersionsInterface::class, $versions);
+
+        return $versions->draftOf($menuId)->getRevision();
     }
 
     /**
@@ -116,16 +192,17 @@ class EditorPublishTest extends AbstractBackendController
      * which is the whole of what stands between such a page and a menu of this shop going live.
      *
      * @param string $path
+     * @param int $revision
      * @return void
      */
-    private function postWithTheWrongFormKey(string $path): void
+    private function postWithTheWrongFormKey(string $path, int $revision): void
     {
         $this->newExchange();
         $request = $this->httpRequest();
         $request->setMethod(HttpRequest::METHOD_POST);
         $request->setQueryValue('isAjax', 'true');
         $request->setQueryValue('form_key', 'not-the-key-of-this-session');
-        $request->setContent('{}');
+        $request->setContent(json_encode(['revision' => $revision], JSON_THROW_ON_ERROR));
         $this->follow($path);
     }
 

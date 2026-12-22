@@ -90,14 +90,14 @@ class ThemeLine implements StatusLineInterface
     private function sentence(string $views, ?ThemeFamilyInterface $family, ?ScriptAdapterInterface $adapter): string
     {
         $familyLabel = $family?->getLabel() ?? '';
-        $adapterLabel = $adapter?->getLabel() ?? '';
+        $adapterName = $adapter?->getNameInSentence() ?? '';
         /** @var array<string, Phrase> $sentences */
         $sentences = [
             self::RECOGNISED . self::OPENED => __(
                 '%1: a %2 theme, opened with %3.',
                 $views,
                 $familyLabel,
-                $adapterLabel
+                $adapterName
             ),
             self::RECOGNISED . self::UNOPENED => __(
                 '%1: a %2 theme, with no script registered to open the menu; choose how it is opened below.',
@@ -107,7 +107,7 @@ class ThemeLine implements StatusLineInterface
             self::UNRECOGNISED . self::OPENED => __(
                 '%1: a theme the module does not recognise, opened with %2.',
                 $views,
-                $adapterLabel
+                $adapterName
             ),
             self::UNRECOGNISED . self::UNOPENED => __(
                 '%1: a theme the module does not recognise; choose how the menu is opened below.',

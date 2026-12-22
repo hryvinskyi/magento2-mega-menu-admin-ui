@@ -210,3 +210,6 @@
 "Developer","Utvikler"
 "Log Publishing and Switching","Logg publisering og bytte"
 "Writes each publish and each scheduled switch to var/log/mega_menu.log, with the cache tags it cleared.","Skriver hver publisering og hvert planlagt bytte til var/log/mega_menu.log, med cache-taggene den tømte."
+"Checks","Kontroller"
+"Check Addresses Outside the Shop","Kontroller adresser utenfor butikken"
+"Once a night, the server asks each address outside the shop that a menu links to whether it still answers, and the editor’s Checks show what it found. With No, no address is asked, and the Checks say the addresses are not checked.","Én gang hver natt spør serveren hver adresse utenfor butikken som en meny lenker til, om den fortsatt svarer, og redigeringsverktøyets Kontroller viser hva den fant. Med Nei spørres ingen adresse, og Kontrollene sier at adressene ikke kontrolleres."

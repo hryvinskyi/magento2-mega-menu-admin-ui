@@ -31,7 +31,7 @@ test(
         await expect(draft.locator('.mega-menu-menus__where')).toHaveText('Placed by a widget · no store view yet');
         await expect(draft.locator('.mega-menu-menus__bar')).toHaveText('Empty');
         await expect(draft.locator('.mega-menu-menus__meta')).toHaveText(
-            new RegExp(`^Never published · Not placed in any store view · changed ${DAY} by \\S+`),
+            new RegExp(`^Never published · Not placed yet · changed ${DAY} by \\S+`),
         );
     },
 );
@@ -82,7 +82,7 @@ test(
         const list = await menusPage.openMenu.boundingBox();
         const more = await menusPage.moreButton(last).boundingBox();
         expect(entries.map(entry => entry.label), 'the last row offers every action').toEqual([
-            'Duplicate', 'Rename', 'Export', 'Delete',
+            'Versions', 'Duplicate', 'Rename', 'Export', 'Delete',
         ]);
         expect(list, 'the open list is drawn').not.toBeNull();
         expect(more, 'the button that opened it is drawn').not.toBeNull();

@@ -24,6 +24,7 @@ test(
         await shop.setDraft(menu.id, threeItems());
         const editor = await EditorPage.openFromRow(menusPage, 'Admin flow preview width');
 
+        await editor.page.setViewportSize({ width: 1280, height: 900 });
         await editor.previewReady();
         const drawn = await editor.frame.boundingBox();
 
@@ -35,7 +36,7 @@ test(
             items: Array.from(nav.querySelectorAll('.mm__bar > .mm__item')).map(item => {
                 const box = item.getBoundingClientRect();
 
-                return { text: (item.textContent ?? '').trim().split('\n')[0] ?? '', x: box.x, y: box.y };
+                return { text: item.querySelector(':scope > .mm__link')?.textContent?.trim() ?? '', x: box.x, y: box.y };
             }),
         }));
 
@@ -54,16 +55,12 @@ test(
 );
 
 test(
-    'the preview draws a page of the store view — its logo, its search, its own header with the draft in the header’s menu slot, and the home page in the content area — and nothing in it travels: a press on the logo leaves the render where it was',
+    'the preview keeps the store header and draft menu without the home page, cart or footer, and clicking the logo stays in the preview',
     { tag: ADMIN_TAG },
-    async ({ menusPage, shop, storefront }) => {
+    async ({ menusPage, shop }) => {
         test.setTimeout(240_000);
         const menu = await shop.makeMenu({ name: 'Admin flow preview page', place: 'header', seed: 'empty', live: false });
         await shop.setDraft(menu.id, threeItems());
-
-        // What the store view's home page says, read from the store view itself: the content area must hold that page.
-        await storefront.open('');
-        const home = ((await storefront.page.locator('main#maincontent .page-title .base').textContent()) ?? '').trim();
 
         const editor = await EditorPage.openFromRow(menusPage, 'Admin flow preview page');
         await editor.previewReady();
@@ -79,22 +76,23 @@ test(
             inside.locator('.nav-sections nav.navigation'),
             'with the theme’s own category menu out of the way, so the two are not read as one',
         ).toHaveCount(0);
-        await expect(
-            inside.locator('main#maincontent .page-title .base'),
-            'the content area holds the page the store view calls home',
-        ).toHaveText(home);
+        await expect(inside.locator('.nav-sections nav.mm .mm__bar > .mm__item > .mm__link')).toHaveText(['Alpha', 'Beta', 'Gamma']);
+        await expect(inside.locator('main#maincontent, .cms-home, .cms-index-index')).toHaveCount(0);
+        await expect(inside.locator('.minicart-wrapper, [data-block="minicart"]')).toHaveCount(0);
+        await expect(inside.locator('footer.page-footer')).toHaveCount(0);
 
         // Nothing in the render leads anywhere: the person is looking at a menu, not browsing the shop.
-        await editor.turnConsentAway();
-        const addressBefore = await inside.locator('body').evaluate(body => body.ownerDocument.location.href);
+        await expect(inside.getByRole('button', { name: 'Reject all' })).toHaveCount(0);
+        const body = inside.locator('body');
+        const addressBefore = await body.evaluate(element => element.ownerDocument.location.href);
 
         await inside.locator('header.page-header a.logo').click();
         await editor.page.waitForTimeout(2_000);
 
         expect(
-            await inside.locator('body').evaluate(body => body.ownerDocument.location.href),
+            await body.evaluate(element => element.ownerDocument.location.href) === addressBefore,
             'the frame still shows the render it showed',
-        ).toBe(addressBefore);
+        ).toBe(true);
         await expect(inside.locator('nav.mm'), 'and the menu is still in it').toBeAttached();
     },
 );

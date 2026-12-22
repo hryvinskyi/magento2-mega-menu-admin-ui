@@ -12,16 +12,16 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseMenusData } from '../adapters/menus-data.ts';
-import { menusData, noMenuData } from '../../test/menus-fixtures.ts';
+import { footerLinks, mainMenu, menusData, noMenuData, winterMenu } from '../../test/menus-fixtures.ts';
 import type { MenusData, StoreHeader } from './model.ts';
-import { checkNewMenu, newMenuRequest, startNewMenu, storeNote, type NewMenuFaults, type NewMenuForm } from './new-menu.ts';
+import { checkNewMenu, menusToCopy, newMenuRequest, startNewMenu, storeNote, type NewMenuFaults, type NewMenuForm } from './new-menu.ts';
 
 const data: MenusData = parseMenusData(menusData(), '$');
 const form = (fields: Partial<NewMenuForm>): NewMenuForm =>
     ({ name: 'Winter sale', place: 'header', stores: [3], seed: 'catalogue', copyOf: null, ...fields });
 
 describe('a new menu as the form starts it', () => {
-    it('starts from the recommended seed, in the header of no store view, and copies the first menu if a copy is chosen', () => {
+    it('starts from the recommended seed, in the header of no store view, and copies the first live menu if a copy is chosen', () => {
         assert.deepEqual(startNewMenu(data, 'New menu'), {
             name: 'New menu',
             place: 'header',
@@ -29,6 +29,15 @@ describe('a new menu as the form starts it', () => {
             seed: 'catalogue',
             copyOf: 3,
         });
+    });
+
+    it('offers the live menus to copy before the ones that are not, each in the order of the list', () => {
+        const mixed = parseMenusData(menusData({
+            menus: [{ ...winterMenu(), name: 'A draft' }, footerLinks(), { ...mainMenu(), status: 'notShown' }],
+        }), '$');
+
+        assert.deepEqual(menusToCopy(mixed.menus).map((menu) => menu.id), [3, 2, 1]);
+        assert.equal(startNewMenu(mixed, 'New menu').copyOf, 3);
     });
 
     it('has no menu to copy in a shop with none', () => {
@@ -57,8 +66,13 @@ describe('what the form finds wrong before anything is sent', () => {
 
 describe('what each store view says about its header', () => {
     const header = (menu: string | null, theme: string | null = 'Linen-based'): StoreHeader =>
-        ({ id: 1, name: 'English', theme, menu: menu === null ? null : { id: 1, name: menu } });
+        ({ id: 1, name: 'English', theme, active: true, enabled: true, menu: menu === null ? null : { id: 1, name: menu } });
     const rows: readonly (readonly [string, StoreHeader, NewMenuForm, ReturnType<typeof storeNote>])[] = [
+        ['a disabled header without an assignment shows the theme', { ...header(null), enabled: false },
+            form({ stores: [1] }), { code: 'disabled' }],
+        ['a disabled store view shows its header to nobody', { ...header('Main menu'), active: false }, form({ stores: [] }), { code: 'closed' }],
+        ['a disabled store view ticked: this menu still takes the header from the one that has it', { ...header('Main menu'), active: false },
+            form({ stores: [1] }), { code: 'closedReassign', menu: 'Main menu' }],
         ['ticked, in a header that shows another menu: this one takes its place', header('Main menu'), form({ stores: [1] }), {
             code: 'takesPlace',
             menu: 'Main menu',

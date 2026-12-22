@@ -17,11 +17,14 @@ import { describe, it } from 'node:test';
 import { RequestError } from '@hryvinskyi/admin-ui';
 import { DRAFT_REVISION, storedBar } from '../../test/editor-document-fixtures.ts';
 import { treeOf } from '../../test/editor-fixtures.ts';
+import { readOf, startingDesign, startingPlacement } from '../../test/draft-fixtures.ts';
 import { fakeTime } from '../../test/fake-time.ts';
+import { withChoice, type MenuDesign } from '../domain/menu-design.ts';
+import { withPlace, type Placement } from '../domain/placement.ts';
 import type { Tree } from '../domain/tree.ts';
 import { createAutosave, SAVE_AFTER_MS, type Autosave } from './autosave.ts';
-import { editorReducer, openEditor, type EditorEvent, type EditorState } from './editor-state.ts';
-import type { DraftSaving, SaveAnswer } from './ports.ts';
+import { draftOf, editorReducer, openEditor, unsaved, type EditorEvent, type EditorState } from './editor-state.ts';
+import type { DraftContent, DraftSaving, SaveAnswer } from './ports.ts';
 
 interface Save {
     readonly revision: number;
@@ -34,6 +37,8 @@ interface Running {
     readonly time: ReturnType<typeof fakeTime>;
     /** Every save sent, in order. */
     readonly sent: Save[];
+    /** The Design and the placement each save carried, in order. */
+    readonly carried: { readonly design: MenuDesign; readonly placement: Placement }[];
     /** What the screen stands at now. */
     state(): EditorState;
     /** Answers the save on its way; the saving carries on with its answer. */
@@ -42,6 +47,8 @@ interface Running {
     fail(error: unknown): Promise<void>;
     /** Changes the tree, as a person does. */
     change(): void;
+    /** Changes the Design or the placement, as a person does. */
+    set(event: EditorEvent): void;
     readonly reported: unknown[];
 }
 
@@ -50,16 +57,18 @@ function running(): Running {
     const bar: Tree = treeOf(storedBar());
     const time = fakeTime();
     const sent: Save[] = [];
+    const carried: { readonly design: MenuDesign; readonly placement: Placement }[] = [];
     const waiting: ((answer: SaveAnswer) => void)[] = [];
     const failing: ((error: unknown) => void)[] = [];
     const reported: unknown[] = [];
-    let state: EditorState = editorReducer(openEditor(), { type: 'read', tree: bar, revision: DRAFT_REVISION });
+    let state: EditorState = editorReducer(openEditor(), readOf(bar));
     const dispatch = (event: EditorEvent): void => {
         state = editorReducer(state, event);
     };
     const saving: DraftSaving = {
-        save: (tree: Tree, revision: number): Promise<SaveAnswer> => {
-            sent.push({ revision, tree: tree.revision });
+        save: (content: DraftContent, revision: number): Promise<SaveAnswer> => {
+            sent.push({ revision, tree: content.tree.revision });
+            carried.push({ design: content.design, placement: content.placement });
 
             return new Promise<SaveAnswer>((resolve, reject) => {
                 waiting.push(resolve);
@@ -74,6 +83,7 @@ function running(): Running {
         dispatch,
         state: (): EditorState => state,
         report: (error: unknown): void => void reported.push(error),
+        whereIs: (path, tree): string => `${path} of the menu at revision ${String(tree.revision)}`,
     });
     let counter = bar.revision;
     const settled = async (): Promise<void> => {
@@ -86,11 +96,16 @@ function running(): Running {
         autosave,
         time,
         sent,
+        carried,
         state: (): EditorState => state,
         reported,
         change(): void {
             counter += 1;
             dispatch({ type: 'changed', tree: { ...bar, revision: counter } });
+            autosave.changed();
+        },
+        set(event: EditorEvent): void {
+            dispatch(event);
             autosave.changed();
         },
         async answer(answer: SaveAnswer): Promise<void> {
@@ -130,7 +145,7 @@ describe('a burst of changes', () => {
 
         assert.deepEqual(editor.sent, [{ revision: DRAFT_REVISION, tree: 3 }]);
         assert.equal(standing(editor.state()), 'sending');
-        await editor.answer({ kind: 'saved', revision: DRAFT_REVISION + 1 });
+        await editor.answer({ kind: 'saved', revision: DRAFT_REVISION + 1, headers: [] });
         assert.equal(standing(editor.state()), 'saved');
         editor.time.advance(SAVE_AFTER_MS * 3);
         assert.equal(editor.sent.length, 1, 'nothing more is sent while nothing more changes');
@@ -141,12 +156,12 @@ describe('a burst of changes', () => {
 
         editor.change();
         editor.time.advance(SAVE_AFTER_MS);
-        await editor.answer({ kind: 'saved', revision: DRAFT_REVISION + 1 });
+        await editor.answer({ kind: 'saved', revision: DRAFT_REVISION + 1, headers: [] });
 
         const state = editor.state();
         assert.deepEqual(
             state.status === 'ready' ? state.draft.standing : null,
-            { kind: 'saved', at: editor.time.now() },
+            { kind: 'saved', at: editor.time.now(), asked: false },
         );
     });
 });
@@ -161,7 +176,7 @@ describe('a change made while a save is on its way', () => {
         editor.time.advance(SAVE_AFTER_MS);
         assert.equal(editor.sent.length, 1, 'one save is on its way at a time');
 
-        await editor.answer({ kind: 'saved', revision: DRAFT_REVISION + 1 });
+        await editor.answer({ kind: 'saved', revision: DRAFT_REVISION + 1, headers: [] });
         editor.time.advance(SAVE_AFTER_MS);
 
         assert.deepEqual(editor.sent, [
@@ -169,24 +184,82 @@ describe('a change made while a save is on its way', () => {
             { revision: DRAFT_REVISION + 1, tree: 2 },
         ], 'the second save names the revision the first one answered and carries the later change');
     });
+
+    for (const [ended, end] of [
+        ['refused', (editor: ReturnType<typeof running>) => editor.answer({ kind: 'refusedTree', path: 'kids[0].ident' })],
+        ['failed', (editor: ReturnType<typeof running>) => editor.fail(new RequestError('network'))],
+    ] as const) {
+        it(`is saved without another change when that save is ${ended}`, async () => {
+            const editor = running();
+
+            editor.change();
+            editor.time.advance(SAVE_AFTER_MS);
+            editor.change();
+            editor.time.advance(SAVE_AFTER_MS);
+            await end(editor);
+            editor.time.advance(SAVE_AFTER_MS);
+
+            assert.deepEqual(editor.sent, [
+                { revision: DRAFT_REVISION, tree: 1 },
+                { revision: DRAFT_REVISION, tree: 2 },
+            ]);
+        });
+    }
 });
 
-describe('a save the engine refused because the tree is wrong', () => {
-    it('is tried again by the next change, against the revision that still stands', async () => {
+describe('a save the engine refused because what it carried is wrong', () => {
+    const refusals: readonly (readonly [string, SaveAnswer])[] = [
+        ['the tree', { kind: 'refusedTree', path: 'kids[0].kids[0].ident' }],
+        ['the Design', { kind: 'refusedDesign', path: 'design.hl' }],
+        ['the placement', { kind: 'refusedPlacement', path: 'placement.place' }],
+    ];
+
+    for (const [what, refusal] of refusals) {
+        it(`for ${what} is tried again by the next change, against the revision that still stands`, async () => {
+            const editor = running();
+
+            editor.change();
+            editor.time.advance(SAVE_AFTER_MS);
+            await editor.answer(refusal);
+            assert.equal(standing(editor.state()), refusal.kind);
+
+            editor.change();
+            editor.time.advance(SAVE_AFTER_MS);
+
+            assert.deepEqual(editor.sent, [
+                { revision: DRAFT_REVISION, tree: 1 },
+                { revision: DRAFT_REVISION, tree: 2 },
+            ]);
+        });
+    }
+});
+
+describe('the place of a tree the engine refused', () => {
+    it('is named as the screen names it, in the tree that was sent', async () => {
         const editor = running();
 
         editor.change();
         editor.time.advance(SAVE_AFTER_MS);
-        await editor.answer({ kind: 'refusedTree', path: 'kids[0].kids[0].ident' });
-        assert.equal(standing(editor.state()), 'refusedTree');
+        await editor.answer({ kind: 'refusedTree', path: 'kids[0].ident' });
 
-        editor.change();
+        assert.deepEqual(draftOf(editor.state())?.standing, { kind: 'refusedTree', path: 'kids[0].ident of the menu at revision 1' });
+    });
+});
+
+describe('a change of the Design or the placement', () => {
+    it('is saved like a change of the tree, carried beside it', async () => {
+        const editor = running();
+        const design = withChoice(startingDesign(), 'trigger', 'click');
+        const placement = withPlace(startingPlacement(), 'manual');
+
+        editor.set({ type: 'designChanged', design });
+        editor.set({ type: 'placementChanged', placement });
         editor.time.advance(SAVE_AFTER_MS);
 
-        assert.deepEqual(editor.sent, [
-            { revision: DRAFT_REVISION, tree: 1 },
-            { revision: DRAFT_REVISION, tree: 2 },
-        ]);
+        assert.deepEqual(editor.carried, [{ design, placement }]);
+        await editor.answer({ kind: 'saved', revision: DRAFT_REVISION + 1, headers: [] });
+        const state = editor.state();
+        assert.equal(state.status === 'ready' ? unsaved(state.draft) : null, false, 'what it carried is saved');
     });
 });
 

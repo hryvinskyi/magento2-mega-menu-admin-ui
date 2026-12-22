@@ -15,7 +15,7 @@ import { afterEach, describe, it } from 'node:test';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/preact';
 import { READ_DEADLINE_MS, RequestError } from '@hryvinskyi/admin-ui';
 import { drawMenus } from '../../test/menus-harness.tsx';
-import { CONTENT_URL, menusData, noMenuData } from '../../test/menus-fixtures.ts';
+import { CONTENT_URL, menusData, noMenuData, unavailable } from '../../test/menus-fixtures.ts';
 
 afterEach(cleanup);
 
@@ -61,7 +61,7 @@ describe('the list of menus', () => {
         assert.equal(textOf(row, 'bar'), 'Bags · Accessories · Sale');
         assert.equal(
             textOf(row, 'meta'),
-            'menus.line.since 3 Nov %2 %3 · menus.line.takesOver Black Friday Fri 27 Nov 00:00 · menus.line.changed 17 Nov anna %3',
+            'menus.line.regular 3 Nov %2 %3 · menus.line.takesOver Black Friday Fri 27 Nov 00:00 · menus.line.changed 17 Nov anna %3',
         );
     });
 
@@ -76,7 +76,7 @@ describe('the list of menus', () => {
         );
         assert.equal(
             textOf(row, 'meta'),
-            'menus.line.campaign Black Friday 27 Nov %3 · menus.line.ends Black Friday Tue 1 Dec 00:00 · menus.line.changed 16 Nov olena %3',
+            'menus.line.campaign Black Friday 27 Nov %3 · menus.line.back Tue 1 Dec 00:00 %3 · menus.line.changed 16 Nov olena %3',
         );
     });
 
@@ -147,7 +147,7 @@ describe('a shop with no menu', () => {
 
 describe('a list that could not be loaded', () => {
     it('says so, reads the menus again with Try again while a skeleton stands in, then shows them', async () => {
-        const { script, errors } = drawMenus(menusData({ menus: 'none' }));
+        const { script, errors } = drawMenus(unavailable());
 
         const failed = screen.getByRole('alert');
         assert.ok(within(failed).getByText('menus.failed.title %1 %2 %3'));
@@ -158,12 +158,19 @@ describe('a list that could not be loaded', () => {
         const views = panelOf(/^menus\.headers\.title/);
         assert.ok(within(views).getByText('Trade'), 'the store views are named while their menus are unknown');
         assert.equal(within(views).queryByText(/^menus\.headers\.own/), null);
+        const themes = (): number => within(panelOf(/^menus\.headers\.title/)).getAllByText(/^menus\.row\.theme/).length;
+        assert.equal(themes(), 3, 'each store view of a known theme names it');
+        const allVersions = (): string | null => within(panelOf(/^menus\.upcoming\.title/))
+            .getByRole('link', { name: /^menus\.upcoming\.all/ }).getAttribute('href');
+        assert.equal(allVersions(), 'https://admin.test/admin/hryvinskyi_mega_menu/versions/index/');
 
         fireEvent.click(within(failed).getByRole('button', { name: 'Try again' }));
 
         await waitFor(() => assert.ok(document.querySelector('[aria-busy="true"]')));
         assert.equal(document.querySelector('[aria-busy="true"]')?.getAttribute('aria-label'), 'menus.loading %1 %2 %3');
         assert.equal(subtitle(), 'menus.card.loading %1 %2 %3');
+        assert.equal(themes(), 3);
+        assert.equal(allVersions(), 'https://admin.test/admin/hryvinskyi_mega_menu/versions/index/');
         assert.equal(screen.queryByRole('alert'), null);
         assert.deepEqual(script.requests, [{ method: 'get', url: CONTENT_URL, body: undefined, timeoutMs: READ_DEADLINE_MS }]);
 

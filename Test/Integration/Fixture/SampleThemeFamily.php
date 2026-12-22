@@ -11,6 +11,8 @@ namespace Hryvinskyi\MegaMenuAdminUi\Test\Integration\Fixture;
 
 use Hryvinskyi\MegaMenu\Model\Storefront\ScriptAdapters;
 use Hryvinskyi\MegaMenu\Model\Storefront\ThemeFamilies;
+use Hryvinskyi\MegaMenu\Test\Integration\Fixture\BarTypeFake;
+use Hryvinskyi\MegaMenuApi\Api\Data\Storefront\BarTypeInterface;
 use Hryvinskyi\MegaMenuApi\Api\Storefront\ScriptAdaptersInterface;
 use Hryvinskyi\MegaMenuApi\Api\Storefront\ThemeFamiliesInterface;
 use Hryvinskyi\MegaMenuApi\Api\Storefront\ThemeFamilyInterface;
@@ -102,8 +104,32 @@ class SampleThemeFamily implements ThemeFamilyInterface
     /**
      * @inheritDoc
      */
+    public function describeBreakpoints(string $storeViews, string $breakpoints): string
+    {
+        return sprintf('%s: %s; a bar from %s.', $storeViews, $breakpoints, self::BAR_FROM);
+    }
+
+    /**
+     * @inheritDoc
+     */
     public function getDefaultAdapter(): string
     {
         return SampleScriptAdapter::CODE;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getColours(): array
+    {
+        return ['ink' => '#333333', 'bar' => '#ffffff', 'panel' => '#ffffff', 'soft' => '#6d6d6d', 'accent' => '#c4281c'];
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getBarType(): BarTypeInterface
+    {
+        return new BarTypeFake();
     }
 }

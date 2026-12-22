@@ -11,12 +11,14 @@ namespace Hryvinskyi\MegaMenuAdminUi\Test\Integration\Controller\Adminhtml\Menus
 
 use Hryvinskyi\MegaMenuAdminUi\Test\Integration\Fixture\AsksAsTheMenusPage;
 use Hryvinskyi\MegaMenuAdminUi\Test\Integration\Fixture\ShopMenus;
+use Hryvinskyi\MegaMenuApi\Api\Config\MenuSwitchInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
 use Magento\Framework\App\Request\Http as HttpRequest;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\TestFramework\Bootstrap as TestBootstrap;
 use Magento\TestFramework\Fixture\AppArea;
 use Magento\TestFramework\Fixture\AppIsolation;
+use Magento\TestFramework\Fixture\Config;
 use Magento\TestFramework\Fixture\DbIsolation;
 use Magento\TestFramework\TestCase\AbstractBackendController;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -40,6 +42,7 @@ class MenuActionsTest extends AbstractBackendController
     private const IMPORT_PREVIEW = 'backend/hryvinskyi_mega_menu/menus/importPreview';
     private const IMPORT_COMMIT = 'backend/hryvinskyi_mega_menu/menus/importCommit';
     private const CONTENT = 'backend/hryvinskyi_mega_menu/menus/content';
+    private const BARS = 'backend/hryvinskyi_mega_menu/menus/bars';
     private const MENUS = 'Hryvinskyi_MegaMenu::menus';
     private const DEFAULT_STORE_VIEW = 1;
     private const NO_ACCESS = 403;
@@ -71,6 +74,23 @@ class MenuActionsTest extends AbstractBackendController
         self::assertSame([$main->getId()], $this->ids($document));
     }
 
+    public function testTheBarOfASavedDraftIsDescribedWithTheRoomASubmenuTakesBesideItsTitle(): void
+    {
+        $main = ShopMenus::create('Main menu', MenuInterface::PLACE_HEADER, [self::DEFAULT_STORE_VIEW]);
+        ShopMenus::draft($main->getId(), ['Bags' => ['Totes'], 'Journal' => []]);
+
+        $answer = $this->read(self::BARS);
+
+        self::assertSame($main->getId(), $this->at($answer, 'menus', 0, 'id'));
+        $entries = $this->at($answer, 'menus', 0, 'bars', 0, 'entries');
+        self::assertIsArray($entries);
+        self::assertSame(['Bags', 'Journal'], array_column($entries, 'title'));
+        $extra = array_column($entries, 'extra');
+        self::assertGreaterThan($extra[1] ?? null, $extra[0] ?? null);
+        self::assertNotSame([], $this->at($answer, 'fonts'));
+        self::assertSame(0, $this->at($answer, 'menus', 0, 'warnings'), 'the submenu opens and shows no picture');
+    }
+
     public function testCreatingAMenuAddsItAsTheAdminAndAnswersTheDocumentWithItsId(): void
     {
         $answer = $this->post(self::CREATE, [
@@ -86,10 +106,25 @@ class MenuActionsTest extends AbstractBackendController
         $menu = ShopMenus::get($id);
         self::assertSame(['Summer menu', TestBootstrap::ADMIN_NAME], [$menu->getName(), $menu->getUpdatedBy()]);
         self::assertSame([$id], $this->ids($this->at($answer, 'document')));
-        self::assertFalse(
-            $this->at($answer, 'document', 'menus', 0, 'live'),
+        self::assertSame(
+            'draft',
+            $this->at($answer, 'document', 'menus', 0, 'status'),
             'the created menu is a draft in the answered document'
         );
+    }
+
+    public function testAnAdminWithoutSuggestionRightsCannotSeedAnInitialProposal(): void
+    {
+        $this->deny('Hryvinskyi_MegaMenu::suggestions');
+        $answer = $this->post(self::CREATE, [
+            'name' => 'Summer menu',
+            'place' => MenuInterface::PLACE_MANUAL,
+            'stores' => [],
+            'seed' => 'ai',
+        ], 400);
+
+        self::assertSame('seed', $this->at($answer, 'error'));
+        self::assertSame([], ShopMenus::names());
     }
 
     public function testACreateTheEngineRefusesIsAnsweredWithItsReasonAndTheTakenIdentifier(): void
@@ -150,6 +185,19 @@ class MenuActionsTest extends AbstractBackendController
         ]);
         $this->expectException(NoSuchEntityException::class);
         ShopMenus::get($main->getId());
+    }
+
+    #[Config(MenuSwitchInterface::XML_PATH_ENABLED, 0, 'store', 'default')]
+    public function testDeletingADisabledHeaderDoesNotReportThatTheThemeMenuWasRestored(): void
+    {
+        $main = ShopMenus::create('Main menu', MenuInterface::PLACE_HEADER, [self::DEFAULT_STORE_VIEW]);
+        ShopMenus::draft($main->getId(), ['Bags' => []]);
+        ShopMenus::publish($main->getId());
+
+        $answer = $this->post(self::DELETE, ['id' => $main->getId()]);
+
+        self::assertFalse($this->at($answer, 'document', 'headers', 0, 'enabled'));
+        self::assertSame([], $this->at($answer, 'stores'));
     }
 
     public function testAnActionOnAMenuThatDoesNotExistIsNotFound(): void

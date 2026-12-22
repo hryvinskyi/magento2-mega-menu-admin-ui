@@ -210,3 +210,6 @@
 "Developer","Разработчик"
 "Log Publishing and Switching","Записване на публикуването и превключването"
 "Writes each publish and each scheduled switch to var/log/mega_menu.log, with the cache tags it cleared.","Записва всяко публикуване и всяко насрочено превключване във var/log/mega_menu.log заедно с изчистените кеш тагове."
+"Checks","Проверки"
+"Check Addresses Outside the Shop","Проверка на адресите извън магазина"
+"Once a night, the server asks each address outside the shop that a menu links to whether it still answers, and the editor’s Checks show what it found. With No, no address is asked, and the Checks say the addresses are not checked.","Веднъж на нощ сървърът пита всеки адрес извън магазина, към който води меню, дали все още отговаря, а Проверките в редактора показват какво е открил. При Не никой адрес не се пита и Проверките казват, че адресите не се проверяват."

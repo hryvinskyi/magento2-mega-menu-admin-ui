@@ -24,7 +24,7 @@ test(
             await expect(settingsPage.row(label).locator('input, select')).toHaveCount(1);
         }
         const readOnly = {
-            Theme: /a Luma-based theme, opened with RequireJS \(Luma\)\./,
+            Theme: /a Luma-based theme, opened with a RequireJS module\./,
             Breakpoints: /xs 480 · s 640 · m 768 · l 1024 · xl 1440; a bar from m\./,
             'Page Cache': /The built-in page cache\./,
             Schedule: /Cron (has not run yet\.|ran )/,
@@ -40,7 +40,7 @@ test(
 );
 
 test(
-    'a hover delay that is not a whole number of milliseconds is refused with its message and keeps the stored value; 200 is saved',
+    'a hover delay that is not a whole number of milliseconds is refused under its field and counted over the page; 200 is saved',
     { tag: ADMIN_TAG },
     async ({ menusPage, settingsPage, admin }) => {
         await menusPage.openFromMenu();
@@ -49,13 +49,16 @@ test(
         await settingsPage.open('loading');
 
         await settingsPage.hoverDelay.fill('0.15s');
-        await settingsPage.saveConfig();
+        await settingsPage.save.click();
 
-        await expect(admin.messages('error')).toContainText(SENTENCES.settings.hoverDelayRefused);
-        await expect(admin.messages('success'), 'a refused value is not reported as saved').toHaveCount(0);
-        await expect(settingsPage.hoverDelay, 'the stored value is shown again').not.toHaveValue('0.15s');
+        const banner = admin.page.getByText(SENTENCES.settings.oneCorrection);
+
+        await expect(banner).toBeVisible();
+        await expect(settingsPage.row('Hover Opens After')).toContainText(SENTENCES.settings.hoverDelayRefused);
+        await expect(settingsPage.hoverDelay, 'the typed value is still there to correct').toHaveValue('0.15s');
 
         await settingsPage.hoverDelay.fill('200');
+        await expect(banner, 'the banner goes with the first change').toBeHidden();
         await settingsPage.saveConfig();
 
         await expect(admin.messages('success')).toContainText('You saved the configuration.');

@@ -15,3 +15,7 @@ import type { MenusData } from './model.ts';
 export function editorAddress(data: Pick<MenusData, 'editor'>, menuId: number): string | null {
     return data.editor === null ? null : addressOf(data.editor, new Map([['id', String(menuId)]]));
 }
+
+export function menuAddress(address: string | null, menuId: number): string | null {
+    return address === null ? null : addressOf(address, new Map([['menu', String(menuId)]]));
+}

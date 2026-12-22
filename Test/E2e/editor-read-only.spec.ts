@@ -57,14 +57,10 @@ test(
             // A part is read in its form, every field of which is shut, and the lists that add to a panel are not drawn.
             await editor.choose('i_beta');
             await expect(editor.form.getByLabel('Title', { exact: true }).first()).toBeDisabled();
-            await expect(editor.form.getByLabel('Opens', { exact: true })).toBeDisabled();
-            // The only buttons left are those that choose a part the one chosen holds, which read and change nothing.
-            const open = await editor.form
-                .locator('input:enabled:not([readonly]), select:enabled, textarea:enabled:not([readonly]), button:enabled')
-                .evaluateAll(controls => controls.filter(control => control.closest('.mega-menu-list__item') === null).length);
-
-            expect(open, 'no control of the form takes a change').toBe(0);
-            await expect(editor.form.getByLabel('Add a column')).toHaveCount(0);
+            await expect(editor.form.getByRole('group', { name: 'Kind' }).getByRole('button', { name: 'Panel', pressed: true })).toBeDisabled();
+            await expect(editor.form.locator('input:enabled:not([readonly]), select:enabled, textarea:enabled:not([readonly])')).toHaveCount(0);
+            await expect(editor.form.locator('button:enabled'), 'only the link to the part’s design remains available').toHaveText(['Design']);
+            await expect(editor.form.getByRole('button', { name: 'Add a column' })).toHaveCount(0);
             await expect(editor.form.getByRole('button', { name: /^Remove/ })).toHaveCount(0);
 
             // Nothing is saved, however long the screen waits for something to save.

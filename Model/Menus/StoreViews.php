@@ -11,6 +11,7 @@ namespace Hryvinskyi\MegaMenuAdminUi\Model\Menus;
 
 use Hryvinskyi\AdminUi\Api\Page\StoreViewListInterface;
 use Hryvinskyi\MegaMenuApi\Api\Storefront\ThemeFamiliesInterface;
+use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Store\Model\StoreManagerInterface;
 
 /**
@@ -19,7 +20,7 @@ use Magento\Store\Model\StoreManagerInterface;
  * A store view whose theme belongs to no registered family has no label (null): no storefront module has told the
  * engine about that theme, and the page says nothing about it rather than guessing.
  *
- * @phpstan-type StoreViewShape array{id: int, name: string, theme: string|null}
+ * @phpstan-type StoreViewShape array{id: int, name: string, theme: string|null, active: bool}
  */
 class StoreViews
 {
@@ -38,7 +39,10 @@ class StoreViews
     /**
      * Get every store view of the shop, the admin's own left out, in the order the shop sorts them
      *
+     * `active`: whether the shop shows the store view to visitors.
+     *
      * @return array<int, StoreViewShape> Keyed by store view id
+     * @throws NoSuchEntityException When a store view was removed while they were read
      */
     public function all(): array
     {
@@ -48,6 +52,7 @@ class StoreViews
                 'id' => $storeView['id'],
                 'name' => $storeView['name'],
                 'theme' => $this->families->ofStore($storeView['id'])?->getLabel(),
+                'active' => (bool) $this->storeManager->getStore($storeView['id'])->getIsActive(),
             ];
         }
 
@@ -62,5 +67,17 @@ class StoreViews
     public function defaultId(): int
     {
         return (int) $this->storeManager->getDefaultStoreView()?->getId();
+    }
+
+    /**
+     * Get the code of a store view: the key a title of its own is kept under in a menu
+     *
+     * @param int $storeId
+     * @return string
+     * @throws NoSuchEntityException When the shop has no such store view
+     */
+    public function codeOf(int $storeId): string
+    {
+        return (string) $this->storeManager->getStore($storeId)->getCode();
     }
 }

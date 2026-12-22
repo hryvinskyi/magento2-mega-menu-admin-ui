@@ -22,7 +22,7 @@ import {
     editorData,
 } from '../../test/editor-document-fixtures.ts';
 import { storedTree, treeOf } from '../../test/editor-fixtures.ts';
-import { drawEditor } from '../../test/editor-harness.tsx';
+import { drawEditor, expandRow } from '../../test/editor-harness.tsx';
 import { SAVE_AFTER_MS } from '../application/autosave.ts';
 import type { StoredValue } from '../domain/stored-values.ts';
 
@@ -87,6 +87,7 @@ describe('dropping a block in the bar', () => {
             kids: [{ id: 'col', k: 'col', w: 12, kids: [{ id: 'block', k: 'links', kids: [] }] }],
         });
         await editor.read(treeOf(storedTree([panel, titled('b', 'Sale')])));
+        expandRow('col');
 
         await dragTo('block', null, 0);
 

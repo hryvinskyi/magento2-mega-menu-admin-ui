@@ -25,9 +25,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * Looking at the list of menus changes nothing a visitor is served
  *
- * A live menu with no written menu for the store view it serves is a row like any other: its bar comes from its
- * draft, as the row says it does for a menu that is not live. Nothing is written for the storefront and no page of
- * that store view is thrown away, whoever opens the page and however often.
+ * A menu whose written copy is missing is listed with the bar its store view would be given, never with its draft's.
  */
 #[AppArea('adminhtml'), DbIsolation(true)]
 class MenuBarTest extends TestCase
@@ -53,12 +51,12 @@ class MenuBarTest extends TestCase
 
         self::assertSame(
             [
-                [['title' => 'Bags'], ['title' => 'Journal']],
+                [['title' => 'Bags'], ['title' => 'Sale']],
                 null,
                 'kept',
             ],
             [
-                $document['menus'][0]['bar'] ?? null,
+                $document['menus'][0]['bar'],
                 self::service(WrittenHeadsInterface::class)->head($menu->getId(), self::STORE_VIEW),
                 self::service(CacheInterface::class)->load(self::CACHED_PAGE),
             ]

@@ -33,6 +33,12 @@ export const KIT = {
     types: join('frontend', 'admin-ui', 'types', 'index.d.ts'),
 };
 
+/**
+ * The kit's test entry, inside the kit's directory: the glyphs a test draws, which a test loads from the kit's sources
+ * as `@hryvinskyi/admin-ui/testing` and which no browser file ever carries.
+ */
+export const KIT_TESTING = join('frontend', 'admin-ui', 'src', 'testing.ts');
+
 /** The kit workspace's manifest, inside the kit's directory. */
 export const KIT_MANIFEST = join('frontend', 'admin-ui', 'package.json');
 
@@ -85,6 +91,16 @@ export function packageRoot(pkg, moduleRoot = MODULE_ROOT) {
  */
 export function packageModule(pkg, moduleRoot = MODULE_ROOT) {
     return join(packageRoot(pkg, moduleRoot), pkg.module);
+}
+
+/**
+ * The kit's test entry
+ *
+ * @param {string} [moduleRoot]
+ * @returns {string}
+ */
+export function kitTesting(moduleRoot = MODULE_ROOT) {
+    return join(packageRoot(KIT, moduleRoot), KIT_TESTING);
 }
 
 /**

@@ -6,7 +6,7 @@
 
 /**
  * Where the drawer that adds to a menu stands: what is being looked for, which page of it was asked for, what has
- * been found so far, and what was added last.
+ * been found so far.
  *
  * Two rules hold over the searching, and both are here rather than in the screen:
  *
@@ -49,8 +49,6 @@ export interface AddingState {
     /** The page of the search that was asked for last. */
     readonly page: number;
     readonly standing: SearchStanding;
-    /** The name of the thing added last, so the drawer says so; null when nothing has been added. */
-    readonly added: string | null;
 }
 
 interface Events {
@@ -62,8 +60,6 @@ interface Events {
     searching: Record<never, never>;
     found: { readonly things: readonly FoundThing[]; readonly more: boolean };
     failed: { readonly failure: RequestFailure };
-    /** Something was added to the menu. */
-    added: { readonly name: string };
 }
 
 export type AddingEventType = keyof Events;
@@ -71,12 +67,11 @@ export type AddingEventType = keyof Events;
 export type AddingEvent<K extends AddingEventType = AddingEventType> =
     { [P in K]: { readonly type: P } & Events[P] }[K];
 
-/** The drawer as it opens: nothing looked for, nothing added. */
+/** The drawer as it opens: nothing looked for. */
 export const openAdding = (): AddingState => ({
     words: '',
     page: FIRST_PAGE,
     standing: { kind: 'idle' },
-    added: null,
 });
 
 /** The things on the screen now; none while nothing has come back for the words. */
@@ -96,7 +91,6 @@ const handlers: { readonly [K in AddingEventType]: (state: AddingState, event: A
         words: event.words,
         page: FIRST_PAGE,
         standing: { kind: 'idle' },
-        added: null,
     }),
     wantsMore: (state) => ({ ...state, page: state.page + 1 }),
     searching: (state) => ({ ...state, standing: { kind: 'searching', things: shownThings(state), more: false } }),
@@ -109,7 +103,6 @@ const handlers: { readonly [K in AddingEventType]: (state: AddingState, event: A
         },
     }),
     failed: (state, event) => ({ ...state, standing: { kind: 'failed', failure: event.failure } }),
-    added: (state, event) => ({ ...state, added: event.name }),
 };
 
 function reduceAdding<K extends AddingEventType>(state: AddingState, event: AddingEvent<K>): AddingState {

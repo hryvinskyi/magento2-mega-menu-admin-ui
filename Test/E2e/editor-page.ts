@@ -23,10 +23,10 @@ const SUBPIXEL = 1;
 
 /** The kinds of block a column holds, as the form's list words them. */
 export const BLOCK_KINDS = {
-    categories: 'Subcategories of a category',
+    categories: 'Category group',
     links: 'Links',
-    banner: 'A banner',
-    page: 'A CMS block',
+    banner: 'Banner',
+    page: 'CMS block',
     filter: 'Filter links',
     products: 'Products',
 } as const;
@@ -46,9 +46,9 @@ export class EditorPage {
         return EditorPage.pressRow(menusPage, name);
     }
 
-    /** Presses the row of a menu on the Menus page that is open, and answers the editor it opens. */
+    /** Presses what the row of a menu says on the Menus page that is open, and answers the editor it opens. */
     static async pressRow(menusPage: MenusAdminPage, name: string): Promise<EditorPage> {
-        await menusPage.row(name).locator('.mega-menu-menus__meta').click();
+        await menusPage.row(name).locator('.mega-menu-menus__lead').click();
         const editor = new EditorPage(menusPage.page);
 
         await menusPage.page.waitForURL(/\/hryvinskyi_mega_menu\/editor\/index\//);
@@ -75,6 +75,10 @@ export class EditorPage {
     /** What the preview region says about how it stands beside the screen. */
     get previewNotes(): Locator {
         return this.page.locator('.mega-menu-editor__preview-notes');
+    }
+
+    get updating(): Locator {
+        return this.page.locator('.mega-menu-editor__updating');
     }
 
     /** The column the menu stands in, which holds one of its three panes at a time. */
@@ -104,7 +108,7 @@ export class EditorPage {
 
     /** The way out of the open pane, back to the menu's tree. */
     get back(): Locator {
-        return this.paneHead.getByRole('button', { name: 'Back to the menu' });
+        return this.paneHead.getByRole('button', { name: /^Back to the (menu|items)$/ });
     }
 
     /** Shows the tree again, whatever pane the column holds now. */
@@ -125,7 +129,7 @@ export class EditorPage {
 
     /** The button in the tree's head that opens what may be added at the end of the bar. */
     get addButton(): Locator {
-        return this.page.getByRole('button', { name: 'Add to the menu', exact: true });
+        return this.page.getByRole('button', { name: 'Add', exact: true });
     }
 
     /** The row of a part, by the identifier the draft gives it. */
@@ -147,7 +151,7 @@ export class EditorPage {
 
     /** The identifiers of the parts of the tree, in the order the tree draws them. */
     async partIds(): Promise<string[]> {
-        return this.tree.locator('[role="treeitem"]').evaluateAll(rows => rows.map(row => row.getAttribute('data-part-id') ?? ''));
+        return this.tree.locator('[role="treeitem"][data-part-id]').evaluateAll(rows => rows.map(row => row.getAttribute('data-part-id') ?? ''));
     }
 
     /** The identifier of the row called `name`. */
@@ -161,25 +165,41 @@ export class EditorPage {
         return id;
     }
 
-    /**
-     * Adds a block of the kind to the column or the list that holds it, by the select under its blocks, and answers the
-     * identifier the new block has; the block is the one chosen afterwards, so its form is on the screen.
-     */
-    async addBlock(holderId: string, kind: string): Promise<string> {
-        const before = await this.treeIds();
-
-        await this.choose(holderId);
-        await this.form.getByLabel('Add a block').selectOption({ label: kind });
-        await this.showTree();
-        await expect.poll(async () => (await this.partIds()).length, 'the block stands in the tree').toBe(before.length + 1);
-        const added = (await this.partIds()).find(id => !before.includes(id));
-
-        if (added === undefined) {
-            throw new Error(`A ${kind} block was added and the tree holds no new part.`);
+    /** Opens the ancestors of a nested row, leaving open branches alone. */
+    async expand(...ancestors: string[]): Promise<void> {
+        for (const id of ancestors) {
+            const row = this.row(id);
+            if (await row.getAttribute('aria-expanded') === 'false') {
+                await row.locator('.mega-menu-tree__expand').click();
+            }
         }
+    }
+
+    /** Adds one block through the column's pane and leaves its inspector open. */
+    async addBlock(holderId: string, kind: string, choosePicture?: () => Promise<void>): Promise<string> {
+        const added = await this.idAdded(async () => {
+            await this.choose(holderId);
+            await this.form.getByRole('button', { name: 'Add a block', exact: true }).click();
+            await this.result(kind).click();
+            await choosePicture?.();
+            await expect(this.paneKind).toHaveText(kind);
+        });
         await this.choose(added);
 
         return added;
+    }
+
+    /** A heading one character beyond the shop's limit keeps the block on screen but prevents saving. */
+    async addRefusedCmsBlock(holderId: string, identifier: string): Promise<string> {
+        const id = await this.addBlock(holderId, BLOCK_KINDS.page);
+        await this.form.getByRole('combobox', { name: 'Block', exact: true }).selectOption(identifier);
+        const heading = 'Too long '.padEnd(256, 'x');
+        await this.form.getByRole('textbox', { name: 'Heading', exact: true }).fill(heading);
+        await expect(this.strips).toContainText(
+            `Not saved: the menu is not complete at ${heading} › Heading.`,
+            { timeout: 15_000 },
+        );
+        return id;
     }
 
     /**
@@ -188,7 +208,7 @@ export class EditorPage {
      */
     async choose(partId: string): Promise<void> {
         await this.showTree();
-        await this.row(partId).click();
+        await this.row(partId).locator('.mega-menu-tree__name').click();
         await expect(this.chosen(partId), 'the chosen part\u2019s settings are the pane the column holds').toBeAttached();
     }
 
@@ -197,9 +217,13 @@ export class EditorPage {
         return this.column.locator(`[id^="mega-menu-part-${partId}-"]`).first();
     }
 
-    /** The identifiers of the parts of the tree, with the tree shown first whatever pane the column holds. */
+    /** Compare the entire draft, including children hidden by a collapsed row. */
     async treeIds(): Promise<string[]> {
         await this.showTree();
+        const collapsed = this.tree.locator('[aria-expanded="false"] .mega-menu-tree__expand');
+        while (await collapsed.count() > 0) {
+            await collapsed.first().click();
+        }
 
         return this.partIds();
     }
@@ -247,9 +271,9 @@ export class EditorPage {
         return added;
     }
 
-    /** Waits until the autosave has kept what was changed, and the screen says so. */
+    /** Waits until the autosave has kept what was changed: the header no longer says the screen holds unsaved changes. */
     async expectSaved(): Promise<void> {
-        await expect(this.strips).toContainText(/^Saved at /, { timeout: 15_000 });
+        await expect(this.page.getByText('Unsaved changes', { exact: true })).toBeHidden({ timeout: 15_000 });
     }
 
     /**
@@ -301,31 +325,24 @@ export class EditorPage {
         await this.showTree();
         await this.addButton.click();
         await expect(this.adding).toBeVisible();
-        await this.adding.getByRole('searchbox', { name: 'Search' }).fill(words);
+        await this.adding.getByRole('searchbox', { name: 'Find a category or a page' }).fill(words);
     }
 
-    /** The result of the search that is about `name`. */
+    /** The row of the pane that is about `name`: what the search found, or what the shop lists before anything is typed. */
     result(name: string): Locator {
-        return this.adding.locator('.mega-menu-editor__add-result').filter({
-            has: this.page.locator('.mega-menu-editor__add-name').filter({ hasText: exactly(name) }),
+        return this.adding.locator('.mega-menu-add-row').filter({
+            has: this.page.locator('.mega-menu-add-row__label').filter({ hasText: exactly(name) }),
         });
     }
 
-    /** Leaves what may be added, which shows the tree again. */
-    async leaveAdding(): Promise<void> {
-        await this.back.click();
-        await expect(this.adding).toHaveCount(0);
-        await expect(this.tree).toBeVisible();
-    }
-
-    /** The storefront inside the preview. */
+    /** The storefront inside the preview: the page on the stage, not one still loading out of sight. */
     get preview(): PreviewFrame {
-        return this.page.frameLocator('iframe.mega-menu-editor__frame');
+        return this.page.frameLocator('iframe.mega-menu-editor__frame--shown');
     }
 
-    /** The frame the preview is drawn in. */
+    /** The frame the preview is drawn in: the one on the stage. */
     get frame(): Locator {
-        return this.page.locator('iframe.mega-menu-editor__frame');
+        return this.page.locator('iframe.mega-menu-editor__frame--shown');
     }
 
     /** Waits until the preview shows the menu. */
@@ -333,11 +350,7 @@ export class EditorPage {
         await expect(this.preview.locator('nav.mm')).toBeAttached({ timeout: 20_000 });
     }
 
-    /**
-     * Turns the consent banner of the storefront inside the frame away: it asks a first visitor for a decision and
-     * stands over the menu until one is made. The frame reloads after a save, so a press that finds the page gone is
-     * made again on the page that took its place.
-     */
+    /** Dismisses a consent prompt if the store view has drawn one over the menu. */
     async turnConsentAway(): Promise<void> {
         await this.previewReady();
         const reject = this.preview.getByRole('button', { name: 'Reject all' });

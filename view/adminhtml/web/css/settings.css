@@ -26,4 +26,48 @@
 .mega-menu-status__text {
     font-size: 1.3rem;
     line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.mega-menu-status__dot--not-set-up {
+    background: #6b6b6b;
+}
+
+@media (max-width: 1023px) {
+    #config-edit-form:has(#hryvinskyi_mega_menu_general) {
+        max-width: calc(100vw - 14.8rem);
+    }
+
+    #config-edit-form fieldset[id^="hryvinskyi_mega_menu_"] :is(.form-list, tbody, tr, td) {
+        box-sizing: border-box;
+        display: block;
+        width: 100%;
+        min-width: 0;
+        text-align: left;
+        white-space: normal;
+    }
+
+    #config-edit-form fieldset[id^="hryvinskyi_mega_menu_"] td {
+        padding: 0 0 .6rem;
+    }
+
+    #config-edit-form fieldset[id^="hryvinskyi_mega_menu_"] [data-config-scope]::before {
+        left: 0;
+    }
+
+    #config-edit-form fieldset[id^="hryvinskyi_mega_menu_"] .value:has(input, select) {
+        padding-top: 2.2rem;
+    }
+
+    #config-edit-form fieldset[id^="hryvinskyi_mega_menu_"] .value:has(button) :is(input, select) {
+        width: calc(100% - 4.5rem);
+    }
+
+    #config-edit-form fieldset[id^="hryvinskyi_mega_menu_"] tr {
+        padding: 0 0 1.6rem;
+    }
+
+    #config-edit-form fieldset[id^="hryvinskyi_mega_menu_"] :is(select, input[type="text"]) {
+        max-width: 100%;
+    }
 }

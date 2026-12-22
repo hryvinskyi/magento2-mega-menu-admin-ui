@@ -12,17 +12,18 @@ namespace Hryvinskyi\MegaMenuAdminUi\Model\Settings;
 use Hryvinskyi\AdminUi\Api\Page\PluralPhrasesInterface;
 use Hryvinskyi\Clock\Api\UtcClockInterface;
 use Hryvinskyi\MegaMenuAdminUi\Model\Menus\SwitchFacts;
-use Hryvinskyi\MegaMenuApi\Api\MenuRepositoryInterface;
-use Hryvinskyi\MegaMenuApi\Api\ScheduledWorkInterface;
+use Hryvinskyi\MegaMenuAdminUi\Model\Menus\VisibleSwitches;
 use Hryvinskyi\MegaMenuApi\Api\ScheduleInterface;
+use Hryvinskyi\MegaMenuApi\Api\ScheduledWorkInterface;
 use Magento\Framework\Phrase;
 
 /**
  * The "Schedule" row: how long ago cron last finished the engine's every-minute check, and the first switch to come
+ * that visitors will see
  *
  * A campaign switches only when that check runs, so the two belong in one row. The time since the check is told in
  * its largest whole unit — seconds under a minute, minutes under an hour, hours beyond — and the switch's time in
- * the admin's locale and time zone. The schedule is read once, for one switch.
+ * the admin's locale and time zone.
  */
 class ScheduleLine implements StatusLineInterface
 {
@@ -33,7 +34,7 @@ class ScheduleLine implements StatusLineInterface
     /**
      * @param ScheduledWorkInterface $work
      * @param ScheduleInterface $schedule
-     * @param MenuRepositoryInterface $menus
+     * @param VisibleSwitches $coming
      * @param SwitchFacts $switches
      * @param UtcClockInterface $clock
      * @param PluralPhrasesInterface $plurals
@@ -41,7 +42,7 @@ class ScheduleLine implements StatusLineInterface
     public function __construct(
         private readonly ScheduledWorkInterface $work,
         private readonly ScheduleInterface $schedule,
-        private readonly MenuRepositoryInterface $menus,
+        private readonly VisibleSwitches $coming,
         private readonly SwitchFacts $switches,
         private readonly UtcClockInterface $clock,
         private readonly PluralPhrasesInterface $plurals
@@ -100,20 +101,20 @@ class ScheduleLine implements StatusLineInterface
     }
 
     /**
-     * The first switch after now, across all menus
+     * The first switch after now that visitors will see, across all menus
      *
      * @param \DateTimeImmutable $now
      * @return string
      */
     private function nextSwitch(\DateTimeImmutable $now): string
     {
-        $next = $this->schedule->upcoming($now->format(self::INSTANT), 1)[0] ?? null;
+        $next = $this->coming->next($now->format(self::INSTANT));
         if ($next === null) {
             return (string) __('Nothing is scheduled.');
         }
 
-        $facts = $this->switches->of($next);
-        $menu = $this->menus->get($next->getMenuId())->getName();
+        ['switch' => $switch, 'menu' => $menu] = $next;
+        $facts = $this->switches->of($switch, $this->schedule);
         /** @var array<string, Phrase> $sentences what the switch is → its sentence */
         $sentences = [
             SwitchFacts::TAKES_OVER => __(
@@ -129,6 +130,14 @@ class ScheduleLine implements StatusLineInterface
                 $menu,
                 $facts['day'],
                 $facts['time']
+            ),
+            SwitchFacts::BASE => __(
+                'Next switch: version %1 starts in %2 on %3 at %4. %5 continues.',
+                (string) $facts['number'],
+                $menu,
+                $facts['day'],
+                $facts['time'],
+                $facts['name']
             ),
             SwitchFacts::VERSION => __(
                 'Next switch: version %1 takes over in %2 on %3 at %4.',

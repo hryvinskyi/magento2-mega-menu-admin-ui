@@ -10,8 +10,8 @@
  * kept to run it again.
  *
  * - A file larger than the limit the page was given is refused before it is read, so nothing is sent.
- * - Each link the file has to a thing this shop does not have is left out until the person keeps it as an address;
- *   a link with no address to keep can only be left out. Every such link is sent with its choice.
+ * - Each link the file has to a thing this shop does not have starts with the way the server suggests, until the
+ *   person picks another; a link with no address to keep can only be left out. Every such link is sent with its choice.
  * - Choosing another file starts again, except while the import is on its way.
  *
  * Every event has its own handler in an exhaustive map, and a moment an event does not belong to stays as it is. The
@@ -26,6 +26,8 @@ export interface ImportedMenu {
     readonly code: string;
     /** The names of its versions: the regular menu's, then each campaign's. */
     readonly versions: readonly string[];
+    /** The campaigns that lose the dates the file gives them: the admin's role may not publish. */
+    readonly undated: readonly string[];
     /** How many items its bar has, and how many of them have a submenu. */
     readonly bar: number;
     readonly withSubmenu: number;
@@ -34,9 +36,22 @@ export interface ImportedMenu {
     readonly found: number;
 }
 
-/** The kind of thing a link names: a category by its URL key path, a CMS page by its identifier. */
-export type LinkKind = 'cat' | 'cms';
-export const LINK_KINDS: readonly LinkKind[] = Object.freeze(['cat', 'cms']);
+/**
+ * The kind of thing a link names: a category by its URL key path, a CMS page by its identifier, or one of a kind the
+ * page has no words of its own for.
+ */
+export type LinkKind = 'cat' | 'cms' | 'other';
+
+/** What becomes of a link this shop does not have: left out, or kept as the address it offers. */
+export type LinkChoice = 'leaveOut' | 'keepAddress';
+export const LINK_CHOICES: readonly LinkChoice[] = Object.freeze(['leaveOut', 'keepAddress']);
+
+/** An item of the bar that holds a link and arrives without it. */
+export interface LinkHolder {
+    readonly title: string;
+    /** The keys of the links that take the item away with them when they are left out. */
+    readonly links: readonly string[];
+}
 
 /** A link of the file to a thing this shop does not have; one entry for every place it is linked from. */
 export interface MissingLink {
@@ -49,6 +64,12 @@ export interface MissingLink {
     readonly usedIn: readonly string[];
     /** The address it is kept as; empty when it cannot be kept. */
     readonly address: string;
+    /** The way the server would let it go. */
+    readonly suggested: LinkChoice;
+    /** Whether a submenu, or a block that cannot work without it, goes with it when it is left out. */
+    readonly submenu: boolean;
+    readonly block: boolean;
+    readonly holders: readonly LinkHolder[];
 }
 
 /**
@@ -62,11 +83,7 @@ export interface ImportPreview {
     readonly exported: string;
 }
 
-/** What becomes of a link this shop does not have: left out, or kept as the address it offers. */
-export type LinkChoice = 'leaveOut' | 'keepAddress';
-export const LINK_CHOICES: readonly LinkChoice[] = Object.freeze(['leaveOut', 'keepAddress']);
-
-/** What the person decided, by the link's key; a link not named is left out. */
+/** What the person decided, by the link's key; a link not named goes the way the server suggests. */
 export type Choices = Readonly<Record<string, LinkChoice>>;
 
 /** The file chosen, as the browser describes it: its name and its size in bytes. */
@@ -80,8 +97,8 @@ interface Refusals {
     tooLarge: { readonly limit: number };
     /** Not a menu export: the member the file starts with, empty when it is not a JSON object. */
     notExport: { readonly firstMember: string };
-    /** A menu export with a fault, at a place in the file. */
-    invalid: { readonly path: string };
+    /** A menu export with a fault: what is wrong, in the server's words, and the place in the file. */
+    invalid: { readonly reason: string; readonly path: string };
 }
 
 export type ImportRefusalCode = keyof Refusals;
@@ -146,8 +163,17 @@ export const canRun = (state: ImportState): boolean =>
 export const offeredChoices = (link: MissingLink): readonly LinkChoice[] =>
     (link.address === '' ? ['leaveOut'] : LINK_CHOICES);
 
-/** What becomes of the link with `key`: the person's choice, else left out. */
-export const choiceOf = (state: ImportState, key: string): LinkChoice => decidedIn(state)?.choices[key] ?? 'leaveOut';
+/** What becomes of the link with `key`: the person's choice, else the server's, as far as the link offers it. */
+export function choiceOf(state: ImportState, key: string): LinkChoice {
+    const decided = decidedIn(state);
+    const link = decided?.preview.missing.find((missing) => missing.key === key);
+    const choice = decided?.choices[key] ?? link?.suggested;
+    return link !== undefined && choice !== undefined && offeredChoices(link).includes(choice) ? choice : 'leaveOut';
+}
+
+/** How many of a file's links lead to a thing this shop does not have: one for each place a link stands in. */
+export const missingPlaces = (preview: ImportPreview): number =>
+    preview.menus.reduce((sum, menu) => sum + menu.links - menu.found, 0);
 
 /** The choice sent for every link the file has to a thing this shop does not have. */
 export function sentChoices(state: ImportState): Choices {
@@ -158,7 +184,8 @@ export function sentChoices(state: ImportState): Choices {
 }
 
 interface LinkEffects {
-    leaveOut: Record<never, never>;
+    /** `rest`: the items of the bar that arrive without it; `submenu`, `block`: what goes with it. */
+    leaveOut: { readonly rest: readonly string[]; readonly submenu: boolean; readonly block: boolean };
     keepAddress: { readonly address: string };
 }
 
@@ -167,8 +194,18 @@ export type LinkEffectCode = keyof LinkEffects;
 /** What a choice does to a link, said under it. */
 export type LinkEffect<K extends LinkEffectCode = LinkEffectCode> = { [P in K]: { readonly code: P } & LinkEffects[P] }[K];
 
-export const effectOf = (link: MissingLink, choice: LinkChoice): LinkEffect =>
-    (choice === 'keepAddress' && link.address !== '' ? { code: 'keepAddress', address: link.address } : { code: 'leaveOut' });
+/** The items of the bar that hold the link and arrive without it: none of the links that take them away is left out. */
+const restOf = (state: ImportState, link: MissingLink): readonly string[] => [...new Set(link.holders
+    .filter((holder) => holder.links.every((key) => choiceOf(state, key) !== 'leaveOut'))
+    .map((holder) => holder.title))];
+
+const effects: { readonly [C in LinkChoice]: (state: ImportState, link: MissingLink) => LinkEffect } = {
+    leaveOut: (state, link) => ({ code: 'leaveOut', rest: restOf(state, link), submenu: link.submenu, block: link.block }),
+    keepAddress: (_state, link) => ({ code: 'keepAddress', address: link.address }),
+};
+
+/** What the way a link goes now does. */
+export const effectOf = (state: ImportState, link: MissingLink): LinkEffect => effects[choiceOf(state, link.key)](state, link);
 
 /** A size in bytes as the whole kilobytes it starts, never less than one. */
 export const kilobytes = (bytes: number): number => Math.max(1, Math.ceil(bytes / 1024));
@@ -181,6 +218,9 @@ interface FileLines {
 }
 
 export type FileLineCode = keyof FileLines;
+
+/** Whether the file could not be read, so there is nothing to import from it. */
+export const isUnread = (state: ImportState): boolean => state.step === 'failed' && state.preview === null;
 
 /**
  * What the line under the file's name says: nothing before a file is chosen; that it is being read; its size; or its

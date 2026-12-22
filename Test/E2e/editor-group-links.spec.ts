@@ -35,8 +35,9 @@ test(
         });
         const editor = await EditorPage.openFromRow(menusPage, 'Admin flow group links');
 
+        await editor.expand('i_shop', 'c_one');
         await editor.choose('b_groups');
-        await editor.form.getByLabel('Move to the end of').selectOption({ label: 'Column 2' });
+        await editor.form.getByLabel('Move to the end of').selectOption('c_two');
 
         expect(await editor.treeIds(), 'the block stands in the second column now').toEqual(['i_shop', 'c_one', 'c_two', 'b_groups']);
         await editor.expectSaved();
@@ -51,7 +52,8 @@ test(
         await expect(editor.paneKind, 'a block of links stands where the group stood').toHaveText('Links');
 
         await editor.showTree();
-        await expect(editor.tree.getByRole('treeitem').filter({ hasText: 'Links' })).toHaveCount(1);
+        await editor.expand('i_shop', 'c_two');
+        await expect(editor.row('b_groups').locator('.mega-menu-tree__name')).toHaveText('Links');
         await expect.poll(
             async () => (await shop.draftOf(menu.id)).kids[0]?.['kids'],
             { message: 'the draft keeps a block of links where the group stood, one link for each subcategory it printed' },
@@ -59,6 +61,7 @@ test(
             expect.objectContaining({ id: 'c_one', k: 'col' }),
             expect.objectContaining({ id: 'c_two', k: 'col', kids: [
                 expect.objectContaining({
+                    id: 'b_groups',
                     k: 'links',
                     kids: [
                         expect.objectContaining({ k: 'link', link: { k: 'cat', id: tops?.id } }),
@@ -67,11 +70,8 @@ test(
                 }),
             ] }),
         ]);
-        const links = (await shop.draftOf(menu.id)).kids[0]?.['kids'];
-        const blockId = (links as { kids: { id: string }[] }[])[1]?.kids[0]?.id ?? '';
-
         await editor.previewReady();
-        await expect(editor.printed(blockId).locator('a'), 'the preview prints the links under the names the shop gives the categories').toHaveText([
+        await expect(editor.printed('b_groups').locator('a'), 'the preview prints the links under the names the shop gives the categories').toHaveText([
             'Admin flow Tops',
             'Admin flow Pants',
         ]);

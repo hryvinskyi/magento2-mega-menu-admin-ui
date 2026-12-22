@@ -12,35 +12,86 @@
  * it again, which an admin who may only look is allowed to do, while the saving exists only for an admin who may
  * change the menu. A screen that offers no change never holds the saving at all.
  *
- * A save answers one of three things — it was accepted, the engine will not read the tree, or the draft is no longer
- * the one that was read — and the three are an answer each, never an error: the screen says something different for
- * each, and a save that fails as a request (nothing came back, the deadline passed) is the fourth thing and rejects.
- * A save is sent once; it is never repeated on its own.
+ * A save carries the whole of what a person edits — the tree, the Design and the placement — and answers one of five
+ * things: it was accepted, the engine will not read the tree, the Design or the placement, or the draft is no longer
+ * the one that was read. Each is an answer, never an error: the screen says something different for each, and a
+ * save that fails as a request (nothing came back, the deadline passed) is the sixth thing and rejects. A save is
+ * sent once; it is never repeated on its own.
  *
- * Publishing is a port of its own, held only by an admin whose role may publish, and it carries nothing: what goes
+ * Publishing is a port of its own, held only by an admin whose role may publish, and may carry a time: what goes
  * live is the draft the shop has stored. It answers the same way a save does — the version that went live, or the
- * engine's reason for publishing nothing.
+ * engine's reason for publishing nothing. An admin who may change the menu and not publish it holds the asking
+ * instead: a request left on the stored draft for those who may.
  */
-import type { NewPart } from '../domain/category-group.ts';
+import type { Changes } from '../../shared/adapters/changes.ts';
+import type { AskedPublish, HeaderTakeover } from '../../shared/domain/publication.ts';
+import type { Dates } from '../../shared/scheduling.ts';
+import type { MenuVersion, WordedMoment } from '../domain/menu-versions.ts';
+import type { Catalogue } from '../domain/catalogue-rows.ts';
+import type { DrawnIcon, IconLook } from '../domain/icons.ts';
+import type { NewPart } from '../domain/part-shape.ts';
+import type { KnownThing } from '../domain/linked-things.ts';
+import type { MenuDesign } from '../domain/menu-design.ts';
+import type { Placement } from '../domain/placement.ts';
 import type { StoredObject } from '../domain/stored-values.ts';
 import type { Tree } from '../domain/tree.ts';
 
-/** A draft as it was read: its tree, and the revision a save of it must name. */
-export interface LoadedDraft {
+/** What a save of the draft carries: everything a person edits on the screen. */
+export interface DraftContent {
     readonly tree: Tree;
+    readonly design: MenuDesign;
+    readonly placement: Placement;
+}
+
+export interface ComparisonSide {
+    readonly tree: Tree;
+    readonly linked?: readonly KnownThing[] | undefined;
+}
+
+/** Each list of changes travels with the names on either side of that comparison. */
+export interface Comparison {
+    readonly changed: number;
+    readonly changes?: Changes | undefined;
+    readonly linked?: readonly KnownThing[] | undefined;
+    readonly comparisonBase?: ComparisonSide | null | undefined;
+}
+
+export interface LoadedDraft extends DraftContent, Comparison {
+    readonly baseKey: string;
+    readonly previewToken?: string | null;
     readonly revision: number;
+    readonly version?: MenuVersion;
 }
 
 export interface DraftLoading {
-    /** The draft of the menu the page is open on; rejects when the answer is not a draft. */
-    read(signal: AbortSignal): Promise<LoadedDraft>;
+    /**
+     * A version of the menu the page is open on — the one named, else its draft; rejects when the answer is not a
+     * version.
+     */
+    read(signal: AbortSignal, version?: number): Promise<LoadedDraft>;
+}
+
+export interface ChangeCounting {
+    comparison?(version: number, signal: AbortSignal): Promise<LoadedDraft>;
+    /**
+     * How many changes a version of the menu the page is open on holds against what is live, as the server counts
+     * them now; rejects when the answer is no list of changes.
+     */
+    count(version: number, signal: AbortSignal): Promise<number>;
 }
 
 interface SaveAnswers {
-    /** It was saved; the revision is the one the next save must name. */
-    saved: { readonly revision: number };
+    /**
+     * It was saved; the revision is the one the next save must name, and the headers are those a publish of the
+     * draft would now take.
+     */
+    saved: { readonly revision: number; readonly headers: readonly HeaderTakeover[] };
     /** The engine will not read the tree: the place of the fault in it. */
     refusedTree: { readonly path: string };
+    /** The engine will not read the Design: the place of the fault in it. */
+    refusedDesign: { readonly path: string };
+    /** The engine will not read the placement: the place of the fault in it. */
+    refusedPlacement: { readonly path: string };
     /** Someone else has saved the draft since it was read; nothing was stored. */
     stale: Record<never, never>;
 }
@@ -51,13 +102,34 @@ export type SaveAnswer<K extends SaveAnswerKind = SaveAnswerKind> =
     { [P in K]: { readonly kind: P } & SaveAnswers[P] }[K];
 
 export interface DraftSaving {
-    /** Saves the tree against the revision the draft was read at. */
-    save(tree: Tree, revision: number, signal: AbortSignal): Promise<SaveAnswer>;
+    /** Saves what the draft holds against the revision it was read at. */
+    save(content: DraftContent, revision: number, signal: AbortSignal): Promise<SaveAnswer>;
 }
 
+export type CampaignInput = { readonly tree: Tree; readonly name: string; readonly baseKey: string } & (
+    | { readonly version?: never; readonly preserveSchedule?: never }
+    | { readonly version: number; readonly revision: number; readonly preserveSchedule: true }
+);
+export interface Campaigns {
+    saveCampaign(input: CampaignInput, signal: AbortSignal): Promise<
+        | { kind: 'saved'; version: MenuVersion }
+        | SaveAnswer<'stale' | 'refusedTree'>
+        | { kind: 'tooLong' }
+    >;
+    /** A note left out keeps the one the campaign has. */
+    scheduleCampaign(input: Dates & { version: number; revision: number; note?: string }, signal: AbortSignal): Promise<
+        | { kind: 'scheduled'; version: MenuVersion }
+        | { kind: 'stale' | 'invalidTime' }
+    >;
+}
+export type CancelPublish = (signal: AbortSignal) => Promise<void>;
+
 interface PublishAnswers {
-    /** The draft is live; the number is the one the new version got. */
-    published: { readonly version: number };
+    stale: Record<never, never>;
+    scheduled: { readonly liveFrom: WordedMoment };
+    timeNotAhead: Record<never, never>;
+    /** The draft is live from the moment the shop says; the number is the one the new version got. */
+    published: { readonly version: number; readonly liveFrom: WordedMoment };
     /** The draft does not differ from what is live, so nothing was published. */
     nothingToPublish: Record<never, never>;
 }
@@ -67,9 +139,29 @@ export type PublishAnswerKind = keyof PublishAnswers;
 export type PublishAnswer<K extends PublishAnswerKind = PublishAnswerKind> =
     { [P in K]: { readonly kind: P } & PublishAnswers[P] }[K];
 
+export interface PublishInput {
+    /** The draft as the person reviewed it, which is the only one that is published. */
+    readonly revision: number;
+    /** What changed and why, for the list of versions; empty for none. */
+    readonly note: string;
+    /** The shop's own day and half hour it goes live at; left out for now. */
+    readonly at?: string | undefined;
+}
+
 export interface MenuPublishing {
-    /** Makes the stored draft of the menu the page is open on live. */
-    publish(signal: AbortSignal): Promise<PublishAnswer>;
+    publish(signal: AbortSignal, input: PublishInput): Promise<PublishAnswer>;
+}
+
+/** What asking for the stored draft to be published came to, with the request that stands on it now. */
+export type AskAnswer =
+    | { readonly kind: 'left' | 'already'; readonly asked: AskedPublish | null }
+    | { readonly kind: 'nothingToPublish' };
+
+export interface PublishAsking {
+    /** Leaves a request on the stored draft, unless one stands on it. */
+    askPublish(signal: AbortSignal): Promise<AskAnswer>;
+    /** Takes back the request this admin left; answers the one that still stands, which is someone else's. */
+    takeBack(signal: AbortSignal): Promise<AskedPublish | null>;
 }
 
 /** What a preview frame that has finished loading shows, as far as the editor is allowed to read it. */
@@ -121,6 +213,32 @@ export interface ThingSearching {
     find(words: string, storeId: number, page: number, signal: AbortSignal): Promise<FoundPage>;
 }
 
+export interface ProductQuery {
+    readonly storeId: number;
+    readonly source: string;
+    readonly categoryId: number | null;
+    readonly count: number;
+}
+
+export interface FilterQuery {
+    readonly storeId: number;
+    readonly categoryId: number;
+    readonly attribute: string;
+}
+
+export interface BlockReading {
+    products(query: ProductQuery, signal: AbortSignal): Promise<readonly string[]>;
+    values(query: FilterQuery, signal: AbortSignal): Promise<readonly { label: string; count: number }[]>;
+}
+
+export interface CatalogueListing {
+    /**
+     * Every category and page of the shop a menu can lead to, named in one store view; rejects when the answer is no
+     * catalogue.
+     */
+    of(storeId: number, signal: AbortSignal): Promise<Catalogue>;
+}
+
 /**
  * One subcategory a category group considers, as the server answers it for one store view. Which rule leaves a
  * subcategory out is the server's: it travels as the rule's own name, which the screen words, so a rule a later
@@ -166,4 +284,71 @@ export interface PostedMessage {
 export interface PreviewMessages {
     /** Hears every message posted to this page until the function it answers with is called. */
     listen(heard: (posted: PostedMessage) => void): () => void;
+}
+
+/** The window of a frame, as the editor posts a message to it. */
+export interface FrameWindow {
+    /** Posts the message, which the browser delivers only while the frame shows a page of the origin named. */
+    postMessage(message: unknown, targetOrigin: string): void;
+}
+
+export interface PictureChoosing {
+    /**
+     * Lets the person choose a picture in the shop's media gallery and answers the path of the file below the media
+     * folder; answers null when nothing was chosen or the person left the screen, and rejects when the gallery cannot
+     * be opened. `closed` is told as soon as the gallery is no longer open, since a gallery may close first and fetch
+     * the file it answers afterwards.
+     */
+    choose(signal: AbortSignal, closed: () => void): Promise<string | null>;
+}
+
+/** What a picture of the media gallery is: its size in pixels and its weight in bytes. */
+export interface PictureFile {
+    readonly width: number;
+    readonly height: number;
+    readonly bytes: number;
+}
+
+export interface PictureFiles {
+    /**
+     * Reads the picture a path below the media folder names; answers null for a file a menu cannot show, and rejects
+     * when the shop cannot be asked.
+     */
+    of(path: string, signal: AbortSignal): Promise<PictureFile | null>;
+}
+
+/** What is looked for among the icons of a set. */
+export interface IconQuery {
+    readonly set: string;
+    /** Empty for every icon of the set. */
+    readonly words: string;
+    /** How many of the icons found to skip. */
+    readonly from: number;
+}
+
+/** How many icons a set has for the words looked for. */
+export interface IconSetFound {
+    readonly code: string;
+    readonly found: number;
+}
+
+/** A page of the icons found in one set. */
+export interface FoundIcons {
+    readonly look: IconLook;
+    readonly icons: readonly DrawnIcon[];
+    /** Every set the shop offers, for the same words. */
+    readonly sets: readonly IconSetFound[];
+}
+
+/** One icon with what its set is drawn by. */
+export interface NamedIcon {
+    readonly look: IconLook;
+    readonly icon: DrawnIcon;
+}
+
+export interface IconFinding {
+    /** Finds a page of the icons of a set; rejects when the shop cannot be asked or does not offer the set. */
+    find(query: IconQuery, signal: AbortSignal): Promise<FoundIcons>;
+    /** Reads one icon; answers null when the set has none of that name, and rejects as a search does. */
+    named(set: string, name: string, signal: AbortSignal): Promise<NamedIcon | null>;
 }

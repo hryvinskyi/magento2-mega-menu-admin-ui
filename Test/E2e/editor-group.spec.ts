@@ -20,6 +20,7 @@ test(
             ],
         });
         const [tops, pants] = women.children;
+        if (!tops || !pants) throw new Error('The group needs both Tops and Pants.');
         const menu = await shop.makeMenu({ name: 'Admin flow group', place: 'header', seed: 'empty', live: false });
         await shop.setDraft(menu.id, {
             v: 1,
@@ -33,6 +34,7 @@ test(
         const rows = editor.form.locator('.mega-menu-group .mega-menu-list__item');
         const printed = editor.printed('b_groups').locator('.mm__link');
 
+        await editor.expand('i_shop', 'c_shop');
         await editor.choose('b_groups');
 
         await expect(rows, 'the screen lists the four subcategories the catalogue gives').toHaveCount(4);
@@ -45,7 +47,7 @@ test(
         const laidOut = await rows.evaluateAll(items => items.map(item => {
             const box = item.getBoundingClientRect();
             const title = item.querySelector('.mega-menu-list__title')?.getBoundingClientRect() ?? null;
-            const words = Array.from(item.querySelectorAll('.mega-menu-list__main, .mega-menu-list__title, .mega-menu-list__meta'))
+            const words = Array.from(item.querySelectorAll('.mega-menu-list__main, .mega-menu-list__title, small'))
                 .map(one => one.getBoundingClientRect().bottom);
 
             return { top: box.top, bottom: box.bottom, named: title !== null, lowest: Math.max(box.top, ...words) };
@@ -64,21 +66,17 @@ test(
         await expect(printed, 'the preview prints the three').toHaveText(['Admin flow Tops', 'Admin flow Pants', 'Admin flow Coats']);
 
         // Leaving one out takes it from the preview, and the group goes on following the catalogue for the rest.
-        await rows.filter({ hasText: pants?.name ?? '' }).getByRole('button', { name: 'Leave out' }).click();
+        await rows.getByRole('button', { name: `Leave out ${pants.name}`, exact: true }).click();
 
-        await expect(rows.filter({ hasText: pants?.name ?? '' })).toContainText('Left out: you left it out of this group.');
+        await expect(rows.filter({ hasText: pants.name })).toContainText('Left out: you left it out of this group.');
         await expect(editor.form.locator('.mega-menu-group__summary')).toHaveText('The menu leaves 2 of them out.');
         await editor.expectSaved();
         await expect(printed, 'the preview no longer prints it').toHaveText(['Admin flow Tops', 'Admin flow Coats']);
 
         // A title of its own is printed in the place of the catalogue's name, for that subcategory alone.
-        await editor.form.getByRole('button', { name: 'Add an entry' }).click();
-        const entry = editor.form.locator('.mega-menu-entry--new');
-
-        // The entry is applied the moment its category is whole, so its title is typed first.
-        await entry.getByLabel('Title', { exact: true }).fill('Admin flow Renamed tops');
-        await entry.getByLabel('Category', { exact: true }).selectOption({ label: 'A category' });
-        await entry.getByLabel('The category', { exact: true }).fill(String(tops?.id ?? 0));
+        await rows.getByRole('button', { name: `Rename ${tops.name} in this menu` }).click();
+        await rows.getByRole('textbox', { name: `Name of ${tops.name} in this menu` }).fill('Admin flow Renamed tops');
+        await rows.getByRole('button', { name: 'Keep this name' }).click();
         await editor.expectSaved();
         await expect(printed, 'the rest keep the catalogue’s names').toHaveText(['Admin flow Renamed tops', 'Admin flow Coats']);
     },

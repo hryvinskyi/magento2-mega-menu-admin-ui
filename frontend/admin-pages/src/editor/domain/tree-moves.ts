@@ -6,9 +6,10 @@
 
 /**
  * Everything the editor may do to a menu's tree: add a part, drag one somewhere else, copy one, take one out, set one
- * field of one part. Each answers another tree or a refusal with its code, and leaves the tree it was given as it was.
+ * field of one part or take one out of it. Each answers another tree or a refusal with its code, and leaves the tree
+ * it was given as it was.
  *
- * Two rules hold over all five:
+ * Two rules hold over all six:
  *
  * - a part keeps its identifier and everything inside it, wherever it goes, because a display rule and a campaign's
  *   change address a part by that identifier;
@@ -20,11 +21,14 @@
  * what it holds could not stand in the new shape — which is a refusal, so that nothing a person built is dropped
  * without being asked.
  */
-import { placeInside, placeUnder, standingRefusal, submenuUnder, subtreeRefusal } from './containment.ts';
+import { categoryLedTo, leftOutOfRest } from './category-group.ts';
+import { placeUnder, subtreeRefusal } from './containment.ts';
 import { fieldOf, partKind, type Descriptions, type KindDescription } from './kind-descriptions.ts';
 import { createPart } from './new-part.ts';
-import { mintedId } from './part-ids.ts';
+import { following, mintedId, type NextId } from './part-ids.ts';
+import { leadingReferenceOf, titledAs } from './part-title.ts';
 import { sameStored, withField, type StoredObject, type StoredValue } from './stored-values.ts';
+import { submenuChoice, switchSubmenu } from './submenu-switch.ts';
 import { changed, refused, type Change } from './tree-changes.ts';
 import {
     insertInto,
@@ -60,13 +64,40 @@ export interface FieldChange {
     readonly value: StoredValue;
 }
 
+/** One field of one part to take out, so that the part holds nothing in it. */
+export interface FieldClearing {
+    readonly partId: string;
+    readonly field: string;
+}
+
+/** The part a field of it is to change in, with its kind; or the refusal when the kinds do not describe that field. */
+type DescribedField =
+    | { readonly ok: true; readonly located: Located; readonly kind: KindDescription }
+    | { readonly ok: false; readonly refusal: Change };
+
+function describedField(tree: Tree, descriptions: Descriptions, partId: string, field: string): DescribedField {
+    const located = locate(tree.parts, partId);
+    if (located === null) {
+        return { ok: false, refusal: refused({ code: 'no-such-part', partId }) };
+    }
+    const kind = partKind(descriptions, located.part.kind);
+    if (kind === null) {
+        return { ok: false, refusal: refused({ code: 'kind-not-described', kind: located.part.kind }) };
+    }
+    if (fieldOf(kind, field) === null) {
+        return { ok: false, refusal: refused({ code: 'field-not-described', kind: located.part.kind, field }) };
+    }
+
+    return { ok: true, located, kind };
+}
+
 /** Add a part of a kind where the kinds allow it. */
 export function insertPart(tree: Tree, descriptions: Descriptions, insertion: Insertion): Change {
     const under = placeUnder(descriptions, tree.parts, insertion.parentId);
     if (!under.ok) {
         return refused(under.refusal);
     }
-    const created = createPart(descriptions, insertion.kind, insertion.values, tree.nextId);
+    const created = createPart(descriptions, insertion.kind, insertion.values, tree.nextId, under.place);
     if (!created.ok) {
         return refused(created.refusal);
     }
@@ -105,31 +136,32 @@ export function movePart(tree: Tree, descriptions: Descriptions, move: Move): Ch
     return sameOrder(tree.parts, parts) ? changed(tree) : changed({ ...tree, parts, revision: tree.revision + 1 });
 }
 
-/** A part and everything inside it under identifiers minted from `counter`, and the counter left after them. */
-function copyOf(part: Part, counter: number): { readonly part: Part; readonly nextId: number } {
+/** A part and everything inside it under identifiers minted from `from`, and what the next one is minted from. */
+function copyOf(part: Part, from: NextId): { readonly part: Part; readonly nextId: NextId } {
     const children: Part[] = [];
-    let next = counter + 1;
+    let next = following(from);
     for (const child of part.children) {
         const copied = copyOf(child, next);
         children.push(copied.part);
         next = copied.nextId;
     }
 
-    return { part: { ...part, id: mintedId(counter), children }, nextId: next };
+    return { part: { ...part, id: mintedId(from), children }, nextId: next };
 }
 
 /**
- * Put a copy of a part next to it, holding everything it holds.
+ * Put a copy of a part next to it, holding everything it holds, under `title` for every store view when one is given.
  *
  * The copy and everything inside it are minted identifiers of their own: the part copied from keeps its, so the
  * display rules and campaign changes that address it keep addressing it and not the copy.
  */
-export function duplicatePart(tree: Tree, partId: string): Change {
+export function duplicatePart(tree: Tree, descriptions: Descriptions, partId: string, title: string | null): Change {
     const located = locate(tree.parts, partId);
     if (located === null) {
         return refused({ code: 'no-such-part', partId });
     }
-    const copied = copyOf(located.part, tree.nextId);
+    const original = title === null ? located.part : titledAs(descriptions, located.part, title);
+    const copied = copyOf(original, tree.nextId);
 
     return changed({
         ...tree,
@@ -139,91 +171,62 @@ export function duplicatePart(tree: Tree, partId: string): Change {
     });
 }
 
-/** Take a part out of the tree, with everything inside it. */
-export function removePart(tree: Tree, partId: string): Change {
-    if (locate(tree.parts, partId) === null) {
+/**
+ * Take a part out of the tree, with everything inside it. An item of the bar that led to a category takes that
+ * category out with it, so the bar does not get it back from a group of the categories added later.
+ */
+export function removePart(tree: Tree, descriptions: Descriptions, partId: string): Change {
+    const located = locate(tree.parts, partId);
+    if (located === null) {
         return refused({ code: 'no-such-part', partId });
     }
-
-    return changed({ ...tree, parts: withoutPart(tree.parts, partId), revision: tree.revision + 1 });
-}
-
-/** A part whose submenu field was set: what it holds follows the shape its field now names. */
-function withSubmenu(
-    tree: Tree,
-    descriptions: Descriptions,
-    located: Located,
-    kind: KindDescription,
-    values: StoredObject
-): Change {
-    const under = placeUnder(descriptions, tree.parts, located.parentId);
-    if (!under.ok) {
-        return refused(under.refusal);
-    }
-    const part: Part = { ...located.part, values };
-    const standing = standingRefusal(descriptions, part, under.place, under.depth);
-    if (standing !== null) {
-        return refused(standing);
-    }
-    const inside = placeInside(descriptions, part.kind, values);
-    if (part.children.length > 0) {
-        if (inside === null) {
-            return refused({ code: 'inside-has-nowhere-to-stand', partId: part.id, kind: part.kind });
-        }
-        for (const child of part.children) {
-            const refusal = subtreeRefusal(descriptions, child, inside, under.depth + 1);
-            if (refusal !== null) {
-                return refused(refusal);
-            }
-        }
-
-        return changed({
-            ...tree,
-            parts: replacePart(tree.parts, { ...part, listsChildren: true }),
-            revision: tree.revision + 1,
-        });
-    }
-    const children: Part[] = [];
-    let counter = tree.nextId;
-    for (const code of submenuUnder(descriptions, kind, values)?.startingChildren ?? []) {
-        const created = createPart(descriptions, code, {}, counter);
-        if (!created.ok) {
-            return refused(created.refusal);
-        }
-        children.push(created.part);
-        counter = created.nextId;
-    }
+    const left = withoutPart(tree.parts, partId);
+    const category = located.parentId === null ? categoryLedTo(leadingReferenceOf(descriptions, located.part)) : null;
 
     return changed({
         ...tree,
-        parts: replacePart(tree.parts, { ...part, children, listsChildren: inside !== null }),
+        parts: category === null ? left : leftOutOfRest(left, category),
         revision: tree.revision + 1,
-        nextId: counter,
     });
 }
 
-/** Set one field of one part, to a field its kind describes and no other. */
+/**
+ * Set one field of one part, to a field its kind describes and no other. The field that names the submenu is changed
+ * as a submenu is, with what the part holds following it.
+ */
 export function setPartField(tree: Tree, descriptions: Descriptions, change: FieldChange): Change {
-    const located = locate(tree.parts, change.partId);
-    if (located === null) {
-        return refused({ code: 'no-such-part', partId: change.partId });
+    const described = describedField(tree, descriptions, change.partId, change.field);
+    if (!described.ok) {
+        return described.refusal;
     }
+    const { located, kind } = described;
     const part = located.part;
-    const kind = partKind(descriptions, part.kind);
-    if (kind === null) {
-        return refused({ code: 'kind-not-described', kind: part.kind });
-    }
-    if (fieldOf(kind, change.field) === null) {
-        return refused({ code: 'field-not-described', kind: part.kind, field: change.field });
-    }
     const held = part.values[change.field];
     if (held !== undefined && sameStored(held, change.value)) {
         return changed(tree);
     }
-    const values = withField(part.values, change.field, change.value);
-    if (change.field === kind.submenuField) {
-        return withSubmenu(tree, descriptions, located, kind, values);
+    if (change.field === kind.submenuField && typeof change.value === 'string') {
+        return switchSubmenu(tree, descriptions, part.id, submenuChoice(descriptions, null, tree.parts, part, change.value));
     }
+
+    return changed({
+        ...tree,
+        parts: replacePart(tree.parts, { ...part, values: withField(part.values, change.field, change.value) }),
+        revision: tree.revision + 1,
+    });
+}
+
+/** Take one field out of one part, a field its kind describes and no other; a part without it stays as it is. */
+export function clearPartField(tree: Tree, descriptions: Descriptions, clearing: FieldClearing): Change {
+    const described = describedField(tree, descriptions, clearing.partId, clearing.field);
+    if (!described.ok) {
+        return described.refusal;
+    }
+    const part = described.located.part;
+    if (part.values[clearing.field] === undefined) {
+        return changed(tree);
+    }
+    const values = Object.fromEntries(Object.entries(part.values).filter(([field]) => field !== clearing.field));
 
     return changed({
         ...tree,

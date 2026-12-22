@@ -12,9 +12,7 @@ namespace Hryvinskyi\MegaMenuAdminUi\Model\Config\Backend;
 use Hryvinskyi\MegaMenuAdminUi\Model\Config\HoverDelayRule;
 use Magento\Framework\App\Cache\TypeListInterface;
 use Magento\Framework\App\Config\ScopeConfigInterface;
-use Magento\Framework\App\Config\Value;
 use Magento\Framework\Data\Collection\AbstractDb;
-use Magento\Framework\Exception\ValidatorException;
 use Magento\Framework\Model\Context;
 use Magento\Framework\Model\ResourceModel\AbstractResource;
 use Magento\Framework\Registry;
@@ -25,7 +23,7 @@ use Magento\Framework\Registry;
  *
  * The browser checks the same range when the form is submitted; this is the check that cannot be skipped.
  */
-class HoverDelay extends Value
+class HoverDelay extends ScopedValue
 {
     /**
      * @param Context $context
@@ -51,15 +49,10 @@ class HoverDelay extends Value
     }
 
     /**
-     * Refuse a delay the rule does not accept
-     *
-     * @return $this
-     * @throws ValidatorException
+     * @inheritDoc
      */
-    public function beforeSave()
+    protected function validated(mixed $value, array $field): string
     {
-        $this->setValue((string) $this->rule->parse((string) $this->getValue()));
-
-        return parent::beforeSave();
+        return (string)$this->rule->parse(is_scalar($value) ? (string)$value : '');
     }
 }

@@ -7,8 +7,9 @@
 /**
  * The drawer "New menu", over the list: the name, with the identifier it gives shown under it (and its fault between); where the menu goes;
  * the store views, each saying what its header shows and what this menu would do there; what the menu starts from,
- * the recommended seed first, and which menu a copy copies; a note; and at the footer's right edge Cancel, then Create
- * ("Create and open" once the page has an editor to open the new menu in).
+ * the recommended seed first — a copy names the menu it copies, and asks which one when there are several —; a note;
+ * and at the footer's right edge Cancel, then Create ("Create and open" once the page has an editor to open the new
+ * menu in).
  *
  * A fault is tied to its field (`aria-invalid`, `aria-describedby`). A failure the form has no field for shows at the
  * top of the drawer, where the person is, and the form stays as filled in. Enter in the name submits. Escape, the
@@ -16,11 +17,11 @@
  */
 import type { JSX } from 'preact';
 import { Button, Drawer, FieldRow, MessageStrip, Notice, RadioCards, SelectInput, TextInput, usePage, type RadioOption } from '@hryvinskyi/admin-ui';
-import type { MenusData, PlaceCode } from '../domain/model.ts';
+import { isPublished, type MenusData, type PlaceCode } from '../domain/model.ts';
 import { identifierOf } from '../domain/menu-code.ts';
-import { COPY_SEED, storeNote, type NewMenuFaults, type NewMenuForm } from '../domain/new-menu.ts';
+import { COPY_SEED, menusToCopy, storeNote, type NewMenuFaults, type NewMenuForm } from '../domain/new-menu.ts';
 import type { CreateDrawer } from '../application/menus-screen.ts';
-import { nameFaultLine, storeNoteLine, storesFaultLine } from './menu-sentences.ts';
+import { catalogueSeedLine, nameFaultLine, storeNoteLine, storesFaultLine } from './menu-sentences.ts';
 import { FieldFault, faultId } from './FieldFault.tsx';
 
 /** The phrase keys of each place's label and description, as the drawer offers them. */
@@ -28,13 +29,6 @@ const PLACES = [
     { code: 'header', label: 'menus.create.place.header', text: 'menus.create.place.headerText' },
     { code: 'manual', label: 'menus.create.place.manual', text: 'menus.create.place.manualText' },
 ] as const satisfies readonly { readonly code: PlaceCode; readonly label: string; readonly text: string }[];
-
-/** The descriptions of the seeds the page knows; a seed another module adds is offered with its label alone. */
-const SEED_TEXTS: ReadonlyMap<string, string> = new Map([
-    ['catalogue', 'menus.create.seed.catalogue'],
-    [COPY_SEED, 'menus.create.seed.copy'],
-    ['empty', 'menus.create.seed.empty'],
-]);
 
 const ids = {
     form: 'mega-menu-menus-new-form',
@@ -48,7 +42,7 @@ export interface NewMenuDrawerProps {
     readonly data: MenusData;
     readonly faults: NewMenuFaults;
     readonly sending: boolean;
-    /** A failure the form has no field for, worded; null when there is none. */
+    /** A failure of the drawer's own work the form has no field for, worded; null when there is none. */
     readonly failure: string | null;
     /** The element focus returns to when the drawer closes. */
     readonly returnFocusId: string;
@@ -100,16 +94,28 @@ function StoreViews({ data, form, faults, onChange }: Pick<NewMenuDrawerProps, '
 }
 
 function StartFrom({ data, form, onChange }: Pick<NewMenuDrawerProps, 'data' | 'onChange'> & { readonly form: NewMenuForm }): JSX.Element {
-    const { t } = usePage().translator;
-    const options: readonly RadioOption[] = data.seeds.map((seed) => {
-        const text = SEED_TEXTS.get(seed.code);
-        return {
-            value: seed.code,
-            label: seed.label,
-            description: text === undefined ? undefined : t(text),
-            badge: seed.recommended ? t('menus.create.recommended') : undefined,
-            disabled: seed.code === COPY_SEED && data.menus.length === 0,
-        };
+    const { translator } = usePage();
+    const { t } = translator;
+    const storeId = form.stores[0] ?? data.defaultStoreId;
+    const source = data.menus.find((menu) => menu.id === form.copyOf);
+    const descriptions = new Map([
+        ['catalogue', catalogueSeedLine(data.catalogue.find((entry) => entry.id === storeId), translator)],
+        [COPY_SEED, t(source === undefined || isPublished(source) ? 'menus.create.seed.copy' : 'menus.create.seed.draft')],
+        ['empty', t('menus.create.seed.empty')],
+    ]);
+    const options: RadioOption[] = data.seeds.map((seed) => ({
+        value: seed.code,
+        label: seed.code === COPY_SEED && source !== undefined ? t('menus.create.copy', source.name) : seed.label,
+        description: descriptions.get(seed.code),
+        badge: seed.recommended ? t('menus.create.recommended') : undefined,
+        disabled: seed.code === COPY_SEED && data.menus.length === 0,
+    }));
+    const empty = options.findIndex((option) => option.value === 'empty');
+    options.splice(empty < 0 ? options.length : empty, 0, {
+        value: 'ai',
+        label: t('menus.create.ai'),
+        description: t(data.ai ? 'menus.create.aiText' : 'menus.create.unavailable'),
+        disabled: !data.ai,
     });
     return (
         <>
@@ -123,12 +129,12 @@ function StartFrom({ data, form, onChange }: Pick<NewMenuDrawerProps, 'data' | '
                     onChange={(seed) => onChange({ ...form, seed })}
                 />
             </div>
-            {form.seed !== COPY_SEED || form.copyOf === null ? null : (
+            {form.seed !== COPY_SEED || form.copyOf === null || data.menus.length < 2 ? null : (
                 <FieldRow controlId={ids.copyOf} label={t('menus.create.copyOf')}>
                     <SelectInput
                         id={ids.copyOf}
                         value={String(form.copyOf)}
-                        options={data.menus.map((menu) => ({ value: String(menu.id), label: menu.name }))}
+                        options={menusToCopy(data.menus).map((menu) => ({ value: String(menu.id), label: menu.name }))}
                         onChange={(id) => onChange({ ...form, copyOf: Number(id) })}
                         width="full"
                     />
@@ -143,6 +149,13 @@ export function NewMenuDrawer(props: NewMenuDrawerProps): JSX.Element {
     const { translator } = usePage();
     const { t } = translator;
     const form = drawer.form;
+    const proposal = form.seed === 'ai';
+    const createLabel = proposal ? 'menus.create.ask' : data.editor === null ? 'menus.create.submit' : 'menus.create.submitOpen';
+    const close = (): void => {
+        if (!proposal || !sending) {
+            onClose();
+        }
+    };
     const submit = (event: Event): void => {
         event.preventDefault();
         onSubmit();
@@ -151,53 +164,55 @@ export function NewMenuDrawer(props: NewMenuDrawerProps): JSX.Element {
         <Drawer
             title={t('menus.create.title')}
             aside={<span class="mega-menu-menus__drawer-text">{t('menus.create.text')}</span>}
-            onClose={onClose}
+            onClose={close}
             returnFocusId={returnFocusId}
             actions={(
                 <span class="mega-menu-menus__drawer-actions">
-                    <Button variant="quiet" onClick={onClose}>{t('menus.create.cancel')}</Button>
+                    <Button variant="quiet" onClick={close} disabled={proposal && sending}>{t('menus.create.cancel')}</Button>
                     <Button variant="primary" iconEnd="arrow_forward" busy={sending} onClick={onSubmit}>
-                        {t(data.editor === null ? 'menus.create.submit' : 'menus.create.submitOpen')}
+                        {t(drawer.saved === null ? createLabel : 'menus.create.retry')}
                     </Button>
                 </span>
             )}
         >
-            <form id={ids.form} class="mega-menu-menus__new" onSubmit={submit} noValidate>
-                {failure === null ? null : (
-                    <MessageStrip tone="error" onDismiss={onDismissFailure}>{failure}</MessageStrip>
-                )}
-                <div class="hui-field">
-                    <label class="hui-field__label" for={ids.name}>{t('menus.create.name')}</label>
-                    <TextInput
-                        id={ids.name}
-                        value={form.name}
-                        onInput={(name) => onChange({ ...form, name })}
-                        invalid={faults.name !== null}
-                        describedBy={[faults.name === null ? null : faultId(ids.name), `${ids.name}-help`].filter((id) => id !== null).join(' ')}
-                        width="full"
-                    />
-                    {faults.name === null ? null : <FieldFault controlId={ids.name}>{nameFaultLine(faults.name, translator)}</FieldFault>}
-                    <div id={`${ids.name}-help`} class="hui-field__help">{t('menus.create.nameHelp', identifierOf(form.name))}</div>
-                </div>
-                <div class="hui-field">
-                    <span class="hui-field__label">{t('menus.create.where')}</span>
-                    <RadioCards
-                        name="mega-menu-menus-new-place"
-                        label={t('menus.create.where')}
-                        value={form.place}
-                        options={PLACES.map((place) => ({ value: place.code, label: t(place.label), description: t(place.text) }))}
-                        onChange={(place) => {
-                            const chosen = PLACES.find((option) => option.code === place);
-                            if (chosen !== undefined) {
-                                onChange({ ...form, place: chosen.code });
-                            }
-                        }}
-                    />
-                </div>
-                <StoreViews data={data} form={form} faults={faults} onChange={onChange} />
-                <StartFrom data={data} form={form} onChange={onChange} />
-                <Notice tone="info" muted>{t('menus.create.note')}</Notice>
-            </form>
+            {failure === null ? null : <MessageStrip tone="error" onDismiss={onDismissFailure}>{failure}</MessageStrip>}
+            {drawer.saved !== null ? (
+                <Notice tone="warning">{t('menus.create.saved', drawer.saved.name)}</Notice>
+            ) : (
+                <form id={ids.form} class="mega-menu-menus__new" onSubmit={submit} noValidate>
+                    <div class="hui-field">
+                        <label class="hui-field__label" for={ids.name}>{t('menus.create.name')}</label>
+                        <TextInput
+                            id={ids.name}
+                            value={form.name}
+                            onInput={(name) => onChange({ ...form, name })}
+                            invalid={faults.name !== null}
+                            describedBy={[faults.name === null ? null : faultId(ids.name), `${ids.name}-help`].filter((id) => id !== null).join(' ')}
+                            width="full"
+                        />
+                        {faults.name === null ? null : <FieldFault controlId={ids.name}>{nameFaultLine(faults.name, translator)}</FieldFault>}
+                        <div id={`${ids.name}-help`} class="hui-field__help">{t('menus.create.nameHelp', identifierOf(form.name))}</div>
+                    </div>
+                    <div class="hui-field">
+                        <span class="hui-field__label">{t('menus.create.where')}</span>
+                        <RadioCards
+                            name="mega-menu-menus-new-place"
+                            label={t('menus.create.where')}
+                            value={form.place}
+                            options={PLACES.map((place) => ({ value: place.code, label: t(place.label), description: t(place.text) }))}
+                            onChange={(place) => {
+                                const chosen = PLACES.find((option) => option.code === place);
+                                if (chosen !== undefined) {
+                                    onChange({ ...form, place: chosen.code });
+                                }
+                            }}
+                        />
+                    </div>
+                    <StoreViews data={data} form={form} faults={faults} onChange={onChange} />
+                    <StartFrom data={data} form={form} onChange={onChange} />
+                    <Notice tone="info" muted>{t(proposal ? 'menus.create.disclosure' : 'menus.create.note')}</Notice>
+                </form>
+            )}
         </Drawer>
     );
 }

@@ -10,8 +10,7 @@
  * person does to it here: leave one subcategory out of the menu, or turn the whole group into links of its own.
  *
  * What a group prints is the catalogue's answer in one store view, so the list is the server's and is read for the
- * store view the screen is looking at, which the screen names. Turning the group into links cannot be undone by
- * itself, so it is asked about first, and the question says what is lost and which store view's list it is about.
+ * store view the screen is looking at. The button says beside it that the links will stop following the catalogue.
  * Where a block of links cannot stand the action is not offered at all, with the reason shown.
  *
  * The group's own fields — its category, its order, the titles it gives single categories — are the form's; this is
@@ -27,10 +26,11 @@ import {
     CATEGORY_GROUP_KIND,
     hiddenInGroup,
     LEFT_OUT_BY_HAND,
-    type NewPart,
 } from '../domain/category-group.ts';
 import type { Descriptions } from '../domain/kind-descriptions.ts';
+import type { NewPart } from '../domain/part-shape.ts';
 import type { Part } from '../domain/tree.ts';
+import { listedCatalogue, useCatalogueStanding } from './catalogue-standing.ts';
 import { leftOutSentence } from './group-sentences.ts';
 import { useCategoryGroup, type GroupPorts, type Sight } from './use-category-group.ts';
 
@@ -49,12 +49,6 @@ export interface CategoryGroupRegionProps {
 interface GroupScreenProps extends CategoryGroupRegionProps {
     readonly group: GroupPorts;
 }
-
-/** How many of the subcategories read are printed, and how many are left out. */
-const counted = (entries: readonly GroupEntry[]): { readonly printed: number; readonly leftOut: number } => ({
-    printed: entries.filter((entry) => entry.leftOut === '').length,
-    leftOut: entries.filter((entry) => entry.leftOut !== '').length,
-});
 
 /** The subcategories read, or none while they are being read or could not be. */
 const entriesOf = (sight: Sight): readonly GroupEntry[] => (sight.kind === 'read' ? sight.entries : []);
@@ -101,44 +95,19 @@ function Row({ entry, translator, onLeaveOut }: RowProps): JSX.Element {
 interface ConversionProps {
     /** Whether a block of links may stand where the group stands. */
     readonly offered: boolean;
-    readonly asking: boolean;
     readonly turning: boolean;
-    readonly printed: number;
-    readonly storeName: string;
-    readonly onAsk: () => void;
-    readonly onKeep: () => void;
     readonly onTurn: () => void;
 }
 
-function Conversion(props: ConversionProps): JSX.Element {
-    const { translator } = usePage();
-    const { t } = translator;
-    if (!props.offered) {
-        return <p class="mega-menu-editor__nothing">{t('editor.group.convert.onlyInColumn')}</p>;
-    }
-    if (!props.asking) {
-        return (
-            <p class="mega-menu-group__actions">
-                <Button variant="secondary" icon="link" onClick={props.onAsk}>
-                    {t('editor.group.convert.open')}
-                </Button>
-            </p>
-        );
-    }
+function Conversion({ offered, turning, onTurn }: ConversionProps): JSX.Element {
+    const { t } = usePage().translator;
 
-    return (
-        <Notice tone="warning">
-            <span class="mega-menu-group__question">
-                <span>{t('editor.group.convert.question', props.printed, props.storeName)}</span>
-                <span class="hui-actions">
-                    <Button variant="tertiary" busy={props.turning} onClick={props.onTurn}>
-                        {t('editor.group.convert.confirm')}
-                    </Button>
-                    <Button variant="link" onClick={props.onKeep}>{t('editor.group.convert.keep')}</Button>
-                </span>
-            </span>
-        </Notice>
-    );
+    return offered ? (
+        <>
+            <Button variant="tertiary" icon="call_split" busy={turning} onClick={onTurn}>{t('editor.group.convert.open')}</Button>
+            <Notice tone="info" muted>{t('editor.block.ownLinks')}</Notice>
+        </>
+    ) : <p class="mega-menu-editor__nothing">{t('editor.group.convert.onlyInColumn')}</p>;
 }
 
 function GroupScreen({ part, descriptions, parts, group, onEdit }: GroupScreenProps): JSX.Element {
@@ -148,10 +117,10 @@ function GroupScreen({ part, descriptions, parts, group, onEdit }: GroupScreenPr
         (links: NewPart): void => onEdit?.({ kind: 'replace', partId: part.id, part: links }),
         [onEdit, part.id]
     );
-    const { sight, asking, turning, unturned, actions } = useCategoryGroup(part.id, group, turned);
+    const { sight, turning, unturned, actions } = useCategoryGroup(part.id, group, turned);
     const entries = entriesOf(sight);
     const titleId = `mega-menu-group-${part.id}-title`;
-    const { printed, leftOut } = counted(entries);
+    const leftOut = entries.filter((entry) => entry.leftOut !== '').length;
     const leaveOut = onEdit === null
         ? null
         : (categoryId: number, hidden: boolean): void => onEdit({
@@ -159,10 +128,10 @@ function GroupScreen({ part, descriptions, parts, group, onEdit }: GroupScreenPr
             change: { partId: part.id, field: 'ov', value: hiddenInGroup(part, categoryId, hidden) },
         });
 
-    return (
-        <div class="mega-menu-group">
-            <h3 class="mega-menu-editor__region-title" id={titleId}>{t('editor.group.title')}</h3>
-            <p class="mega-menu-group__store">{t('editor.group.inStore', group.storeName)}</p>
+    return <>
+        <div class="mega-menu-form__section mega-menu-group">
+            <h4 class="mega-menu-form__heading" id={titleId}>{t('editor.group.title')}</h4>
+            <p class="mega-menu-editor__nothing">{t('editor.group.inStore', group.storeName)}</p>
             {sight.kind === 'reading' ? (
                 <p class="mega-menu-editor__nothing" role="status">{t('editor.group.reading')}</p>
             ) : null}
@@ -189,28 +158,26 @@ function GroupScreen({ part, descriptions, parts, group, onEdit }: GroupScreenPr
             {leftOut === 0 ? null : (
                 <p class="mega-menu-group__summary">{t('editor.group.leftOutSummary', leftOut)}</p>
             )}
-            {onEdit === null ? null : (
+        </div>
+        {onEdit === null ? null : (
+            <div class="mega-menu-form__section">
                 <Conversion
                     offered={becomesLinks(descriptions, parts, part.id)}
-                    asking={asking}
                     turning={turning}
-                    printed={printed}
-                    storeName={group.storeName}
-                    onAsk={actions.ask}
-                    onKeep={actions.keep}
                     onTurn={actions.turn}
                 />
-            )}
-            {unturned ? (
-                <p class="mega-menu-editor__nothing">{t('editor.group.convert.failed')}</p>
-            ) : null}
-        </div>
-    );
+                {unturned ? (
+                    <p class="mega-menu-editor__nothing">{t('editor.group.convert.failed')}</p>
+                ) : null}
+            </div>
+        )}
+    </>;
 }
 
 export function CategoryGroupRegion(props: CategoryGroupRegionProps): JSX.Element | null {
     const group = props.group ?? null;
-    if (group === null || props.part.kind !== CATEGORY_GROUP_KIND) {
+    const listed = listedCatalogue(useCatalogueStanding()) !== null;
+    if (group === null || listed || props.part.kind !== CATEGORY_GROUP_KIND) {
         return null;
     }
 

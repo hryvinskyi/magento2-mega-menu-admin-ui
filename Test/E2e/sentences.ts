@@ -19,7 +19,7 @@ export const SENTENCES = {
             `It is live in ${storeViews}. Deleting it puts the theme’s own menu back there with the next page, and removes its versions and its schedule. Export it first if you may want it back.`,
         never: 'It was never published, so nothing changes on the storefront. Its versions are removed with it.',
         unplaced:
-            'It holds no header, so the theme’s own menu stays where it is. A widget that prints it will print nothing. Its versions and its schedule are removed with it.',
+            'No header shows it, so no header changes. A widget that prints it will print nothing. Its versions and its schedule are removed with it.',
     },
 
     result: {
@@ -50,13 +50,15 @@ export const SENTENCES = {
         category: (urlKey: string): string => `Category “${urlKey}”`,
         leaveOut: 'Leave the link out',
         keepAddress: 'Keep as an address',
-        leaveOutEffect: 'The link is not imported. A submenu under it, or a block that needs it, is left out too.',
-        keepAddressEffect: (address: string): string => `Imported as the address ${address}.`,
+        leaveOutEffect: 'The link is not imported.',
+        keepAddressEffect: (address: string): string =>
+            `Imported as the address ${address}. It will fail the link check until that page exists.`,
         note: 'It arrives as a new menu that is not published and not placed anywhere. Nothing on the storefront changes until you publish it.',
     },
 
     settings: {
         hoverDelayRefused: 'Enter a whole number of milliseconds from 0 to 1000.',
+        oneCorrection: 'The configuration was not saved. One field needs a correction; it is marked below.',
         switchedOff:
             'Mega Menu is switched off. Every store view shows its theme’s own menu; the menus, their versions and their schedules are kept.',
     },

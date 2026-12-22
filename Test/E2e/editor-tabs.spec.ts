@@ -23,16 +23,16 @@ test(
         const editor = await EditorPage.openFromRow(menusPage, 'Admin flow tabs');
 
         await editor.choose('i_women');
-        await editor.form.getByLabel('Opens', { exact: true }).selectOption({ label: 'A tab per subcategory' });
+        await editor.form.getByRole('group', { name: 'Kind' }).getByRole('button', { name: 'Tabs' }).click();
         await expect(
             editor.form.getByText('To open A tab per subcategory, fill in what it needs first. Nothing changes until then.'),
             'tabs without the category they come from change nothing',
         ).toBeVisible();
-        await editor.form.getByLabel('Categories the tabs come from').selectOption({ label: 'A category' });
-        await editor.form.getByLabel('The category', { exact: true }).fill(String(women.parent.id));
+        await editor.form.getByLabel('One tab for each subcategory of').selectOption(String(women.parent.id));
 
         await editor.showTree();
-        await expect(editor.row('i_women').locator('~ [role="treeitem"][aria-level="2"]').first(), 'the item holds a column in the tree').toBeVisible();
+        await editor.expand('i_women');
+        await expect(editor.tree.locator('[data-part-id][aria-level="2"]'), 'the item holds a column in the tree').toBeVisible();
         await editor.expectSaved();
         const kept = await shop.draftOf(menu.id);
 

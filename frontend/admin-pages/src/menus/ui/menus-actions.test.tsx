@@ -13,8 +13,9 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/preact';
+import { RequestError } from '@hryvinskyi/admin-ui';
 import { drawMenus } from '../../test/menus-harness.tsx';
-import { answered, mainMenu, menuRow, menusData, noMenuData, URLS, withMenu } from '../../test/menus-fixtures.ts';
+import { answered, footerLinks, mainMenu, menuRow, menusData, noMenuData, URLS, withMenu } from '../../test/menus-fixtures.ts';
 
 afterEach(cleanup);
 
@@ -63,13 +64,15 @@ describe('the drawer "New menu"', () => {
         const starts = within(dialog()).getByRole('radiogroup', { name: 'menus.create.start %1 %2 %3' });
         assert.deepEqual(
             within(starts).getAllByRole('radio').map((radio) => radio instanceof HTMLInputElement && radio.checked),
-            [true, false, false],
+            [true, false, false, false],
             'the recommended seed is chosen',
         );
         assert.ok(within(starts).getByText('menus.create.recommended %1 %2 %3'));
-        assert.equal(within(dialog()).queryByRole('combobox'), null, 'no menu to copy is asked for until a copy is chosen');
-        fireEvent.click(within(starts).getByRole('radio', { name: /^A copy of a menu/ }));
-        assert.ok(within(dialog()).getByRole('combobox', { name: 'menus.create.copyOf %1 %2 %3' }));
+        assert.equal(within(dialog()).queryAllByRole('combobox').length, 0, 'no menu to copy is asked for until a copy is chosen');
+        fireEvent.click(within(starts).getByRole('radio', { name: /^menus\.create\.copy Footer links/ }));
+        const source = within(dialog()).getByRole('combobox', { name: 'menus.create.copyOf %1 %2 %3' });
+        fireEvent.change(source, { target: { value: '1' } });
+        assert.ok(within(starts).getByRole('radio', { name: /^menus\.create\.copy Main menu/ }), 'the option names the menu chosen');
 
         assert.ok(within(dialog()).getByRole('button', { name: 'menus.create.submit %1 %2 %3' }), 'Create, with no editor to open');
 
@@ -79,6 +82,15 @@ describe('the drawer "New menu"', () => {
         await waitFor(() => assert.ok(document.activeElement === screen.getByRole('button', { name: NEW_MENU }), 'the focus is back on New menu'));
         assert.deepEqual([...missing], [], 'every phrase the page asked for is in its contract');
         assert.deepEqual(errors, []);
+    });
+
+    it('copies the only menu there is without asking which one', () => {
+        drawMenus(menusData({ menus: [footerLinks()] }));
+        fireEvent.click(screen.getByRole('button', { name: NEW_MENU }));
+
+        fireEvent.click(within(dialog()).getByRole('radio', { name: /^menus\.create\.copy Footer links/ }));
+
+        assert.equal(within(dialog()).queryAllByRole('combobox').length, 0);
     });
 
     it('offers "Create and open" when the page has an editor, and goes to the new menu\'s editor once it is created', async () => {
@@ -127,7 +139,24 @@ describe('the drawer "New menu"', () => {
         assert.ok(within(screen.getByRole('status')).getByText('menus.result.created Winter sale %2 %3'));
     });
 
-    it('opens from "Start from the catalogue" of a shop with no menu, with the catalogue chosen', () => {
+    it('shows only its own failure: an export that ends while it is open is told above the list, in its own tone', async () => {
+        const { script } = drawMenus(menusData());
+        fireEvent.click(screen.getByRole('button', { name: 'menus.transfer.exportAll %1 %2 %3' }));
+        fireEvent.click(screen.getByRole('button', { name: NEW_MENU }));
+
+        const told = await screen.findByText(/^menus\.result\.exportedAll/);
+        assert.equal(dialog().contains(told), false);
+        assert.equal(within(dialog()).queryAllByRole('alert').length, 0);
+
+        fireEvent.click(within(dialog()).getByRole('checkbox', { name: 'Polski' }));
+        fireEvent.click(within(dialog()).getByRole('button', { name: 'menus.create.submit %1 %2 %3' }));
+        await waitFor(() => assert.equal(script.requests.length, 1));
+        script.refuse(new RequestError('network'));
+
+        await waitFor(() => assert.equal(within(dialog()).queryAllByRole('alert').length, 1));
+    });
+
+    it('offers the catalogue in the drawer when there is no editor for a quick start', () => {
         drawMenus(noMenuData());
 
         fireEvent.click(screen.getByRole('button', { name: 'menus.empty.catalogue %1 %2 %3' }));
@@ -152,51 +181,27 @@ describe('the drawer "New menu"', () => {
 
 describe('a row of the list', () => {
     const more = (name: string): HTMLElement => within(rowOf(name)).getByRole('button', { name: `menus.row.more ${name} %2 %3` });
-    const words = (name: string): Element => {
-        const found = rowOf(name).querySelector('.mega-menu-menus__words');
-        assert.ok(found, `the words of the row named ${name}`);
-        return found;
-    };
-
-    it('opens the editor of its menu when it is pressed, and its name is a link to the same address', () => {
-        const { opened } = drawMenus(menusData({ editor: EDITOR }));
-
-        fireEvent.click(words('Main menu'));
-        fireEvent.click(words('Spare menu'));
-
-        assert.deepEqual(opened, [`${EDITOR}?id=1`, `${EDITOR}?id=4`]);
-        const name = screen.getByText('Main menu', { selector: '.mega-menu-menus__name' });
-        assert.equal(name.getAttribute('href'), `${EDITOR}?id=1`);
-    });
-
-    it('opens the editor for an admin who may not change menus, who has no menu of actions in the row', () => {
-        const { opened } = drawMenus(menusData({ editor: EDITOR, may: { change: false } }));
-
-        fireEvent.click(words('Main menu'));
-
-        assert.deepEqual(opened, [`${EDITOR}?id=1`]);
-        assert.equal(within(rowOf('Main menu')).queryByRole('button', { name: /menus\.row\.more/ }), null);
-    });
-
-    it('does not open the editor when the row\'s menu is opened or one of its actions is chosen', () => {
-        const { opened } = drawMenus(menusData({ editor: EDITOR }));
+    it('is a link to the editor of its menu, for an admin who may only read as well, and its actions stay outside it', () => {
+        const { opened, unmount } = drawMenus(menusData({ editor: EDITOR }));
+        const link = (): HTMLElement => within(rowOf('Main menu')).getByRole('link', { name: 'Main menu' });
+        assert.equal(link().getAttribute('href'), `${EDITOR}?id=1`);
 
         fireEvent.click(more('Main menu'));
-        fireEvent.click(within(rowOf('Main menu')).getByRole('menu'));
         fireEvent.click(within(rowOf('Main menu')).getByRole('menuitem', { name: /menus\.row\.rename/ }));
 
         assert.ok(within(rowOf('Main menu')).getByLabelText('menus.rename.name %1 %2 %3'), 'the action ran');
         assert.deepEqual(opened, []);
+        unmount();
+
+        drawMenus(menusData({ editor: EDITOR, may: { change: false } }));
+        assert.equal(link().getAttribute('href'), `${EDITOR}?id=1`);
+        assert.equal(within(rowOf('Main menu')).queryAllByRole('button', { name: /menus\.row\.more/ }).length, 0);
     });
 
-    it('opens nothing, and does not link its name, while the page has no editor', () => {
-        const { opened } = drawMenus(menusData());
+    it('is plain text while the page has no editor', () => {
+        drawMenus(menusData());
 
-        fireEvent.click(words('Main menu'));
-
-        assert.deepEqual(opened, []);
-        const name = screen.getByText('Main menu', { selector: '.mega-menu-menus__name' });
-        assert.equal(name.closest('a'), null);
+        assert.equal(within(rowOf('Main menu')).queryAllByRole('link').length, 0);
     });
 });
 

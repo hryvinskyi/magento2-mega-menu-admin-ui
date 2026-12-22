@@ -11,7 +11,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { editorDescriptions, storedTree, treeOf } from '../../test/editor-fixtures.ts';
-import { hiddenInGroup, replaceWithPart, type NewPart } from './category-group.ts';
+import { hiddenInGroup, replaceWithPart } from './category-group.ts';
+import type { NewPart } from './part-shape.ts';
 import type { StoredObject, StoredValue } from './stored-values.ts';
 import { locate, type Part, type Tree } from './tree.ts';
 
@@ -103,7 +104,7 @@ describe('putting the links a group becomes in its place', () => {
             ]
         );
         assert.ok(change.tree.revision === before.revision + 1);
-        assert.ok(change.tree.nextId === 3);
+        assert.ok(change.tree.nextId.number === 3);
     });
 
     it('refuses links where the kinds do not let them stand, leaving the menu as it was', () => {

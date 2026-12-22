@@ -246,3 +246,6 @@
 "Developer","Forbróir"
 "Log Publishing and Switching","Logáil foilsiú agus aistriú"
 "Writes each publish and each scheduled switch to var/log/mega_menu.log, with the cache tags it cleared.","Scríobhann sé gach foilsiú agus gach aistriú sceidealaithe chuig var/log/mega_menu.log, lena gclibeanna taisce a glanadh."
+"Checks","Seiceálacha"
+"Check Addresses Outside the Shop","Seiceáil seoltaí lasmuigh den siopa"
+"Once a night, the server asks each address outside the shop that a menu links to whether it still answers, and the editor’s Checks show what it found. With No, no address is asked, and the Checks say the addresses are not checked.","Uair san oíche, fiafraíonn an freastalaí de gach seoladh lasmuigh den siopa a nascann roghchlár leis an bhfreagraíonn sé fós, agus taispeánann Seiceálacha an eagarthóra cad a fuair sé. Le Níl, ní fhiafraítear d’aon seoladh, agus deir na Seiceálacha nach seiceáiltear na seoltaí."

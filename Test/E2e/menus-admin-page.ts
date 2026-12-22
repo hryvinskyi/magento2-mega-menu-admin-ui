@@ -10,7 +10,7 @@ const CONTENT_MENU = 'menu-magento-backend-content';
 const MEGA_MENU_ENTRY = 'menu-hryvinskyi-megamenuadminui-mega-menu';
 
 /** The entries of a row's menu. */
-export type RowEntry = 'Duplicate' | 'Rename' | 'Export' | 'Delete';
+export type RowEntry = 'Versions' | 'Duplicate' | 'Rename' | 'Export' | 'Delete';
 
 /** One entry of an open row menu, as a person finds it on the screen. */
 export interface OpenEntry {
@@ -55,7 +55,7 @@ export class MenusAdminPage {
         return this.admin.page;
     }
 
-    /** The module's navigation: the tabs "Menus" and "Settings". */
+    /** The module's navigation. */
     get tabs(): Locator {
         return this.page.getByRole('navigation', { name: 'Mega Menu' });
     }
@@ -93,15 +93,14 @@ export class MenusAdminPage {
         return this.page.getByRole('button', { name: 'Export all', exact: true });
     }
 
-    /**
-     * Opens the page the way a person does: the start page, then Content in the admin's menu, then Mega Menu under
-     * Elements, each by a click — not by the page's address.
-     */
+    /** Open the module from Content and follow the Menus tab from its overview. */
     async openFromMenu(): Promise<void> {
         await this.admin.open();
         await this.admin.settled();
         await this.page.locator(`[data-ui-id="${CONTENT_MENU}"] > a`).click();
         await this.page.locator(`[data-ui-id="${MEGA_MENU_ENTRY}"] > a, a[data-ui-id="${MEGA_MENU_ENTRY}"]`).first().click();
+        await this.admin.settled();
+        await this.tabs.getByRole('link', { name: 'Menus', exact: true }).click();
         await this.admin.settled();
         await expect(this.title).toBeVisible();
         await this.expectListed();

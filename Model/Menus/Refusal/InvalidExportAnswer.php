@@ -12,7 +12,8 @@ namespace Hryvinskyi\MegaMenuAdminUi\Model\Menus\Refusal;
 use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidExportException;
 
 /**
- * A menu export with a fault: 422 `{"refused": "invalid", "path": the place of the fault in the file}`
+ * A menu export with a fault: 422 `{"refused": "invalid", "reason": what is wrong, worded for the admin, "path": the
+ * place of the fault in the file}`
  */
 class InvalidExportAnswer implements RefusalAnswerInterface
 {
@@ -26,7 +27,14 @@ class InvalidExportAnswer implements RefusalAnswerInterface
     public function answer(\Throwable $failure): ?array
     {
         return $failure instanceof InvalidExportException
-            ? ['status' => self::REFUSED, 'body' => ['refused' => self::INVALID, 'path' => $failure->getPath()]]
+            ? [
+                'status' => self::REFUSED,
+                'body' => [
+                    'refused' => self::INVALID,
+                    'reason' => $failure->getMessage(),
+                    'path' => $failure->getPath(),
+                ],
+            ]
             : null;
     }
 }

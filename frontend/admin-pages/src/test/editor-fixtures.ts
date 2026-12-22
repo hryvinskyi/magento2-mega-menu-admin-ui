@@ -19,6 +19,7 @@ import type {
     KindDescription,
     Place,
     ReferenceDescription,
+    StartingPart,
     SubmenuDescription,
 } from '../editor/domain/kind-descriptions.ts';
 import type { StoredObject, StoredValue } from '../editor/domain/stored-values.ts';
@@ -55,7 +56,8 @@ const wholeNumber = (
 const choice = (name: string, values: readonly string[], required = false): FieldDescription =>
     ({ ...plain(name, 'choice'), choices: values.map((value) => ({ value, label: value })), required });
 
-const titles = (name: string): FieldDescription => plain(name, 'titles');
+const titles = (name: string, fallbackField: string | null = null): FieldDescription =>
+    (fallbackField === null ? plain(name, 'titles') : { ...plain(name, 'titles'), fallbackField });
 
 const reference = (name: string, kinds: readonly string[], required = false): FieldDescription =>
     ({ ...plain(name, 'reference'), referenceKinds: kinds, required });
@@ -85,8 +87,18 @@ const submenu = (
     maxDepth: number | null = null,
     requiredFields: readonly string[] = [],
     placeOfChildren: Place | null = null,
-    startingChildren: readonly string[] = []
-): SubmenuDescription => ({ code, label: code, places, maxDepth, requiredFields, placeOfChildren, startingChildren });
+    startingParts: readonly StartingPart[] = []
+): SubmenuDescription => ({ code, label: code, places, maxDepth, requiredFields, placeOfChildren, startingParts });
+
+const starting = (
+    kindCode: string,
+    values: StoredObject,
+    parts: readonly StartingPart[] = [],
+    ofItemCategory = false
+): StartingPart => ({ kind: kindCode, values, parts, ofItemCategory });
+
+const onlyIn = (place: Place, field: FieldDescription): FieldDescription =>
+    ({ ...field, shownWhen: [{ places: [place], field: null, values: [] }] });
 
 const referenceKind = (code: string, fields: readonly FieldDescription[] = []): ReferenceDescription =>
     ({ code, label: code, fields });
@@ -100,7 +112,7 @@ export function editorDescriptions(): Descriptions {
             kind(
                 'item',
                 [
-                    titles('t'),
+                    titles('t', 'link'),
                     reference('link', ['cat', 'cms', 'url', 'none'], true),
                     choice('sub', ['none', 'drop', 'mega', 'tabs']),
                     choice('w', ['full']),
@@ -117,11 +129,11 @@ export function editorDescriptions(): Descriptions {
                 'sub'
             ),
             kind('col', [wholeNumber('w', 1, 12, true), widths('bw'), screens('hide')], ['panel'], 'column', { w: 12 }),
-            kind('link', [titles('t'), reference('link', ['cat', 'cms', 'url'], true), text('badge', 40)], ['block']),
+            kind('link', [titles('t', 'link'), reference('link', ['cat', 'cms', 'url'], true), text('badge', 40)], ['block']),
             kind(
                 'cats',
                 [
-                    titles('t'),
+                    onlyIn('column', titles('t')),
                     reference('root', ['cat', 'root', 'tab'], true),
                     flag('rest'),
                     wholeNumber('depth', 1, 3),
@@ -135,15 +147,36 @@ export function editorDescriptions(): Descriptions {
                     rule('cond'),
                     screens('hide'),
                 ],
-                ['top', 'dropdown', 'column']
+                ['top', 'dropdown', 'column'],
+                null,
+                { root: { k: 'root' }, t: { '*': 'Categories' }, hideEmpty: true }
             ),
-            kind('links', [titles('t'), rule('cond'), screens('hide')], ['column'], 'block'),
+            kind('links', [titles('t'), rule('cond'), screens('hide')], ['column'], 'block', { t: { '*': 'Links' } }),
+            kind(
+                'products',
+                [
+                    titles('t'),
+                    choice('src', ['new', 'best'], true),
+                    reference('cat', ['cat', 'root', 'tab'], true),
+                    wholeNumber('n', 1, 4, true),
+                ],
+                ['column'],
+                null,
+                { t: { '*': 'Best sellers' }, src: 'best', cat: { k: 'root' }, n: 2 }
+            ),
         ],
         submenus: [
             submenu('none', EVERYWHERE),
-            submenu('drop', EVERYWHERE, 3, [], 'dropdown'),
-            submenu('mega', ['top'], null, [], 'panel', ['col']),
-            submenu('tabs', ['top'], null, ['src'], 'panel', ['col']),
+            submenu('drop', EVERYWHERE, 3, [], 'dropdown', [starting('cats', { hideEmpty: true }, [], true)]),
+            submenu('mega', ['top'], null, [], 'panel', [
+                starting('col', { w: 3 }, [
+                    starting('cats', { t: { '*': 'Categories' }, hideEmpty: true, viewAll: true }, [], true),
+                ]),
+                starting('col', { w: 9 }),
+            ]),
+            submenu('tabs', ['top'], null, ['src'], 'panel', [
+                starting('col', { w: 12 }, [starting('products', { src: 'new', cat: { k: 'tab' }, n: 4 })]),
+            ]),
         ],
         references: [
             referenceKind('cat', [wholeNumber('id', 2, null, true)]),

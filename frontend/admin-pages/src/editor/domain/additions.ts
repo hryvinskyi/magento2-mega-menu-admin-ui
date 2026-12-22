@@ -6,7 +6,7 @@
 
 /**
  * Adding something to a menu: the ways the kinds allow a thing to be added, where each way puts it, and whether the
- * menu already leads to it.
+ * bar already leads to it.
  *
  * Nothing here knows what a category or a page is. A kind of part that leads by a reference says so in its own
  * description — one reference field it cannot stand without — and which kinds of reference that field accepts; so a
@@ -20,10 +20,14 @@
  * Where a thing lands is the model's answer and not a guess: every way is tried against the model as the tree
  * stands, which is what keeps a screen from offering a place the menu would not take.
  */
-import type { Descriptions, FieldDescription, KindDescription } from './kind-descriptions.ts';
+import { columnWidth, referencesFromAbove } from './blocks.ts';
+import { CATEGORY_GROUP_KIND } from './category-group.ts';
+import { DEFAULT_STORE_VIEW } from './field-values.ts';
+import { partKind, titleFieldOf, type Descriptions, type FieldDescription, type KindDescription } from './kind-descriptions.ts';
+import { leadingReferenceOf } from './part-title.ts';
 import { REFERENCE_KIND_FIELD, sameStored, textOf, type StoredObject } from './stored-values.ts';
 import { insertPart, type Insertion } from './tree-moves.ts';
-import { locate, type Part, type Tree } from './tree.ts';
+import { locate, type Tree } from './tree.ts';
 
 /** One way a thing can be added: as a part of a kind, through the change the model has already accepted for it. */
 export interface AddingWay {
@@ -33,12 +37,6 @@ export interface AddingWay {
     readonly label: string;
     /** The change to hand the model. */
     readonly insertion: Insertion;
-}
-
-/** What a thing a person fills in by hand becomes: a kind of part, and the field that kind leads by. */
-export interface ByHand {
-    readonly kind: KindDescription;
-    readonly field: FieldDescription;
 }
 
 /** A place a part could be put: what would hold it, and which place in that list it would take. */
@@ -106,7 +104,8 @@ export function kindsInside(descriptions: Descriptions, tree: Tree, into: string
     }
     const inside: KindInside[] = [];
     for (const kind of descriptions.parts) {
-        const insertion: Insertion = { kind: kind.code, parentId: place.parentId, index: place.index, values: {} };
+        const values = into === null ? {} : columnWidth(descriptions, tree.parts, into, kind);
+        const insertion: Insertion = { kind: kind.code, parentId: place.parentId, index: place.index, values };
         if (insertPart(tree, descriptions, insertion).ok) {
             inside.push({ kind, insertion, leadsNowhere: leadsBy(kind) === null });
         }
@@ -163,44 +162,84 @@ export function waysFor(
     return waysAt(descriptions, tree, place, reference, code);
 }
 
+/** What a person fills in for a thing of the menu's own that nothing of the shop leads to. */
+export interface OwnThing {
+    /** The title the new part starts with, in the default wording. */
+    readonly title: string;
+    /** The submenu the new part opens, when the kinds let it; the part is added without one when they do not. */
+    readonly submenu?: string;
+}
+
+/** The way a kind of part is added into `into` holding `values`, when the model takes it there; null when it does not. */
+function wayOf(
+    descriptions: Descriptions,
+    tree: Tree,
+    into: string | null,
+    kind: KindDescription,
+    values: StoredObject
+): AddingWay | null {
+    const insertion = additionOf(descriptions, tree, into, kind.code, values);
+
+    return insertion === null ? null : { kind: kind.code, label: kind.label, insertion };
+}
+
 /**
- * What a thing filled in by hand becomes: the first kind of part that leads by a reference and stands inside `into`;
- * null when no kind of this shop does.
+ * How a thing of the menu's own — one that leads by `reference` and is made up by the person, not found in the
+ * shop — is added into `into`: as the first kind of part that leads by a reference of that kind and may stand there,
+ * titled and, when asked and when the kinds allow it, opening the submenu asked for. Null when no kind may stand
+ * there leading by it.
  */
-export function byHandKind(descriptions: Descriptions, tree: Tree, into: string | null): ByHand | null {
-    for (const { kind } of kindsInside(descriptions, tree, into)) {
+export function addingWith(
+    descriptions: Descriptions,
+    tree: Tree,
+    into: string | null,
+    reference: StoredObject,
+    own: OwnThing
+): AddingWay | null {
+    const code = textOf(reference, REFERENCE_KIND_FIELD);
+    for (const kind of descriptions.parts) {
         const field = leadsBy(kind);
-        if (field !== null) {
-            return { kind, field };
+        if (code === null || field === null || !accepts(field, code)) {
+            continue;
+        }
+        const title = titleFieldOf(kind);
+        const started: StoredObject = {
+            [field.name]: reference,
+            ...(title === null ? {} : { [title.name]: { [DEFAULT_STORE_VIEW]: own.title } }),
+        };
+        const opening = own.submenu !== undefined && kind.submenuField !== null
+            ? wayOf(descriptions, tree, into, kind, { ...started, [kind.submenuField]: own.submenu })
+            : null;
+        const way = opening ?? wayOf(descriptions, tree, into, kind, started);
+        if (way !== null) {
+            return way;
         }
     }
 
     return null;
 }
 
-/** Whether a part, or anything inside it, holds this reference in a field its own kind describes as one. */
-function holds(descriptions: Descriptions, parts: readonly Part[], reference: StoredObject): boolean {
-    for (const part of parts) {
-        const kind = descriptions.parts.find((one) => one.code === part.kind);
-        const fields = kind === undefined ? [] : kind.fields.filter((field) => field.type === 'reference');
-        for (const field of fields) {
-            const held = part.values[field.name];
-            if (held !== undefined && sameStored(held, reference)) {
-                return true;
-            }
-        }
-        if (holds(descriptions, part.children, reference)) {
-            return true;
-        }
+/**
+ * How a group of subcategories is added into `into`: over the category the part it is added into leads to, or over
+ * the top of the catalogue when it is added to the bar or that part leads to no category. Null where the kinds do
+ * not let a group stand.
+ */
+export function groupWay(descriptions: Descriptions, tree: Tree, into: string | null): AddingWay | null {
+    const kind = partKind(descriptions, CATEGORY_GROUP_KIND);
+    if (kind === null) {
+        return null;
     }
 
-    return false;
+    return wayOf(descriptions, tree, into, kind, into === null ? {} : referencesFromAbove(descriptions, tree.parts, into, kind));
 }
 
 /**
- * Whether the menu already leads to this reference: some part of it, wherever it stands, holds that very reference
- * in one of the fields its kind describes. A part of a kind this shop says nothing about is passed over, since
- * nothing then says which of its fields is a reference.
+ * Whether the bar already leads to this reference: an item of the bar has it for its own link. What only a submenu
+ * leads to is not in the bar, and neither are the categories a group brings.
  */
-export const ledInMenu = (descriptions: Descriptions, tree: Tree, reference: StoredObject): boolean =>
-    holds(descriptions, tree.parts, reference);
+export const ledInBar = (descriptions: Descriptions, tree: Tree, reference: StoredObject): boolean =>
+    tree.parts.some((part) => {
+        const lead = part.kind === CATEGORY_GROUP_KIND ? null : leadingReferenceOf(descriptions, part);
+
+        return lead !== null && sameStored(lead, reference);
+    });

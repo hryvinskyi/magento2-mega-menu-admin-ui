@@ -23,6 +23,8 @@ import {
     partTitle,
     slotKey,
     type DropSlot,
+    type AutoRow,
+    type GroupLines,
     type TreeEntry,
     type TreeRow,
 } from './tree-layout.ts';
@@ -55,11 +57,18 @@ describe('the rows of the tree', () => {
         const rows = layoutTree(tree(), descriptions, null).filter(isRow);
 
         assert.deepEqual(rows.map((row) => row.part.id), [
-            'mega', 'col', 'block', 'link', 'plain', 'other', 'drop1', 'drop2', 'drop3', 'empty',
+            'mega', 'col', 'block', 'plain', 'other', 'drop1', 'drop2', 'drop3', 'empty',
         ]);
-        assert.deepEqual(rows.map((row) => row.depth), [0, 1, 2, 3, 0, 0, 0, 1, 2, 0]);
+        assert.deepEqual(rows.map((row) => row.depth), [0, 1, 2, 0, 0, 0, 1, 2, 0]);
         const other = rows.find((row) => row.part.id === 'other');
         assert.deepEqual([other?.position, other?.siblings, other?.parentId], [3, 5, null]);
+    });
+
+    it('leave out the links of a block, which its own settings list, so a block of links has nothing to open', () => {
+        const block = layoutTree(tree(), descriptions, null).filter(isRow).find((row) => row.part.id === 'block');
+
+        assert.equal(block?.part.children.length, 1);
+        assert.equal(block.expanded, null);
     });
 
     it('offer no place to put anything down while nothing is picked up', () => {
@@ -151,7 +160,6 @@ describe('what a row carries', () => {
             ['mega', 'label'],
             ['col', 'view_column'],
             ['block', ''],
-            ['link', ''],
             ['plain', 'label'],
             ['other', 'label'],
             ['drop1', 'label'],
@@ -161,24 +169,11 @@ describe('what a row carries', () => {
         ]);
     });
 
-    it('says whether what it is called is a title of its own, so a kind reads beside the name only then', () => {
-        const titled = treeOf(storedTree([
-            { id: 'named', k: 'item', t: { '*': 'Bags' }, link: { k: 'none' }, sub: 'none' },
-            item('unnamed', 'none'),
-        ]));
-
-        assert.deepEqual(carried(layoutTree(titled, descriptions, null), (row) => row.titled), [
-            ['named', true],
-            ['unnamed', false],
-        ]);
-    });
-
     it('says whether it can be collapsed, which is whether anything stands inside it', () => {
         assert.deepEqual(carried(layoutTree(tree(), descriptions, null), (row) => row.expanded), [
             ['mega', true],
             ['col', true],
-            ['block', true],
-            ['link', null],
+            ['block', null],
             ['plain', null],
             ['other', null],
             ['drop1', true],
@@ -204,6 +199,50 @@ describe('a part whose parts are collapsed', () => {
 
         assert.equal(slots(entries).some((slot) => slot.parentId === 'col'), false);
         assert.ok(slotOf(entries, null, 0), 'the places among the parts it stands with are still there');
+    });
+});
+
+describe('a group of subcategories', () => {
+    const group = (id: string): StoredValue => ({ id, k: 'cats', root: { k: 'root' } });
+    const bar = () => treeOf(storedTree([
+        group('top'),
+        item('drop', 'drop', [group('inDrop')]),
+        item('mega', 'mega', [{ id: 'col', k: 'col', w: 12, kids: [{ id: 'block', k: 'links', kids: [] }] }]),
+    ]));
+    const isAuto = (entry: TreeEntry): entry is AutoRow => entry.type === 'auto';
+    const lines: GroupLines = (part) => [{ key: `${part.id}:1`, name: 'Bags', sub: '12 products' }, { key: `${part.id}:2`, name: 'Sale', sub: '' }];
+
+    it('can be opened and closed in the bar and in a dropdown, where its categories can be shown', () => {
+        const rows = layoutTree(bar(), descriptions, null, new Set<string>(), lines).filter(isRow);
+
+        assert.deepEqual(rows.filter((row) => row.part.kind === 'cats').map((row) => row.expanded), [true, true]);
+    });
+
+    it('is followed, one level in, by the lines it is given, which stay out of the places a part could go down in', () => {
+        const entries = layoutTree(bar(), descriptions, null, new Set<string>(), lines);
+
+        const at = entries.findIndex((entry) => entry.type === 'row' && entry.part.id === 'top');
+        assert.deepEqual(entries.slice(at + 1, at + 3).filter(isAuto).map((entry) => [entry.key, entry.depth, entry.name, entry.sub]), [
+            ['top:1', 1, 'Bags', '12 products'],
+            ['top:2', 1, 'Sale', ''],
+        ]);
+        assert.equal(entries.filter(isAuto).length, 4, 'one group in the bar and one in the dropdown');
+    });
+
+    it('is followed by no lines once it is closed', () => {
+        const entries = layoutTree(bar(), descriptions, null, new Set(['top']), lines);
+
+        assert.deepEqual(entries.filter(isAuto).map((entry) => entry.key), ['inDrop:1', 'inDrop:2']);
+    });
+
+    it('is followed by none while no lines are given, and cannot be opened or closed in a block', () => {
+        const inBlock = treeOf(storedTree([
+            item('mega', 'mega', [{ id: 'col', k: 'col', w: 12, kids: [{ id: 'block', k: 'cats', root: { k: 'root' } }] }]),
+        ]));
+
+        assert.equal(layoutTree(bar(), descriptions, null).filter(isAuto).length, 0);
+        assert.equal(layoutTree(inBlock, descriptions, null, new Set<string>(), lines).filter(isAuto).length, 0);
+        assert.equal(layoutTree(inBlock, descriptions, null).filter(isRow).find((row) => row.part.id === 'block')?.expanded, null);
     });
 });
 

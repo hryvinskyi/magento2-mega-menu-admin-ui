@@ -222,3 +222,6 @@
 "Developer","Kūrėjas"
 "Log Publishing and Switching","Registruoti paskelbimą ir perjungimą"
 "Writes each publish and each scheduled switch to var/log/mega_menu.log, with the cache tags it cleared.","Įrašo kiekvieną paskelbimą ir kiekvieną suplanuotą perjungimą į var/log/mega_menu.log kartu su išvalytomis talpyklos žymomis."
+"Checks","Patikros"
+"Check Addresses Outside the Shop","Tikrinti adresus už parduotuvės ribų"
+"Once a night, the server asks each address outside the shop that a menu links to whether it still answers, and the editor’s Checks show what it found. With No, no address is asked, and the Checks say the addresses are not checked.","Kartą per naktį serveris paklausia kiekvieno adreso už parduotuvės ribų, į kurį veda meniu, ar jis vis dar atsako, o redaktoriaus Patikros parodo, ką jis rado. Pasirinkus Ne, joks adresas neklausiamas, o Patikros nurodo, kad adresai netikrinami."

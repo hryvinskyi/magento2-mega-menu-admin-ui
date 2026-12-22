@@ -11,34 +11,39 @@ namespace Hryvinskyi\MegaMenuAdminUi\Model\Menus;
 
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\SwitchInterface;
-use Hryvinskyi\MegaMenuApi\Api\Data\VersionInterface;
 use Hryvinskyi\MegaMenuApi\Api\ScheduleInterface;
+use Hryvinskyi\MegaMenuApi\Api\Suggestion\FirstDraftStateInterface;
 use Hryvinskyi\MegaMenuApi\Api\Version\MenuVersionsInterface;
+use Magento\Framework\Exception\NoSuchEntityException;
+use Psr\Log\LoggerInterface;
 
 /**
- * One menu's row on the Menus page, from what the engine answers about it: its state, where it is placed, its bar,
- * and the line that says what is live, what comes next and who changed it last
+ * One menu's row on the Menus page, from what the engine answers about it: where it stands (MenuStanding), how far
+ * its draft is ahead and what of it needs a look, where it is placed, its bar, and its line of facts (MenuLine)
  *
- * Every fact is the engine's; this only chooses which sentence of the page states it, by a code the page words:
- * - what is live: `never` (never published), `since` (a regular version, `date` it went live), `campaign` (`name`,
- *   `date` it started);
- * - what comes next, for a menu that is live: the next switch (SwitchFacts), or `nothing`; for a menu never
- *   published, where publishing will put it: `willTakeOver` (the header of the store views it serves),
- *   `notPlacedYet` (placed by hand: nothing has placed it yet), `notPlaced` (it serves no store view).
+ * The bar and the checks read a menu's whole content. When one of them cannot be read it is null and the reason is
+ * logged: the row stays, with every action it offers, and so do the rows of the other menus.
  *
- * @phpstan-import-type SwitchShape from SwitchFacts
+ * `proposal` is where the proposal asked for as a menu's first draft stands (FirstDraftStateInterface).
+ *
  * @phpstan-import-type StoreViewShape from StoreViews
+ * @phpstan-import-type HeaderShape from StoreHeaders
  * @phpstan-import-type BarShape from MenuBar
- * @phpstan-type LiveShape array{code: string, name: string, date: string}
+ * @phpstan-import-type NoteShape from MenuStanding
+ * @phpstan-import-type LineShape from MenuLine
+ * @phpstan-import-type WarningsShape from MenuWarnings
  * @phpstan-type RowShape array{
  *     id: int,
  *     name: string,
  *     code: string,
- *     live: bool,
+ *     status: string,
  *     changes: int,
+ *     checks: WarningsShape|null,
+ *     proposal: string,
  *     place: array{code: string, stores: list<StoreViewShape>},
- *     bar: BarShape,
- *     line: array{live: LiveShape, next: SwitchShape, changed: array{on: string, by: string}},
+ *     bar: BarShape|null,
+ *     line: LineShape,
+ *     notes: list<NoteShape>,
  *     may: array{rename: bool, duplicate: bool, delete: bool}
  * }
  */
@@ -47,16 +52,22 @@ class MenuRows
     /**
      * @param MenuVersionsInterface $versions
      * @param ScheduleInterface $schedule
+     * @param MenuStanding $standing
+     * @param MenuLine $line
      * @param MenuBar $bar
-     * @param SwitchFacts $switches
-     * @param AdminDates $dates
+     * @param MenuWarnings $warnings
+     * @param FirstDraftStateInterface $proposals
+     * @param LoggerInterface $logger
      */
     public function __construct(
         private readonly MenuVersionsInterface $versions,
         private readonly ScheduleInterface $schedule,
+        private readonly MenuStanding $standing,
+        private readonly MenuLine $line,
         private readonly MenuBar $bar,
-        private readonly SwitchFacts $switches,
-        private readonly AdminDates $dates
+        private readonly MenuWarnings $warnings,
+        private readonly FirstDraftStateInterface $proposals,
+        private readonly LoggerInterface $logger
     ) {
     }
 
@@ -65,101 +76,76 @@ class MenuRows
      *
      * @param MenuInterface $menu
      * @param array<int,StoreViewShape> $stores The shop's store views, keyed by id
+     * @param array<int,HeaderShape> $headers What the header of each store view shows, keyed by store view
      * @param int $defaultStoreId
      * @param string $now The instant the page is drawn for, in UTC
      * @param SwitchInterface|null $next The menu's next switch; null when none is coming
      * @param bool $mayChange Whether the admin may change menus
      * @return RowShape
-     * @throws \Magento\Framework\Exception\NoSuchEntityException When the menu was removed while it was read
+     * @throws NoSuchEntityException When the menu was removed while it was read
      */
     public function row(
         MenuInterface $menu,
         array $stores,
+        array $headers,
         int $defaultStoreId,
         string $now,
         ?SwitchInterface $next,
         bool $mayChange
     ): array {
-        $live = $this->schedule->liveAt($menu->getId(), $now);
-        $served = $this->served($menu, $stores);
+        $id = $menu->getId();
+        $live = $this->schedule->liveAt($id, $now);
+        $standing = $this->standing->of($menu, $live, $next, $headers);
+        $placed = array_values(array_intersect_key($stores, array_flip($menu->getStoreIds())));
+        $checks = $this->read(
+            $menu,
+            'The checks of a menu could not be run.',
+            fn (): array => $this->warnings->of($this->versions->draftOf($id), $menu->getStoreIds())
+        );
+        $bar = $this->read(
+            $menu,
+            'The bar of a menu could not be read.',
+            fn (): array => $this->bar->of($menu, $live, $defaultStoreId, $now, $standing['shownIn'])
+        );
 
         return [
-            'id' => $menu->getId(),
+            'id' => $id,
             'name' => $menu->getName(),
             'code' => $menu->getCode(),
-            'live' => $live !== null,
-            'changes' => $this->versions->unpublishedChanges($menu->getId()),
-            'place' => ['code' => $menu->getPlace(), 'stores' => $served],
-            'bar' => $this->bar->of($menu, $live !== null, $defaultStoreId),
-            'line' => [
-                'live' => $this->live($live),
-                'next' => $live === null ? $this->placement($menu, $served) : $this->next($next),
-                'changed' => ['on' => $this->dates->date($menu->getUpdatedAt()), 'by' => $menu->getUpdatedBy()],
-            ],
+            'status' => $standing['status'],
+            'changes' => $this->versions->unpublishedChanges($id),
+            'checks' => $checks,
+            'proposal' => $live === null ? $this->proposals->of($id) : FirstDraftStateInterface::NONE,
+            'place' => ['code' => $menu->getPlace(), 'stores' => $placed],
+            'bar' => $bar['bar'] ?? null,
+            'line' => $this->line->of($menu, $live, $next, $standing['shownIn'] !== [], $placed !== []),
+            'notes' => $live !== null && ($bar['waiting'] ?? false)
+                ? [...$standing['notes'], $this->standing->waiting($live)]
+                : $standing['notes'],
             'may' => ['rename' => $mayChange, 'duplicate' => $mayChange, 'delete' => $mayChange],
         ];
     }
 
     /**
-     * The store views a menu serves, in the shop's order
+     * Read a part of a row, or log why it cannot be read
      *
+     * @template T of array<string, mixed>
      * @param MenuInterface $menu
-     * @param array<int,StoreViewShape> $stores
-     * @return list<StoreViewShape>
+     * @param string $failed What the log says
+     * @param \Closure():T $part
+     * @return T|null Null when it cannot be read
+     * @throws NoSuchEntityException When the menu was removed while it was read
      */
-    private function served(MenuInterface $menu, array $stores): array
+    private function read(MenuInterface $menu, string $failed, \Closure $part): ?array
     {
-        return array_values(array_intersect_key($stores, array_flip($menu->getStoreIds())));
-    }
+        try {
+            return $part();
+        } catch (NoSuchEntityException $removed) {
+            throw $removed;
+        } catch (\Throwable $failure) {
+            $this->logger->error($failed, ['menu' => $menu->getId(), 'exception' => $failure]);
 
-    /**
-     * What is live of a menu
-     *
-     * @param VersionInterface|null $live
-     * @return LiveShape
-     */
-    private function live(?VersionInterface $live): array
-    {
-        if ($live === null) {
-            return ['code' => 'never', 'name' => '', 'date' => ''];
+            return null;
         }
-        if ($live->getKind() === VersionInterface::KIND_CAMPAIGN) {
-            return [
-                'code' => 'campaign',
-                'name' => $live->getName(),
-                'date' => $this->dates->date((string) $live->getStartsAt()),
-            ];
-        }
-
-        return ['code' => 'since', 'name' => '', 'date' => $this->dates->date((string) $live->getLiveFrom())];
-    }
-
-    /**
-     * What comes next for a live menu
-     *
-     * @param SwitchInterface|null $next
-     * @return SwitchShape
-     */
-    private function next(?SwitchInterface $next): array
-    {
-        return $next === null ? $this->switches->sentence('nothing') : $this->switches->of($next);
-    }
-
-    /**
-     * Where publishing will put a menu never published
-     *
-     * @param MenuInterface $menu
-     * @param list<StoreViewShape> $served
-     * @return SwitchShape
-     */
-    private function placement(MenuInterface $menu, array $served): array
-    {
-        if ($served === []) {
-            return $this->switches->sentence('notPlaced');
-        }
-
-        return $this->switches->sentence(
-            $menu->getPlace() === MenuInterface::PLACE_HEADER ? 'willTakeOver' : 'notPlacedYet'
-        );
     }
 }

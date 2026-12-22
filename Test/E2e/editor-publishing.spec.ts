@@ -1,5 +1,5 @@
 import { ADMIN_TAG, expect } from '@hryvinskyi/magento2-e2e';
-import { BLOCK_KINDS, EditorPage } from './editor-page';
+import { EditorPage } from './editor-page';
 import { threeItems } from './editor-trees';
 import { onTheMenusShop, test } from './menus-admin-test';
 
@@ -32,17 +32,14 @@ test(
 
         await expect(publish, 'a stored draft may be published').toBeEnabled();
 
-        // A part the engine will not accept: the draft on the screen then stays ahead of the stored one.
-        const page = await editor.addBlock('c_beta', BLOCK_KINDS.page);
+        await editor.addRefusedCmsBlock('c_beta', block);
 
-        await expect(editor.strips).toContainText(/^Not saved: the menu is not complete at /, { timeout: 15_000 });
         await expect(unsaved, 'the header says the draft holds something the shop has not got').toBeVisible();
         await expect(publish, 'and publishing is refused while it does').toBeDisabled();
 
-        await editor.choose(page);
         await editor.form.getByLabel('Heading').fill('Admin flow publish heading');
-        await editor.form.getByLabel('Identifier of the block').fill(block);
         await editor.expectSaved();
+        await expect(editor.strips).toHaveCount(0);
 
         await expect(unsaved, 'once the shop has it the header says nothing is unsaved').toHaveCount(0);
         await expect(publish, 'and publishing is offered').toBeEnabled();
@@ -50,6 +47,7 @@ test(
         await publish.click();
         const drawer = editor.page.getByRole('dialog', { name: 'Publish this menu' });
 
+        await expect(drawer.getByText('Now', { exact: true })).toBeVisible();
         await expect(drawer.locator('.mega-menu-editor__takeovers li'), 'one line for each store view that will show this menu')
             .toHaveCount(1);
         await expect(

@@ -5,10 +5,6 @@ import { onTheMenusShop, test } from './menus-admin-test';
 
 onTheMenusShop();
 
-/** The offer the keyboard is on, by the words it reads. */
-const offerWithTheKeyboard = (editor: EditorPage): Promise<string> =>
-    editor.page.evaluate(() => (document.activeElement?.textContent ?? '').trim());
-
 test(
     'a row’s menu holds the same offers wherever the row stands: an offer this part cannot take is drawn, said to be unavailable and walked past by the keys, and the offer that asks which kind to add opens what may be added for that very part',
     { tag: ADMIN_TAG },
@@ -23,18 +19,15 @@ test(
         await expect(editor.offer('Move up'), 'the first row still offers moving up').toBeVisible();
         await expect(editor.offer('Move up'), 'and says nobody can take it').toBeDisabled();
         await expect(editor.offer('Move down')).toBeEnabled();
-        expect(
-            await offerWithTheKeyboard(editor),
-            'the keyboard opens on the first offer that can be taken, not on the one that cannot',
-        ).toBe('Move down');
+        await expect(editor.offer('Move down'), 'the keyboard opens on the first enabled offer').toBeFocused();
 
         await editor.page.keyboard.press('Home');
 
-        expect(await offerWithTheKeyboard(editor), 'and Home never reaches it either').toBe('Move down');
+        await expect(editor.offer('Move down'), 'Home skips the disabled offer').toBeFocused();
 
         await editor.page.keyboard.press('ArrowUp');
 
-        expect(await offerWithTheKeyboard(editor), 'nor does walking back from it, which wraps to the last').toBe('Delete');
+        await expect(editor.offer('Delete'), 'walking back wraps to the last offer').toBeFocused();
 
         await editor.page.keyboard.press('Escape');
         await editor.openRowMenu('i_gamma');
@@ -47,9 +40,11 @@ test(
         await expect(editor.offer('Move down'), 'while the one it cannot take is the other end’s').toBeDisabled();
 
         await editor.page.keyboard.press('Escape');
-        await editor.takeOffer('c_beta', 'Add inside it');
+        await editor.expand('i_beta');
+        await editor.takeOffer('c_beta', 'Add a block');
 
-        await expect(editor.paneTitle, 'the adding opens for the part whose row asked for it').toHaveText('Add under Column');
+        await expect(editor.paneTitle, 'the adding opens for the part whose row asked for it').toHaveText('Add a block');
+        await expect(editor.paneTrail).toHaveText('Beta › Column 1');
         await expect(editor.tree, 'in the column, in place of the menu').toHaveCount(0);
     },
 );

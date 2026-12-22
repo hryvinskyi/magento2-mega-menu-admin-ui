@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Magento\Framework\App\Response;
+
+/** Signature of the file response factory before Magento generates it. */
+class FileFactory
+{
+    /**
+     * Create a file response.
+     *
+     * @param array<string, mixed> $data Constructor arguments keyed by name
+     * @return File
+     */
+    public function create(array $data = []): File
+    {
+        throw new \BadMethodCallException('Declaration for static analysis only.');
+    }
+}

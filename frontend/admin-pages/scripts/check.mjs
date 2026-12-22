@@ -11,14 +11,15 @@
  *   node scripts/check.mjs                 the UI library's version against the kit's, then every project here
  *   node scripts/check.mjs <tsconfig> ...  the projects named
  *
- * The workspace maps the kit's bare specifier in its own tsconfig.json, one candidate location per layout the kit may
- * be installed in. Before anything is compiled, the mapped specifier must resolve to a declaration file that exists;
+ * The workspace maps the bare specifiers of what other packages publish in its own tsconfig.json — the kit's
+ * declarations, the expression builder's, and the preview protocol's source — one candidate location per layout each
+ * package may be installed in. Before anything is compiled, every mapped specifier must resolve to a file that exists;
  * otherwise the check stops with a message naming the specifier and every place tried, rather than the compiler's
  * "cannot find module". The sources and tests are one project; the workspace's own scripts are another, checked as
  * JavaScript with their JSDoc types. The pure modules (each `src/<page>/domain/`) are a third, checked without the DOM
  * and without the UI library: their project maps the kit's specifier to the kit's pure declarations
  * (`types/pure.d.ts`) alone, so a pure module that reached for a component, the page or the network would not
- * compile.
+ * compile. The settings page's scripts, which the admin loads as they are written, are a fourth.
  *
  * The page loads one UI library, the kit's, so this workspace builds and tests against the same version: the check
  * fails when the kit pins another one. Exits non-zero when a package is missing, the versions differ, or a project
@@ -34,10 +35,23 @@ const WORKSPACE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TSC = join(WORKSPACE, 'node_modules', 'typescript', 'bin', 'tsc');
 
 /** Every project of this workspace, in the order they are checked. */
-export const PROJECTS = Object.freeze(['tsconfig.json', 'tsconfig.domain.json', 'tsconfig.scripts.json']);
+export const PROJECTS = Object.freeze([
+    'tsconfig.json',
+    'tsconfig.domain.json',
+    'tsconfig.scripts.json',
+    'tsconfig.settings.json',
+]);
 
-/** The specifier the workspace's tsconfig maps to the kit's published declarations. */
-const PUBLISHED = Object.freeze(['@hryvinskyi/admin-ui']);
+/**
+ * The specifiers the workspace's tsconfig maps to what other packages publish: the kit's declarations, the expression
+ * builder's, and the source of the preview protocol, which the build bundles.
+ */
+const PUBLISHED = Object.freeze([
+    '@hryvinskyi/admin-ui',
+    '@hryvinskyi/admin-ui/testing',
+    'Hryvinskyi_UiFormElements/js/expression-builder/mount',
+    'Hryvinskyi_MegaMenuApi/preview-protocol',
+]);
 
 /**
  * A parsed JSON object, or an empty one for anything else
@@ -71,7 +85,7 @@ function mappedPlaces(specifier) {
 }
 
 /**
- * Whether the published specifier resolves to declarations that exist; says so when it does not
+ * Whether every published specifier resolves to a file that exists; says so when one does not
  *
  * @returns {boolean}
  */
@@ -83,7 +97,7 @@ function publishedTypesResolve() {
             return existsSync(place);
         });
         if (found === undefined) {
-            process.stderr.write(`${specifier} resolves to no declaration file: install the package that publishes `
+            process.stderr.write(`${specifier} resolves to no file: install the package that publishes `
                 + `it, or check it out beside this module. Tried:\n  ${places.join('\n  ')}\n`);
             resolved = false;
         } else {

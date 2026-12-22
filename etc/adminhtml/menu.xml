@@ -6,13 +6,13 @@
  * GitHub: https://github.com/hryvinskyi
  */
 -->
-<!-- Content › Elements › Mega Menu opens the module's Menus page, for an admin allowed to see the module -->
+<!-- Content › Elements › Mega Menu opens the overview for an admin allowed to see the module. -->
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Backend:etc/menu.xsd">
     <menu>
         <add id="Hryvinskyi_MegaMenuAdminUi::mega_menu" title="Mega Menu" translate="title"
              module="Hryvinskyi_MegaMenuAdminUi" sortOrder="60" parent="Magento_Backend::content_elements"
-             action="hryvinskyi_mega_menu/menus/index"
+             action="hryvinskyi_mega_menu/overview/index"
              resource="Hryvinskyi_MegaMenu::view"/>
     </menu>
 </config>

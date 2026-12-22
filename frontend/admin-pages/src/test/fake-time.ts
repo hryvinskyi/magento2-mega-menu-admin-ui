@@ -21,7 +21,7 @@ export interface FakeTime {
     readonly clock: Clock;
     /** How many waits have been started and neither run nor cancelled. */
     waiting(): number;
-    /** Moves the clock on by `ms` and runs every wait that is due, oldest first. */
+    /** Moves the clock on by `ms` and runs every wait that comes due on the way, those the runs start included. */
     advance(ms: number): void;
     /** The moment the clock reads now. */
     now(): number;
@@ -46,12 +46,16 @@ export function fakeTime(start = 1_767_225_600_000): FakeTime {
         clock: { now: (): number => moment },
         waiting: (): number => waits.filter((wait) => !wait.cancelled).length,
         advance(ms: number): void {
-            moment += ms;
-            const due = waits.filter((wait) => !wait.cancelled && wait.due <= moment);
-            for (const wait of due) {
+            const until = moment + ms;
+            const next = (): Wait | undefined => waits
+                .filter((wait) => !wait.cancelled && wait.due <= until)
+                .sort((one, other) => one.due - other.due)[0];
+            for (let wait = next(); wait !== undefined; wait = next()) {
+                moment = Math.max(moment, wait.due);
                 wait.cancelled = true;
                 wait.run();
             }
+            moment = until;
         },
         now: (): number => moment,
     };

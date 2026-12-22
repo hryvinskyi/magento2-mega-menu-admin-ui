@@ -19,7 +19,7 @@ import type { Refusal } from './tree-changes.ts';
 import { printTree } from './tree-document.ts';
 import type { StoredValue } from './stored-values.ts';
 import { partIds, type Tree } from './tree.ts';
-import { duplicatePart, movePart, removePart, setPartField } from './tree-moves.ts';
+import { clearPartField, duplicatePart, movePart, removePart, setPartField } from './tree-moves.ts';
 
 const descriptions: Descriptions = editorDescriptions();
 
@@ -177,28 +177,56 @@ describe('a drag the kinds refuse', () => {
 
 describe('a part taken out', () => {
     it('takes everything inside it with it', () => {
-        const change = removePart(tree(), 'it2');
+        const change = removePart(tree(), descriptions, 'it2');
         assert.ok(change.ok);
         assert.deepEqual(partIds(change.tree), ['it1', 'col1', 'blk1', 'lnk1', 'it5', 'cat1', 'it6', 'it7', 'it8', 'stars1']);
     });
 
     it('is refused when the tree does not have it', () => {
-        const change = removePart(tree(), 'nope');
+        const change = removePart(tree(), descriptions, 'nope');
         assert.ok(!change.ok);
         assert.deepEqual(change.refusal, { code: 'no-such-part', partId: 'nope' });
     });
 
     it('leaves the bar with nothing in it when it was the one part standing there', () => {
-        const change = removePart(treeOf(storedTree([item('only', 'none')])), 'only');
+        const change = removePart(treeOf(storedTree([item('only', 'none')])), descriptions, 'only');
 
         assert.ok(change.ok, 'emptying the bar is nobody’s to refuse');
         assert.deepEqual(partIds(change.tree), []);
+    });
+
+    const leadsTo = (id: string, category: number): StoredValue => ({ id, k: 'item', link: { k: 'cat', id: category }, sub: 'none' });
+    const withGroups = (): Tree => treeOf(storedTree([
+        leadsTo('bags', 7),
+        { id: 'about', k: 'item', link: { k: 'none' }, sub: 'drop', kids: [leadsTo('inside', 8)] },
+        { id: 'later', k: 'cats', root: { k: 'root' }, rest: true, ov: [{ cat: { k: 'cat', id: 7 }, t: { '*': 'Seven' } }] },
+        { id: 'shoes', k: 'cats', root: { k: 'cat', id: 9 } },
+    ]));
+
+    it('stays out of the bar when it led to a category: the group of categories added later leaves that category out', () => {
+        const before = withGroups();
+        const change = removePart(before, descriptions, 'bags');
+
+        assert.ok(change.ok);
+        assert.equal(change.tree.revision, before.revision + 1, 'both are one change');
+        assert.deepEqual(printedAt(change.tree, [1]), {
+            id: 'later', k: 'cats', root: { k: 'root' }, rest: true,
+            ov: [{ cat: { k: 'cat', id: 7 }, t: { '*': 'Seven' }, hide: true }],
+        });
+        assert.deepEqual(printedAt(change.tree, [2]), { id: 'shoes', k: 'cats', root: { k: 'cat', id: 9 } }, 'a group of a category’s own is not asked');
+    });
+
+    it('changes no group when it stood under an item, where that group never looks', () => {
+        const change = removePart(withGroups(), descriptions, 'inside');
+
+        assert.ok(change.ok);
+        assert.deepEqual(printedAt(change.tree, [2]), printedAt(withGroups(), [2]));
     });
 });
 
 describe('a part copied', () => {
     it('stands next to the one it was copied from, holding everything it held, under identifiers of its own', () => {
-        const change = duplicatePart(tree(), 'it2');
+        const change = duplicatePart(tree(), descriptions, 'it2', null);
 
         assert.ok(change.ok);
         assert.deepEqual(printedAt(change.tree, [2]), {
@@ -220,8 +248,19 @@ describe('a part copied', () => {
         ], 'the part it was copied from keeps its own identifiers, and nothing else moved');
     });
 
+    it('takes the title it is given for every store view and keeps the ones typed for single ones', () => {
+        const titled = treeOf(storedTree([{ id: 'a', k: 'item', t: { '*': 'Bags', de: 'Taschen' }, link: { k: 'none' }, sub: 'none' }]));
+        const change = duplicatePart(titled, descriptions, 'a', 'Bags (copy)');
+
+        assert.ok(change.ok);
+        assert.deepEqual(
+            change.tree.parts.map((part) => part.values['t']),
+            [{ '*': 'Bags', de: 'Taschen' }, { '*': 'Bags (copy)', de: 'Taschen' }]
+        );
+    });
+
     it('is refused when the tree does not have it', () => {
-        const change = duplicatePart(tree(), 'nope');
+        const change = duplicatePart(tree(), descriptions, 'nope', null);
 
         assert.ok(!change.ok);
         assert.deepEqual(change.refusal, { code: 'no-such-part', partId: 'nope' });
@@ -245,27 +284,18 @@ describe('one field of one part set', () => {
         assert.deepEqual(printedAt(change.tree, [0]), printedAt(from, [0]));
     });
 
-    it('gives an item whose submenu becomes a panel the column that panel starts with', () => {
-        const change = setPartField(tree(), descriptions, { partId: 'it5', field: 'sub', value: 'mega' });
+    it('changes what an item holds with its submenu, when the field is the one that names it', () => {
+        const change = setPartField(tree(), descriptions, { partId: 'it5', field: 'sub', value: 'drop' });
         assert.ok(change.ok);
         assert.deepEqual(printedAt(change.tree, [2]), {
             id: 'it5',
             k: 'item',
             link: { k: 'cat', id: 7 },
-            sub: 'mega',
+            sub: 'drop',
             hl: true,
             cond: null,
-            kids: [{ id: 'p1', k: 'col', w: 12, kids: [] }],
+            kids: [{ id: 'p1', k: 'cats', root: { k: 'cat', id: 7 }, hideEmpty: true }],
         });
-    });
-
-    it('keeps the columns an item already holds when its submenu becomes another panel', () => {
-        const change = setPartField(tree(), descriptions, { partId: 'it1', field: 'sub', value: 'tabs' });
-        assert.ok(change.ok);
-        const printed = printedAt(change.tree, [0]);
-        assert.ok(printed !== null && typeof printed === 'object');
-        assert.deepEqual(Reflect.get(printed, 'sub'), 'tabs');
-        assert.deepEqual(printedAt(change.tree, [0, 0]), printedAt(tree(), [0, 0]));
     });
 
     const rows: readonly (readonly [string, { partId: string; field: string; value: StoredValue }, Refusal])[] = [
@@ -273,16 +303,6 @@ describe('one field of one part set', () => {
             'a field the kind does not name',
             { partId: 'it5', field: 'nope', value: 1 },
             { code: 'field-not-described', kind: 'item', field: 'nope' },
-        ],
-        [
-            'a submenu that holds nothing, under an item that holds parts',
-            { partId: 'it2', field: 'sub', value: 'none' },
-            { code: 'inside-has-nowhere-to-stand', partId: 'it2', kind: 'item' },
-        ],
-        [
-            'a submenu whose parts are columns, under an item holding items',
-            { partId: 'it2', field: 'sub', value: 'mega' },
-            { code: 'kind-may-not-stand-here', partId: 'it3', kind: 'item', place: 'panel' },
         ],
         [
             'a submenu that does not open where the item stands',
@@ -307,6 +327,40 @@ describe('one field of one part set', () => {
             assert.ok(!answer.ok);
             assert.deepEqual(answer.refusal, refusal);
             assert.deepEqual(printTree(from), printTree(tree()));
+        });
+    }
+});
+
+describe('one field of one part cleared', () => {
+    it('takes the field out of that part, keeps its other fields, and leaves every other part alone', () => {
+        const from = tree();
+        const change = clearPartField(from, descriptions, { partId: 'it5', field: 'cond' });
+        assert.ok(change.ok);
+        assert.deepEqual(printedAt(change.tree, [2]), { id: 'it5', k: 'item', link: { k: 'cat', id: 7 }, sub: 'none', hl: true });
+        assert.deepEqual(printedAt(change.tree, [0]), printedAt(from, [0]));
+        assert.equal(change.tree.revision, from.revision + 1);
+    });
+
+    it('changes nothing when the part does not hold the field', () => {
+        const from = tree();
+        const change = clearPartField(from, descriptions, { partId: 'it5', field: 'badge' });
+        assert.ok(change.ok);
+        assert.ok(change.tree === from, 'the very same tree, so nothing is saved');
+    });
+
+    const rows: readonly (readonly [string, { partId: string; field: string }, Refusal])[] = [
+        ['a part the tree does not have', { partId: 'nope', field: 'cond' }, { code: 'no-such-part', partId: 'nope' }],
+        [
+            'a field the kind does not name',
+            { partId: 'it5', field: 'nope' },
+            { code: 'field-not-described', kind: 'item', field: 'nope' },
+        ],
+    ];
+    for (const [rule, change, refusal] of rows) {
+        it(`is refused: ${rule}`, () => {
+            const answer = clearPartField(tree(), descriptions, change);
+            assert.ok(!answer.ok);
+            assert.deepEqual(answer.refusal, refusal);
         });
     }
 });

@@ -5,8 +5,7 @@
  */
 
 /**
- * Where the drawer that adds to a menu stands: what is being looked for, what has been found so far, and what was
- * added last.
+ * Where the drawer that adds to a menu stands: what is being looked for, and what has been found so far.
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -72,20 +71,5 @@ describe('what the drawer shows', () => {
 
         assert.deepEqual(shownThings(failed), []);
         assert.ok(failed.standing.kind === 'failed');
-    });
-});
-
-describe('what was added', () => {
-    it('is named until something else is added', () => {
-        const added = addingReducer(typed('bag'), { type: 'added', name: 'Bags' });
-
-        assert.ok(added.added === 'Bags');
-        assert.ok(addingReducer(added, { type: 'added', name: 'Sale' }).added === 'Sale');
-    });
-
-    it('is forgotten once other words are typed', () => {
-        const added = addingReducer(typed('bag'), { type: 'added', name: 'Bags' });
-
-        assert.ok(typed('sal', added).added === null);
     });
 });

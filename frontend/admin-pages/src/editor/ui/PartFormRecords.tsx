@@ -14,7 +14,7 @@
  * an entry is asked for.
  */
 import type { ComponentChildren, JSX } from 'preact';
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { Button, fieldIds, usePage } from '@hryvinskyi/admin-ui';
 import { isObject, wholeFields } from '../domain/field-values.ts';
 import type { Descriptions, FieldDescription } from '../domain/kind-descriptions.ts';
@@ -107,10 +107,27 @@ function Entry({ id, head, readOnly, onRemove, children }: EntryProps): JSX.Elem
     );
 }
 
+/**
+ * A key for each entry of a list, which an entry keeps when one before it is taken out: a form of an entry holds what is
+ * typed and not whole yet, and must not pass to the entry that moves into its place.
+ */
+function useEntryKeys(length: number): { readonly keys: readonly number[]; readonly remove: (index: number) => void } {
+    const held = useRef<{ keys: number[]; next: number }>({ keys: [], next: 0 });
+    const { current } = held;
+    current.keys.length = Math.min(current.keys.length, length);
+    while (current.keys.length < length) {
+        current.keys.push(current.next);
+        current.next += 1;
+    }
+
+    return { keys: current.keys, remove: (index) => void current.keys.splice(index, 1) };
+}
+
 export function RecordsControl({ id, field, value, descriptions, readOnly, onChange, Nested }: ControlProps): JSX.Element {
     const { translator } = usePage();
     const [adding, setAdding] = useState(false);
     const list = Array.isArray(value) ? value : [];
+    const { keys, remove } = useEntryKeys(list.length);
     const key = field.keyField;
     const named = (entry: StoredObject): boolean =>
         key !== null && list.some((held) => isObject(held) && sameStored(held[key] ?? null, entry[key] ?? null));
@@ -120,11 +137,14 @@ export function RecordsControl({ id, field, value, descriptions, readOnly, onCha
             {list.length === 0 ? <p class="mega-menu-editor__nothing">{translator.t('editor.form.records.empty')}</p> : null}
             {list.map((entry, index) => (isObject(entry) ? (
                 <Entry
-                    key={index}
+                    key={keys[index]}
                     id={`${id}-${index}`}
                     head={entryHead(descriptions, field, entry) || `${field.label} ${index + 1}`}
                     readOnly={readOnly}
-                    onRemove={() => onChange(list.filter((_held, at) => at !== index))}
+                    onRemove={() => {
+                        remove(index);
+                        onChange(list.filter((_held, at) => at !== index));
+                    }}
                 >
                     <RecordFields
                         id={`${id}-${index}`}

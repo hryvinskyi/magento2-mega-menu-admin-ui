@@ -59,9 +59,7 @@ function made(value: unknown): MadeCategory {
 }
 
 /**
- * The shop's catalogue as the editor's flows use it: the categories they make to search, add and list, and the counts
- * the engine reads to tell a category with something to buy from one without. The flows make what they need and give it
- * back, so none of them depends on what the shop's catalogue happens to hold.
+ * The flows create and remove their own categories and content. Filter links use the store view's indexed products.
  */
 export class MenusCatalogue {
     private readonly magentoRoot: string;
@@ -164,27 +162,23 @@ export class MenusCatalogue {
     }
 
     /**
-     * Finds a category of the catalogue and an attribute of its products that the engine reads values of together, so a
-     * block of filter links over them has links to print. The filter's values come from the catalogue's indexes, which a
-     * flow cannot make in a moment: what the shop already holds is read, and a shop that holds none is refused by name.
+     * Finds an active category at any depth with values for an attribute the editor offers in this store view.
      */
     async findFilterable(): Promise<FilterableCategory> {
         const printed = await runInShop(this.magentoRoot, php([
             '$store = $objects->get(\\Magento\\Store\\Model\\StoreManagerInterface::class)->getDefaultStoreView();',
-            '$reader = $objects->get(\\Hryvinskyi\\MegaMenu\\Model\\Catalogue\\AttributeValuesReaderInterface::class);',
-            '$hidden = $objects->get(\\Hryvinskyi\\MegaMenu\\Model\\Catalogue\\StockDisplayInterface::class)->hidesOutOfStock();',
-            '$connection = $objects->get(\\Magento\\Framework\\App\\ResourceConnection::class)->getConnection();',
-            '$codes = $connection->fetchCol(',
-            '    \'SELECT a.attribute_code FROM \' . $connection->getTableName(\'eav_attribute\') . \' a JOIN \'',
-            '    . $connection->getTableName(\'catalog_eav_attribute\') . \' c ON c.attribute_id = a.attribute_id \'',
-            '    . \'WHERE c.is_filterable > 0 AND a.entity_type_id = 4 AND a.frontend_input IN (\\\'select\\\', \\\'multiselect\\\') ORDER BY a.attribute_code\'',
-            ');',
-            '$collection = $objects->get(\\Magento\\Catalog\\Model\\ResourceModel\\Category\\CollectionFactory::class)->create();',
-            '$collection->addAttributeToFilter(\'level\', 2)->addAttributeToFilter(\'is_active\', 1)->addAttributeToSelect(\'name\');',
-            'foreach ($collection as $category) {',
-            '    foreach ($codes as $code) {',
-            '        if ($reader->valuesIn((int) $store->getId(), (int) $category->getId(), (string) $code, $hidden) !== []) {',
-            '            echo json_encode([\'id\' => (int) $category->getId(), \'attribute\' => (string) $code]);',
+            '$storeId = (int) $store->getId();',
+            '$catalogue = $objects->get(\\Hryvinskyi\\MegaMenuApi\\Api\\Reference\\CatalogueListInterface::class)->of($storeId);',
+            '$attributes = $objects->get(\\Hryvinskyi\\MegaMenuApi\\Api\\Editing\\BlockChoicesInterface::class)->filterAttributes($storeId);',
+            '$values = $objects->get(\\Hryvinskyi\\MegaMenuApi\\Api\\Editing\\FilterValuesInterface::class);',
+            'foreach ($catalogue->getCategories() as $category) {',
+            '    if (!$category->isActive()) {',
+            '        continue;',
+            '    }',
+            '    foreach ($attributes as $attribute) {',
+            '        $code = $attribute->getValue();',
+            '        if ($values->of($storeId, $category->getId(), $code) !== []) {',
+            '            echo json_encode([\'id\' => $category->getId(), \'attribute\' => $code]);',
             '            return;',
             '        }',
             '    }',

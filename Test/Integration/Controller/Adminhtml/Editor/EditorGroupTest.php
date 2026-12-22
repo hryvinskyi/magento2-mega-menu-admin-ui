@@ -13,7 +13,6 @@ use Hryvinskyi\MegaMenuAdminUi\Test\Integration\Fixture\AsksAsTheMenusPage;
 use Hryvinskyi\MegaMenuAdminUi\Test\Integration\Fixture\ShopMenus;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\TreeParserInterface;
-use Hryvinskyi\MegaMenuApi\Api\Version\VersionEditingInterface;
 use Magento\Catalog\Api\CategoryRepositoryInterface;
 use Magento\Catalog\Model\Category;
 use Magento\Catalog\Model\ResourceModel\Category as CategoryResource;
@@ -165,9 +164,7 @@ class EditorGroupTest extends AbstractBackendController
         ]);
         $parser = Bootstrap::getObjectManager()->get(TreeParserInterface::class);
         self::assertInstanceOf(TreeParserInterface::class, $parser);
-        $editing = Bootstrap::getObjectManager()->get(VersionEditingInterface::class);
-        self::assertInstanceOf(VersionEditingInterface::class, $editing);
-        $editing->saveDraft(
+        ShopMenus::saveDraft(
             $menu->getId(),
             $parser->parse((string) json_encode([
                 'v' => 1,
@@ -187,8 +184,7 @@ class EditorGroupTest extends AbstractBackendController
                         ]],
                     ]],
                 ]],
-            ], JSON_THROW_ON_ERROR)),
-            ShopMenus::ACTOR
+            ], JSON_THROW_ON_ERROR))
         );
 
         return $menu;

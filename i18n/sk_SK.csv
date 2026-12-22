@@ -222,3 +222,6 @@
 "Developer","Vývojár"
 "Log Publishing and Switching","Zaznamenávať publikovanie a prepínanie"
 "Writes each publish and each scheduled switch to var/log/mega_menu.log, with the cache tags it cleared.","Zapíše každé publikovanie a každé plánované prepnutie do var/log/mega_menu.log spolu so značkami pamäte, ktoré vyčistilo."
+"Checks","Kontroly"
+"Check Addresses Outside the Shop","Kontrolovať adresy mimo obchodu"
+"Once a night, the server asks each address outside the shop that a menu links to whether it still answers, and the editor’s Checks show what it found. With No, no address is asked, and the Checks say the addresses are not checked.","Raz za noc sa server opýta každej adresy mimo obchodu, na ktorú odkazuje menu, či ešte odpovedá, a Kontroly v editore ukážu, čo zistil. Pri voľbe Nie sa server nepýta žiadnej adresy a Kontroly uvedú, že sa adresy nekontrolujú."

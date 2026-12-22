@@ -32,6 +32,21 @@
                 "../../../magento2-admin-ui/frontend/admin-ui/types/index.d.ts",
                 "../../../../../../vendor/hryvinskyi/magento2-admin-ui/frontend/admin-ui/types/index.d.ts"
             ],
+            "@hryvinskyi/admin-ui/testing": [
+                "../../../AdminUi/frontend/admin-ui/types/testing.d.ts",
+                "../../../magento2-admin-ui/frontend/admin-ui/types/testing.d.ts",
+                "../../../../../../vendor/hryvinskyi/magento2-admin-ui/frontend/admin-ui/types/testing.d.ts"
+            ],
+            "Hryvinskyi_MegaMenuApi/preview-protocol": [
+                "../../../MegaMenuApi/frontend/preview-protocol/src/protocol.ts",
+                "../../../magento2-mega-menu-api/frontend/preview-protocol/src/protocol.ts",
+                "../../../../../../vendor/hryvinskyi/magento2-mega-menu-api/frontend/preview-protocol/src/protocol.ts"
+            ],
+            "Hryvinskyi_UiFormElements/js/expression-builder/mount": [
+                "../../../UiFormElements/types/mount.d.ts",
+                "../../../magento2-ui-form-elements/types/mount.d.ts",
+                "../../../../../../vendor/hryvinskyi/magento2-ui-form-elements/types/mount.d.ts"
+            ],
             "preact": [
                 "./node_modules/preact/src/index.d.ts"
             ],

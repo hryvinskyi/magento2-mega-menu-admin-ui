@@ -30,7 +30,6 @@ class HeaderTakeoverTest extends TestCase
     private const OTHER_MENU = 9;
     private const NOBODY_HOLDS_IT = 1;
     private const ANOTHER_MENU_HOLDS_IT = 2;
-    private const THIS_MENU_HOLDS_IT = 3;
 
     public function testEachStoreViewTakenNamesTheOtherMenuThatLosesItsHeaderAndOnlyThat(): void
     {
@@ -38,13 +37,11 @@ class HeaderTakeoverTest extends TestCase
         $outlook->method('headersTakenBy')->willReturn([
             self::NOBODY_HOLDS_IT,
             self::ANOTHER_MENU_HOLDS_IT,
-            self::THIS_MENU_HOLDS_IT,
         ]);
         $headers = $this->createStub(HeaderPlacementInterface::class);
         $headers->method('menuIdOf')->willReturnMap([
             [self::NOBODY_HOLDS_IT, null],
             [self::ANOTHER_MENU_HOLDS_IT, self::OTHER_MENU],
-            [self::THIS_MENU_HOLDS_IT, self::MENU],
         ]);
 
         $takeover = new HeaderTakeover($outlook, $headers, $this->menus('Trade menu'));
@@ -56,7 +53,6 @@ class HeaderTakeoverTest extends TestCase
                     'storeId' => self::ANOTHER_MENU_HOLDS_IT,
                     'heldBy' => ['id' => self::OTHER_MENU, 'name' => 'Trade menu'],
                 ],
-                ['storeId' => self::THIS_MENU_HOLDS_IT, 'heldBy' => null],
             ],
             $takeover->of(self::MENU)
         );

@@ -34,26 +34,26 @@ class MenuWrites
      * @param MenuManagementInterface $management
      * @param MenuRepositoryInterface $menus
      * @param HeaderPlacementInterface $headers
-     * @param StoreViews $storeViews
      * @param MenusDocument $document
      * @param SignedInAdmin $admin
+     * @param MenuStarter $starter
      */
     public function __construct(
         private readonly MenuRequest $request,
         private readonly MenuManagementInterface $management,
         private readonly MenuRepositoryInterface $menus,
         private readonly HeaderPlacementInterface $headers,
-        private readonly StoreViews $storeViews,
         private readonly MenusDocument $document,
-        private readonly SignedInAdmin $admin
+        private readonly SignedInAdmin $admin,
+        private readonly MenuStarter $starter
     ) {
     }
 
     /**
-     * Create a menu: `{"name", "place", "stores", "seed", "copyOf"}`
+     * Create a draft or retry its initial proposal by saved menu id.
      *
      * @param array<mixed> $body
-     * @return array{document: DocumentShape, id: int} The document and the new menu's id
+     * @return array{document: DocumentShape, id: int, queued?: bool}
      * @throws InvalidWizardRequestException When the body does not hold
      * @throws MenuRefusedException When the engine refuses the new menu
      * @throws AuthenticationException When no admin is signed in
@@ -61,9 +61,9 @@ class MenuWrites
      */
     public function create(array $body): array
     {
-        $menu = $this->management->create($this->request->newMenu($body), $this->admin->userName());
+        $result = $this->starter->start($body, $this->admin->userName());
 
-        return ['document' => $this->document->build(), 'id' => $menu->getId()];
+        return $result + ['document' => $this->document->build()];
     }
 
     /**
@@ -119,11 +119,14 @@ class MenuWrites
         $menuId = $this->menus->get($this->request->menuId($body))->getId();
         $held = array_flip($this->headers->storeIdsOf($menuId));
         $this->management->delete($menuId, $this->admin->userName());
-        $stores = array_values(array_map(
-            static fn (array $store): string => $store['name'],
-            array_intersect_key($this->storeViews->all(), $held)
-        ));
+        $document = $this->document->build();
+        $stores = [];
+        foreach ($document['headers'] as $header) {
+            if ($header['active'] && $header['enabled'] && isset($held[$header['id']])) {
+                $stores[] = $header['name'];
+            }
+        }
 
-        return ['document' => $this->document->build(), 'stores' => $stores];
+        return ['document' => $document, 'stores' => $stores];
     }
 }

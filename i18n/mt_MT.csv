@@ -246,3 +246,6 @@
 "Developer","Żviluppatur"
 "Log Publishing and Switching","Illoggja l-pubblikazzjoni u l-bidla"
 "Writes each publish and each scheduled switch to var/log/mega_menu.log, with the cache tags it cleared.","Jikteb kull pubblikazzjoni u kull bidla skedata f’var/log/mega_menu.log, mat-tags tal-cache li tnaddfu."
+"Checks","Kontrolli"
+"Check Addresses Outside the Shop","Iċċekkja l-indirizzi barra l-ħanut"
+"Once a night, the server asks each address outside the shop that a menu links to whether it still answers, and the editor’s Checks show what it found. With No, no address is asked, and the Checks say the addresses are not checked.","Darba kull lejl, is-server jistaqsi lil kull indirizz barra l-ħanut li menu jorbot miegħu jekk għadux iwieġeb, u l-Kontrolli tal-editur juru x’sab. B’Le, l-ebda indirizz ma jiġi mistoqsi, u l-Kontrolli jgħidu li l-indirizzi mhumiex iċċekkjati."

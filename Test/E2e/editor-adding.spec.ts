@@ -6,7 +6,7 @@ import { onTheMenusShop, test } from './menus-admin-test';
 onTheMenusShop();
 
 test(
-    'a category of the shop is searched for in the drawer and added: it stands last in the bar and leads to the category, the draft keeps it, and the preview, a moment behind at first, prints its link',
+    'adding a category from search opens its settings, appends it to the saved bar and updates its preview link',
     { tag: ADMIN_TAG },
     async ({ menusPage, shop, catalogue }) => {
         const category = await catalogue.makeCategory('Admin flow Findable');
@@ -15,29 +15,29 @@ test(
         const editor = await EditorPage.openFromRow(menusPage, 'Admin flow adding');
 
         await editor.search('Findable');
-        await editor.expectReached(editor.adding.getByRole('searchbox', { name: 'Search' }), 'the pane’s search box');
+        await editor.expectReached(editor.adding.getByRole('searchbox', { name: 'Find a category or a page' }), 'the pane’s search box');
         await expect(editor.result(category.name)).toBeVisible();
-        await editor.expectReached(editor.result(category.name).getByRole('button', { name: 'Add as Item' }), 'the button that adds it as an item');
-        await editor.result(category.name).getByRole('button', { name: 'Add as Item' }).click();
+        await editor.expectReached(editor.result(category.name), 'the row that adds it');
+        await editor.previewReady();
+        await expect(editor.updating).toBeEmpty();
+        await editor.result(category.name).click();
 
-        await expect(editor.adding).toContainText(`${category.name} was added to the menu.`);
-        await editor.leaveAdding();
-        // An item with no title of its own is called by its kind in the tree and by the category's name in the bar.
-        expect(await editor.barNames(), 'it stands last in the bar').toEqual(['Alpha', 'Gamma', 'Item']);
-        await expect(editor.previewNotes, 'the preview is behind until the save lands').toContainText(
-            'The preview is a moment behind your changes.',
-        );
+        await expect(editor.updating).toHaveText('Updating the preview…');
+        await expect(editor.tree, 'one press adds it and opens its settings in place of the tree').toHaveCount(0);
+        await expect(editor.paneTitle).toHaveText(category.name);
+        await editor.showTree();
+        expect(await editor.barNames(), 'it stands last in the bar, called by the category').toEqual(['Alpha', 'Gamma', category.name]);
         await editor.expectSaved();
         const kept = await shop.draftOf(menu.id);
 
         expect(kept.kids.at(-1)?.['link'], 'the item the draft holds leads to the category').toEqual({ k: 'cat', id: category.id });
 
-        await editor.previewReady();
         await expect(
             editor.preview.locator('.mm__bar > .mm__item > .mm__link'),
-            'once the save landed the preview prints the category, last, as a link to its page',
+            'the preview prints the category last, as a link to its page',
         ).toHaveText(['Alpha', 'Gamma', category.name]);
         await expect(editor.preview.getByRole('link', { name: category.name })).toHaveAttribute('href', /admin-flow-findable\.html$/);
-        await expect(editor.previewNotes).toHaveCount(0);
+        await expect(editor.updating).toBeEmpty();
+        await expect(editor.previewNotes).toBeEmpty();
     },
 );

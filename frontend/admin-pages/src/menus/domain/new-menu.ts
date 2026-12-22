@@ -55,6 +55,12 @@ export const NO_FAULTS: NewMenuFaults = Object.freeze({ name: null, stores: null
 export const hasFault = (faults: NewMenuFaults): boolean => faults.name !== null || faults.stores !== null;
 
 interface StoreNotes {
+    /** The store view itself is disabled. */
+    closed: Record<never, never>;
+    /** The store view is disabled, and the menu its header is given to now loses it. */
+    closedReassign: { readonly menu: string };
+    disabled: Record<never, never>;
+    reassign: { readonly menu: string };
     takesPlace: { readonly menu: string };
     shows: { readonly menu: string };
     own: Record<never, never>;
@@ -85,12 +91,18 @@ function firstSeed(data: MenusData): string {
     return (data.seeds.find((seed) => seed.recommended) ?? data.seeds[0])?.code ?? '';
 }
 
+/** The menus a copy can start from: the live ones first, each group in the order of the list. */
+export const menusToCopy = (menus: readonly MenuRow[]): readonly MenuRow[] => [
+    ...menus.filter((menu) => menu.status === 'live'),
+    ...menus.filter((menu) => menu.status !== 'live'),
+];
+
 /**
  * The form as it opens: the given name, in the header of no store view yet, from the seed recommended, and — should
- * a copy be chosen — copying the first menu of the list.
+ * a copy be chosen — copying the first menu there is to copy.
  */
 export function startNewMenu(data: MenusData, name: string): NewMenuForm {
-    return { name, place: 'header', stores: [], seed: firstSeed(data), copyOf: data.menus[0]?.id ?? null };
+    return { name, place: 'header', stores: [], seed: firstSeed(data), copyOf: menusToCopy(data.menus)[0]?.id ?? null };
 }
 
 function nameFault(name: string, menus: readonly MenuRow[]): NameFault | null {
@@ -111,6 +123,16 @@ export function checkNewMenu(form: NewMenuForm, menus: readonly MenuRow[]): NewM
 
 /** For a header menu, what the store view's header shows and what this menu would do to it. */
 function headerNote(header: StoreHeader, form: NewMenuForm): StoreNote {
+    if (!header.active) {
+        return header.menu !== null && form.stores.includes(header.id)
+            ? { code: 'closedReassign', menu: header.menu.name }
+            : { code: 'closed' };
+    }
+    if (!header.enabled) {
+        return header.menu !== null && form.stores.includes(header.id)
+            ? { code: 'reassign', menu: header.menu.name }
+            : { code: 'disabled' };
+    }
     if (header.menu === null) {
         return { code: 'own' };
     }

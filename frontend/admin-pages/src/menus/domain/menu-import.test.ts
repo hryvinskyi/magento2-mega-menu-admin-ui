@@ -17,6 +17,7 @@ import {
     effectOf,
     fileLine,
     kilobytes,
+    missingPlaces,
     NO_FILE,
     offeredChoices,
     sentChoices,
@@ -29,15 +30,30 @@ import {
 
 const LIMIT = 2 * 1024 * 1024;
 
-const outlet: MissingLink = { key: 'cat:outlet', kind: 'cat', label: 'outlet', usedIn: ['Main menu › Sale › Outlet'], address: '/outlet.html' };
-const lookbook: MissingLink = { key: 'cms:lookbook-ss27', kind: 'cms', label: 'lookbook-ss27', usedIn: ['Main menu › About'], address: '/lookbook-ss27' };
-const unkeepable: MissingLink = { key: 'cat:women/sale', kind: 'cat', label: 'women/sale', usedIn: ['Main menu › Women'], address: '' };
+const link = (fields: Partial<MissingLink>): MissingLink => ({
+    key: 'cat:outlet',
+    kind: 'cat',
+    label: 'outlet',
+    usedIn: ['Sale › “Outlet”'],
+    address: '/outlet.html',
+    suggested: 'leaveOut',
+    submenu: false,
+    block: false,
+    holders: [],
+    ...fields,
+});
+const outlet = link({ holders: [{ title: 'Sale', links: [] }] });
+const lookbook = link({
+    key: 'cms:lookbook-ss27', kind: 'cms', label: 'lookbook-ss27', usedIn: ['About'], address: '/lookbook-ss27', suggested: 'keepAddress',
+});
+const unkeepable = link({ key: 'cat:women/sale', label: 'women/sale', usedIn: ['Women'], address: '', suggested: 'keepAddress' });
 
 const preview = (missing: readonly MissingLink[] = [outlet, lookbook], shop = 'staging.linden-co.example', exported = '16 Nov 2026'): ImportPreview => ({
     menus: [{
         name: 'Main menu',
         code: 'main-menu',
         versions: ['Regular menu', 'Black Friday', 'Christmas gifting'],
+        undated: [],
         bar: 10,
         withSubmenu: 3,
         links: 41,
@@ -83,19 +99,33 @@ describe('a file chosen to import', () => {
 });
 
 describe('the links a good file has to things this shop does not have', () => {
-    it('are each left out until the person chooses otherwise, and every one of them is sent with its choice', () => {
+    it('each start with the way the server suggests, and every one of them is sent with its choice', () => {
         const state = after(chosen(), previewed());
 
-        assert.deepEqual([choiceOf(state, outlet.key), choiceOf(state, lookbook.key)], ['leaveOut', 'leaveOut']);
-        assert.deepEqual(sentChoices(state), { 'cat:outlet': 'leaveOut', 'cms:lookbook-ss27': 'leaveOut' });
-        assert.deepEqual(effectOf(lookbook, choiceOf(state, lookbook.key)), { code: 'leaveOut' });
+        assert.deepEqual([choiceOf(state, outlet.key), choiceOf(state, lookbook.key)], ['leaveOut', 'keepAddress']);
+        assert.deepEqual(sentChoices(state), { 'cat:outlet': 'leaveOut', 'cms:lookbook-ss27': 'keepAddress' });
+        assert.deepEqual(effectOf(state, lookbook), { code: 'keepAddress', address: '/lookbook-ss27' });
     });
 
     it('say what the chosen way does, and a change of choice changes it and what is sent', () => {
-        const state = after(chosen(), previewed(), { type: 'picked', key: lookbook.key, choice: 'keepAddress' });
+        const state = after(chosen(), previewed(), { type: 'picked', key: lookbook.key, choice: 'leaveOut' });
 
-        assert.deepEqual(effectOf(lookbook, choiceOf(state, lookbook.key)), { code: 'keepAddress', address: '/lookbook-ss27' });
-        assert.deepEqual(sentChoices(state), { 'cat:outlet': 'leaveOut', 'cms:lookbook-ss27': 'keepAddress' });
+        assert.deepEqual(effectOf(state, lookbook), { code: 'leaveOut', rest: [], submenu: false, block: false });
+        assert.deepEqual(sentChoices(state), { 'cat:outlet': 'leaveOut', 'cms:lookbook-ss27': 'leaveOut' });
+    });
+
+    it('name the item of the bar whose rest arrives, unless another link left out takes that item away', () => {
+        const under = link({ holders: [{ title: 'About', links: [lookbook.key] }], submenu: true });
+        const kept = after(chosen(), previewed([under, lookbook]));
+        const gone = stepImport(kept, { type: 'picked', key: lookbook.key, choice: 'leaveOut' });
+
+        assert.deepEqual(effectOf(kept, under), { code: 'leaveOut', rest: ['About'], submenu: true, block: false });
+        assert.deepEqual(effectOf(gone, under), { code: 'leaveOut', rest: [], submenu: true, block: false });
+    });
+
+    it('are counted by the places they are linked from, as the links found are', () => {
+        const twice = preview([outlet]);
+        assert.equal(missingPlaces({ ...twice, menus: twice.menus.map((menu) => ({ ...menu, links: 41, found: 38 })) }), 3);
     });
 
     it('offer only leaving the link out when it has no address to keep, and keep it left out when asked to keep it', () => {
@@ -108,7 +138,7 @@ describe('the links a good file has to things this shop does not have', () => {
 
 describe('running the import', () => {
     it('cannot be run again while it runs, and once it failed it keeps the file, its preview and the choices to run again', () => {
-        const picked: ImportEvent = { type: 'picked', key: lookbook.key, choice: 'keepAddress' };
+        const picked: ImportEvent = { type: 'picked', key: outlet.key, choice: 'keepAddress' };
         const running = after(chosen(), previewed(), picked, { type: 'started' });
         assert.equal(running.step, 'importing');
         assert.equal(canRun(running), false);
@@ -117,7 +147,7 @@ describe('running the import', () => {
 
         assert.equal(failed.step, 'failed');
         assert.equal(canRun(failed), true);
-        assert.deepEqual(sentChoices(failed), { 'cat:outlet': 'leaveOut', 'cms:lookbook-ss27': 'keepAddress' });
+        assert.deepEqual(sentChoices(failed), { 'cat:outlet': 'keepAddress', 'cms:lookbook-ss27': 'keepAddress' });
     });
 });
 

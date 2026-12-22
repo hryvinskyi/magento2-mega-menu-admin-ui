@@ -18,6 +18,7 @@ class SampleScriptAdapter implements ScriptAdapterInterface
 {
     public const CODE = 'sample_script';
     public const LABEL = 'Sample script';
+    public const NAME_IN_SENTENCE = 'a sample script';
 
     /**
      * @inheritDoc
@@ -33,5 +34,13 @@ class SampleScriptAdapter implements ScriptAdapterInterface
     public function getLabel(): string
     {
         return self::LABEL;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getNameInSentence(): string
+    {
+        return self::NAME_IN_SENTENCE;
     }
 }

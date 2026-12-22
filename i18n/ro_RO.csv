@@ -222,3 +222,6 @@
 "Developer","Dezvoltator"
 "Log Publishing and Switching","Înregistrează publicarea și comutarea"
 "Writes each publish and each scheduled switch to var/log/mega_menu.log, with the cache tags it cleared.","Scrie fiecare publicare și fiecare comutare programată în var/log/mega_menu.log, împreună cu etichetele de cache curățate."
+"Checks","Verificări"
+"Check Addresses Outside the Shop","Verifică adresele din afara magazinului"
+"Once a night, the server asks each address outside the shop that a menu links to whether it still answers, and the editor’s Checks show what it found. With No, no address is asked, and the Checks say the addresses are not checked.","O dată pe noapte, serverul întreabă fiecare adresă din afara magazinului spre care duce un meniu dacă mai răspunde, iar Verificările editorului arată ce a găsit. Cu Nu, nicio adresă nu este întrebată, iar Verificările spun că adresele nu sunt verificate."

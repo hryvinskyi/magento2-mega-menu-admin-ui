@@ -234,3 +234,6 @@
 "Developer","Razvijalec"
 "Log Publishing and Switching","Beleži objavo in preklapljanje"
 "Writes each publish and each scheduled switch to var/log/mega_menu.log, with the cache tags it cleared.","Zapiše vsako objavo in vsako načrtovano preklopitev v var/log/mega_menu.log, skupaj z oznakami predpomnilnika, ki jih je počistila."
+"Checks","Preverjanja"
+"Check Addresses Outside the Shop","Preverjaj naslove zunaj trgovine"
+"Once a night, the server asks each address outside the shop that a menu links to whether it still answers, and the editor’s Checks show what it found. With No, no address is asked, and the Checks say the addresses are not checked.","Enkrat na noč strežnik vpraša vsak naslov zunaj trgovine, na katerega vodi meni, ali še odgovarja, Preverjanja v urejevalniku pa pokažejo, kaj je ugotovil. Z Ne se ne vpraša noben naslov, Preverjanja pa povedo, da naslovi niso preverjeni."

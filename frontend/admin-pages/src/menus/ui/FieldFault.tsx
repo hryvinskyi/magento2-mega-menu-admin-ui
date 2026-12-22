@@ -9,7 +9,6 @@
  * field's control names in `aria-describedby`, so a screen reader reads the fault with the control.
  */
 import type { ComponentChildren, JSX } from 'preact';
-import { Icon } from '@hryvinskyi/admin-ui';
 
 /** The id of the fault of the control with `controlId`. */
 export const faultId = (controlId: string): string => `${controlId}-fault`;
@@ -17,7 +16,6 @@ export const faultId = (controlId: string): string => `${controlId}-fault`;
 export function FieldFault({ controlId, children }: { readonly controlId: string; readonly children: ComponentChildren }): JSX.Element {
     return (
         <div id={faultId(controlId)} class="hui-field__error" role="alert">
-            <Icon name="error" size={16} filled />
             {children}
         </div>
     );

@@ -32,8 +32,6 @@ export interface AddingActions {
     type(words: string): void;
     /** Asks for the next page of what was found. */
     more(): void;
-    /** Says that something of this name was added to the menu. */
-    added(name: string): void;
 }
 
 export interface AddingControls {
@@ -82,6 +80,7 @@ export function useAdding(ports: AddingPorts, logger: Logger): AddingControls {
         return {
             type: (words: string): void => {
                 dispatch({ type: 'typed', words });
+                request.cancel();
                 waiting.current?.();
                 waiting.current = timers.after(
                     SEARCH_AFTER_MS,
@@ -92,7 +91,6 @@ export function useAdding(ports: AddingPorts, logger: Logger): AddingControls {
                 dispatch({ type: 'wantsMore' });
                 ask(latest.current.words, latest.current.page + 1);
             },
-            added: (name: string): void => dispatch({ type: 'added', name }),
         };
     }, [searching, timers, storeId, request]);
 

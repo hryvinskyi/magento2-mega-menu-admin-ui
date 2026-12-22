@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenuAdminUi\Test\Unit\Model\Settings;
 
+use Hryvinskyi\AdminUi\Api\Page\StoreViewListInterface;
 use Hryvinskyi\MegaMenuAdminUi\Model\Settings\SwitchedOffReminder;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -43,6 +44,13 @@ class SwitchedOffReminderTest extends TestCase
                 null,
                 null,
                 self::EVERY_STORE_VIEW,
+            ],
+            'off by default with a website override' => [
+                self::SECTION,
+                ['default/' => '0', 'stores/1' => '0', 'stores/4' => '1'],
+                null,
+                null,
+                'Mega Menu is switched off by default. Websites that enable it still show their menus.',
             ],
             'switched on at the default scope, off for one website' => [self::SECTION, $tradeOff, null, null, null],
             'switched off at the website shown' => [
@@ -108,6 +116,12 @@ class SwitchedOffReminderTest extends TestCase
             )
         );
 
-        self::assertSame($expected, (new SwitchedOffReminder($config))->sentence($section, $websiteId, $storeId));
+        $stores = $this->createStub(StoreViewListInterface::class);
+        $stores->method('all')->willReturn([
+            ['id' => 1, 'name' => 'Main', 'home' => ''],
+            ['id' => 4, 'name' => 'Trade', 'home' => ''],
+        ]);
+        $reminder = new SwitchedOffReminder($config, $stores);
+        self::assertSame($expected, $reminder->sentence($section, $websiteId, $storeId));
     }
 }

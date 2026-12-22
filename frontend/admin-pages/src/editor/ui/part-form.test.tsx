@@ -20,17 +20,24 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/pr
 import { editorWording } from '../../test/editor-document-fixtures.ts';
 import { editorDescriptions, storedTree, treeOf } from '../../test/editor-fixtures.ts';
 import { drawInPage } from '../../test/editor-harness.tsx';
-import { applyEdit } from '../application/tree-edits.ts';
+import { applyEdit, type TreeEdit } from '../application/tree-edits.ts';
 import type { Refusal } from '../domain/tree-changes.ts';
 import type { Descriptions, FieldDescription, FieldType, KindDescription } from '../domain/kind-descriptions.ts';
 import type { StoredObject } from '../domain/stored-values.ts';
 import type { FieldChange } from '../domain/tree-moves.ts';
 import { locate, type Part, type Tree } from '../domain/tree.ts';
+import { linkedIn } from '../domain/linked-things.ts';
 import { FormRegion } from './FormRegion.tsx';
+import { LinkedNamingContext } from './linked-naming.ts';
+import { PicturePortsContext, type PicturePorts } from './picture-ports.ts';
+import { DEFAULT_TITLE_VIEW, TitleViewContext, type ViewedWording } from './title-view.ts';
 
 afterEach(cleanup);
 
 const descriptions = editorDescriptions();
+
+/** The shop's German store view, read beside its English default one. */
+const GERMAN: ViewedWording = { code: 'de', defaultWording: false, name: 'Deutsch', defaultName: 'English' };
 
 const described = (name: string, type: FieldType, more: Partial<FieldDescription> = {}): FieldDescription => ({
     name,
@@ -109,20 +116,52 @@ const partOf = (tree: Tree, id: string): Part => {
     return found.part;
 };
 
-/** The form of `part`, with every change it hands to the model collected. */
-function draw(part: Part, over: { readonly descriptions?: Descriptions; readonly parts?: readonly Part[]; readonly readOnly?: boolean } = {}): FieldChange[] {
+/** What the shop calls the category the fixtures' items lead to, as the editor's document names it. */
+const HANDBAGS = linkedIn(
+    [{ storeId: 1, reference: { k: 'cat', id: 11 }, name: 'Handbags', address: 'https://shop.test/women/handbags.html', products: 92 }],
+    [1]
+);
+
+/** The form of `part`, with every change it hands to the model collected; in the default store view unless `view` says. */
+function draw(
+    part: Part,
+    over: {
+        readonly descriptions?: Descriptions;
+        readonly parts?: readonly Part[];
+        readonly readOnly?: boolean;
+        readonly linked?: typeof HANDBAGS;
+        readonly pictures?: PicturePorts;
+        readonly view?: ViewedWording;
+    } = {}
+): FieldChange[] {
     const changes: FieldChange[] = [];
     drawInPage(
-        <FormRegion
-            part={part}
-            descriptions={over.descriptions ?? sampleDescriptions}
-            {...(over.parts === undefined ? {} : { parts: over.parts })}
-            onBack={(): void => undefined}
-            onField={over.readOnly === true ? null : (change): void => void changes.push(change)}
-        />,
+        <TitleViewContext.Provider value={over.view ?? DEFAULT_TITLE_VIEW}>
+            <LinkedNamingContext.Provider value={{ linked: over.linked ?? (() => null), learn: (): void => undefined }}>
+                <PicturePortsContext.Provider value={over.pictures ?? { choosing: null, files: null }}>
+                    <FormRegion
+                        part={part}
+                        descriptions={over.descriptions ?? sampleDescriptions}
+                        {...(over.parts === undefined ? {} : { parts: over.parts })}
+                        onBack={(): void => undefined}
+                        onField={over.readOnly === true ? null : (change): void => void changes.push(change)}
+                    />
+                </PicturePortsContext.Provider>
+            </LinkedNamingContext.Provider>
+        </TitleViewContext.Provider>,
     );
 
     return changes;
+}
+
+/** The form of a part that is changed by what the form writes, as the menu on the screen is. */
+function EditedForm({ start }: { readonly start: Part }): JSX.Element {
+    const [part, change] = useState(start);
+
+    return (
+        <FormRegion part={part} descriptions={sampleDescriptions} onBack={(): void => undefined}
+            onField={({ field, value }) => change({ ...part, values: { ...part.values, [field]: value } })} />
+    );
 }
 
 const input = (name: string, within_: HTMLElement | null = null): HTMLInputElement => {
@@ -153,10 +192,7 @@ describe('the control each type of field is drawn with', () => {
             assert.equal(select.value, 'pos');
             assert.deepEqual([...select.options].map((option) => option.textContent), ['In order', 'By name']);
         }],
-        ['titles', () => {
-            assert.equal(input('t').value, 'Bags');
-            assert.ok(screen.getByRole('combobox', { name: editorWording('editor.form.titles.storeView') }));
-        }],
+        ['titles', () => assert.equal(input('t').value, 'Bags')],
         ['reference', () => {
             const kind = screen.getByRole('combobox', { name: 'link' });
             assert.ok(kind instanceof HTMLSelectElement);
@@ -165,9 +201,9 @@ describe('the control each type of field is drawn with', () => {
             assert.ok(id instanceof HTMLInputElement);
             assert.equal(id.value, '5', 'the fields of the chosen kind come from its own description');
         }],
-        ['rule', () => assert.ok(within(group('cond')).getByText(editorWording('editor.form.fixed.notYet')))],
-        ['screens', () => assert.ok(within(group('hide')).getByText(editorWording('editor.form.fixed.notYet')))],
-        ['widths', () => assert.ok(within(group('bw')).getByText(editorWording('editor.form.fixed.notYet')))],
+        ['rule', () => assert.ok(within(group('cond')).getByText(editorWording('editor.rule.always')))],
+        ['screens', () => assert.ok(within(group(editorWording('editor.form.shownOn'))).getByText(editorWording('editor.form.noTheme')))],
+        ['widths', () => assert.ok(within(group('bw')).getByText(editorWording('editor.form.noTheme')))],
         ['record', () => assert.equal(input('file', group('pic')).value, 'a.jpg')],
         ['records', () => {
             const rowsOf = group('ov');
@@ -197,7 +233,7 @@ describe('the control each type of field is drawn with', () => {
         );
 
         assert.ok(within(group('glow')).getByText(editorWording('editor.form.fixed.unknown')));
-        assert.equal(within(group('glow')).queryByRole('textbox'), null);
+        assert.ok(within(group('glow')).queryByRole('textbox') === null);
         typeInto('badge', 'Sale');
         assert.deepEqual(changes, [{ partId: 's1', field: 'badge', value: 'Sale' }], 'the fields it does know are still edited');
     });
@@ -206,18 +242,21 @@ describe('the control each type of field is drawn with', () => {
         const changes = draw({ ...samplePart(), kind: 'stars' });
 
         assert.ok(screen.getByText(editorWording('editor.form.undescribed')));
-        assert.equal(screen.queryByRole('textbox'), null);
+        assert.ok(screen.queryByRole('textbox') === null);
         assert.deepEqual(changes, []);
     });
 
-    it('offers nothing to change to an admin who may only look', () => {
-        draw(samplePart({ ov: [] }), { readOnly: true });
+    it('shows an admin who may only look what the part holds as text, and draws no field', () => {
+        const { amount: _none, ...values } = samplePart({ link: { k: 'cat', id: 11 } }).values;
+        draw({ ...samplePart(), values }, { readOnly: true, linked: HANDBAGS });
 
-        assert.equal(input('badge').disabled, true);
-        assert.equal(screen.getByRole('switch', { name: 'hl' }).hasAttribute('disabled'), true);
-        assert.equal(screen.getByRole('combobox', { name: 'sort' }).hasAttribute('disabled'), true);
-        assert.equal(screen.queryByRole('button', { name: editorWording('editor.form.titles.add') }), null);
-        assert.equal(screen.queryByText(editorWording('editor.form.records.add')), null, 'no entry can be added');
+        const fields = ['textbox', 'combobox', 'switch', 'radio'].filter((role) => screen.queryAllByRole(role).length > 0);
+        assert.deepEqual(fields, []);
+        assert.equal(screen.getAllByRole('button').length, 1, 'the way back alone is left to press');
+        assert.deepEqual(
+            ['badge', 'hl', 'amount', 'sort', 't', 'link'].map((name) => group(name).textContent),
+            ['New', editorWording('editor.form.yes'), editorWording('editor.form.none'), 'In order', 'Bags', 'Handbags']
+        );
     });
 });
 
@@ -232,43 +271,110 @@ describe('the title of an item', () => {
         assert.deepEqual(changes, [{ partId: 'i_bags', field: 't', value: { '*': 'Handbags', de: 'Taschen' } }]);
     });
 
-    it('is typed for the store view chosen, which the form names', () => {
-        const changes = draw(item(), { descriptions });
+    it('is typed for the store view the screen is looked at in, over the title every store view falls back to', () => {
+        const changes = draw(item(), { descriptions, view: GERMAN });
 
-        choose(editorWording('editor.form.titles.storeView'), 'de');
         assert.equal(input('t').value, 'Taschen');
         typeInto('t', 'Taschen und mehr');
 
         assert.deepEqual(changes, [{ partId: 'i_bags', field: 't', value: { '*': 'Bags', de: 'Taschen und mehr' } }]);
     });
 
-    it('returns the part to the fallback when it is emptied, and says what the fallback is', () => {
+    it('shows the title every store view falls back to while the store view looked at has none, and says so', () => {
+        draw(partOf(bar(bag()), 'i_bags'), { descriptions, view: GERMAN });
+
+        assert.equal(input('t').value, '');
+        assert.equal(input('t').placeholder, 'Bags');
+        assert.ok(screen.getByText('editor.form.titles.inView Deutsch English Bags'));
+        assert.ok(screen.queryByRole('alert') === null, 'it has a title to show');
+    });
+
+    it('holds nothing for the store views as a whole when it is emptied', () => {
         const changes = draw(partOf(bar(bag()), 'i_bags'), { descriptions });
-        assert.equal(screen.queryByText(editorWording('editor.form.titles.empty')), null, 'a title is typed, so nothing is said about the fallback');
 
         typeInto('t', '');
 
         assert.deepEqual(changes, [{ partId: 'i_bags', field: 't', value: {} }]);
     });
 
-    it('says what an empty title shows while none is typed', () => {
+    it('is asked for when nothing else gives the item a name', () => {
         draw(partOf(bar(bag({ t: {} })), 'i_bags'), { descriptions });
 
-        assert.ok(screen.getByText(editorWording('editor.form.titles.empty')));
+        assert.equal(screen.getByRole('alert').textContent, editorWording('editor.form.titles.needed'));
     });
 
-    it('starts a store view that has none without writing anything until a title is typed in it', () => {
-        const changes = draw(item(), { descriptions });
+    it('names what an empty title shows when the name of what the item leads to is known', () => {
+        draw(partOf(bar(bag({ t: {}, link: { k: 'cat', id: 11 } })), 'i_bags'), { descriptions, linked: HANDBAGS });
 
-        typeInto(editorWording('editor.form.titles.other'), 'fr');
-        fireEvent.click(screen.getByRole('button', { name: editorWording('editor.form.titles.add') }));
-
-        const select = screen.getByRole('combobox', { name: editorWording('editor.form.titles.storeView') });
-        assert.ok(select instanceof HTMLSelectElement);
-        assert.equal(select.value, 'fr');
-        assert.equal(input('t').value, '');
-        assert.deepEqual(changes, []);
+        assert.equal(group('t').textContent, 'Handbags');
     });
+
+    it('says a part its link does not name has no title, and nothing of what an empty one shows', () => {
+        draw(samplePart({ t: {}, link: { k: 'cat', id: 11 } }), { linked: HANDBAGS });
+
+        const title = document.getElementById('mega-menu-part-s1-t');
+        assert.ok(title instanceof HTMLInputElement && title.value === '', 'the title is drawn, and empty');
+        assert.equal(title.placeholder, editorWording('editor.form.none'));
+        assert.ok(screen.queryByText(editorWording('editor.form.titles.empty')) === null, 'no word under it about a fallback');
+    });
+
+});
+
+describe('the thing a reference leads to', () => {
+    it('is said under it: its name, the page of the shop it opens and the products that page lists', () => {
+        draw(partOf(bar(bag({ link: { k: 'cat', id: 11 } })), 'i_bags'), { descriptions, linked: HANDBAGS });
+
+        assert.ok(screen.getByText('/women/handbags.html · editor.form.reference.products.other 92 %2 %3'));
+    });
+});
+
+describe('the picture a part shows', () => {
+    const banner: KindDescription = { ...sample, code: 'banner', label: 'Banner', fields: [described('img', 'shownPicture', { required: true })] };
+    const withBanner: Descriptions = { ...descriptions, parts: [...descriptions.parts, banner] };
+    const bannerPart = (img?: StoredObject): Part =>
+        ({ id: 'b1', kind: 'banner', values: img === undefined ? {} : { img }, children: [], listsChildren: false });
+    const files = (known: Readonly<Record<string, { width: number; height: number; bytes: number }>>): PicturePorts['files'] => ({
+        of: (path: string) => Promise.resolve(known[path] ?? null),
+    });
+    const choosing = (path: string): PicturePorts['choosing'] => ({ choose: () => Promise.resolve(path) });
+
+    it('is named with its size and weight, and says how large the part shows it', async () => {
+        draw(bannerPart({ file: 'wysiwyg/autumn/weekender.jpg', w: 280, h: 350 }), {
+            descriptions: withBanner,
+            pictures: { choosing: null, files: files({ 'wysiwyg/autumn/weekender.jpg': { width: 1200, height: 1500, bytes: 86016 } }) },
+        });
+
+        assert.ok(await screen.findByText('weekender.jpg · editor.form.picture.size 1200 1500 84'));
+        assert.ok(screen.getByText('editor.form.picture.shown 280 350 %3'));
+    });
+
+    it('is written as chosen, at the width the part showed a picture, as tall as the picture chosen', async () => {
+        const changes = draw(bannerPart({ file: 'wysiwyg/old.jpg', w: 280, h: 350 }), {
+            descriptions: withBanner,
+            pictures: { choosing: choosing('wysiwyg/b.png'), files: files({ 'wysiwyg/b.png': { width: 800, height: 600, bytes: 1000 } }) },
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: editorWording('editor.partDesign.changePicture') }));
+
+        await waitFor(() => assert.deepEqual(changes, [{ partId: 'b1', field: 'img', value: { file: 'wysiwyg/b.png', w: 280, h: 210 } }]));
+    });
+
+    for (const [why, read] of [
+        ['is no picture the shop can show', files({})],
+        ['could not be read', { of: () => Promise.reject(new Error('Offline')) }],
+    ] as const) {
+        it(`is not written when the file chosen ${why}, and says so`, async () => {
+            const changes = draw(bannerPart(), {
+                descriptions: withBanner,
+                pictures: { choosing: choosing('wysiwyg/notes.txt'), files: read },
+            });
+
+            fireEvent.click(screen.getByRole('button', { name: editorWording('editor.partDesign.choosePicture') }));
+
+            assert.ok(await screen.findByText(editorWording('editor.form.picture.unreadable')));
+            assert.deepEqual(changes, []);
+        });
+    }
 });
 
 describe('a value handed to the model only once it is whole', () => {
@@ -323,6 +429,17 @@ describe('the list of records of a field', () => {
         assert.deepEqual(changes, [{ partId: 's1', field: 'ov', value: [two[0]] }]);
     });
 
+    it('keeps what is typed in an entry with that entry when one before it is taken out', () => {
+        const two = [{ cat: { k: 'cat', id: 4 } }, { cat: { k: 'cat', id: 9 } }];
+        const entry = (id: number) => within(group(`cat ${id}`));
+        drawInPage(<EditedForm start={samplePart({ ov: two })} />);
+        fireEvent.input(entry(9).getByRole('textbox', { name: 'id' }), { target: { value: 'no number' } });
+
+        fireEvent.click(entry(4).getByRole('button', { name: editorWording('editor.form.records.remove') }));
+
+        assert.equal(entry(9).getByRole<HTMLInputElement>('textbox', { name: 'id' }).value, 'no number');
+    });
+
     it('draws the fields of a new entry only once an entry is asked for, and adds it once the one that names it is whole', () => {
         const changes = draw(samplePart({ ov: [{ cat: { k: 'cat', id: 4 } }] }));
         const adding = within(group('ov'));
@@ -367,7 +484,7 @@ describe('the sections of a form', () => {
         const emphasis = within(group('Emphasis'));
         assert.ok(emphasis.getByRole('switch', { name: 'hl' }));
         assert.ok(emphasis.getByRole('textbox', { name: 'amount' }));
-        assert.equal(emphasis.queryByRole('combobox', { name: 'sort' }), null, 'a field stands in its own group only');
+        assert.ok(emphasis.queryByRole('combobox', { name: 'sort' }) === null, 'a field stands in its own group only');
         assert.ok(within(group('Order')).getByRole('combobox', { name: 'sort' }));
         assert.ok(input('badge').closest('[role="group"]') === null, 'a field of no group stands under no heading');
     });
@@ -378,9 +495,8 @@ describe('what may open under an item', () => {
         const tree = bar(bag({ sub: 'drop', kids: [{ id: 'inner', k: 'item', link: { k: 'none' }, sub: 'none' }] }));
         draw(partOf(tree, 'inner'), { descriptions, parts: tree.parts });
 
-        const select = screen.getByRole('combobox', { name: 'sub' });
-        assert.ok(select instanceof HTMLSelectElement);
-        assert.deepEqual([...select.options].map((option) => option.value), ['none', 'drop']);
+        const buttons = within(group(editorWording('editor.form.kind'))).getAllByRole('button');
+        assert.deepEqual(buttons.map((button) => button.textContent), [editorWording('editor.form.none'), editorWording('editor.tree.sub.drop')]);
     });
 });
 
@@ -395,6 +511,14 @@ function Host({ first, selected, seen }: { readonly first: Tree; readonly select
     const latest = useRef(tree);
     latest.current = tree;
     seen.tree = tree;
+    const edit = (made: TreeEdit): void => {
+        const result = applyEdit(latest.current, descriptions, made);
+        if (result.ok) {
+            setTree(result.tree);
+        } else {
+            seen.refusals.push(result.refusal);
+        }
+    };
 
     return (
         <FormRegion
@@ -402,14 +526,8 @@ function Host({ first, selected, seen }: { readonly first: Tree; readonly select
             descriptions={descriptions}
             parts={tree.parts}
             onBack={(): void => undefined}
-            onField={(change): void => {
-                const result = applyEdit(latest.current, descriptions, { kind: 'setField', change });
-                if (result.ok) {
-                    setTree(result.tree);
-                } else {
-                    seen.refusals.push(result.refusal);
-                }
-            }}
+            onEdit={edit}
+            onField={(change): void => edit({ kind: 'setField', change })}
         />
     );
 }
@@ -422,30 +540,35 @@ const drawHost = (first: Tree, selected = 'i_bags'): Seen => {
 };
 
 describe('changing what opens under an item, through the model', () => {
-    it('makes a panel of an item that opened nothing, with the one empty column the description starts a panel with', () => {
+    it('hides opening width for a plain link and restores its choice in More settings', () => {
+        const seen = drawHost(bar(bag({ sub: 'drop', w: 'full', kids: [] })));
+        fireEvent.click(screen.getByRole('button', { name: editorWording('editor.form.none') }));
+        assert.equal(screen.queryAllByRole('combobox', { name: 'w' }).length, 0);
+        assert.equal(partOf(seen.tree, 'i_bags').values['w'], 'full');
+        fireEvent.click(screen.getByRole('button', { name: editorWording('editor.tree.sub.drop') }));
+        const more = group(editorWording('editor.block.more'));
+        const width = within(more).getByRole('combobox', { name: 'w' });
+        assert.ok(width instanceof HTMLSelectElement && width.value === 'full');
+    });
+
+    it('makes a panel of an item that opened nothing, with the columns the description starts a panel with', () => {
         const seen = drawHost(bar());
 
-        choose('sub', 'mega');
+        fireEvent.click(screen.getByRole('button', { name: editorWording('editor.tree.sub.mega') }));
 
         const item = partOf(seen.tree, 'i_bags');
         assert.equal(item.values['sub'], 'mega');
-        assert.deepEqual(item.children.map((child) => [child.kind, child.values, child.children.length]), [['col', { w: 12 }, 0]]);
+        assert.deepEqual(item.children.map((child) => [child.kind, child.values['w']]), [['col', 3], ['col', 9]]);
         assert.deepEqual(seen.refusals, []);
     });
 
-    it('asks for the category the tabs come from, and makes the item only when it has one', async () => {
-        const seen = drawHost(bar());
+    it('opens tabs at once, made from the category the item leads to', () => {
+        const seen = drawHost(bar(bag({ link: { k: 'cat', id: 7 } })));
 
-        choose('sub', 'tabs');
-        assert.equal(partOf(seen.tree, 'i_bags').values['sub'], 'none', 'tabs without their source are a tree the engine refuses');
-        assert.ok(screen.getByText(/^editor\.form\.pending/));
-        choose('src', 'cat');
-        assert.equal(partOf(seen.tree, 'i_bags').values['sub'], 'none', 'a category with no id is no source yet');
-        typeInto('id', '7');
+        fireEvent.click(screen.getByRole('button', { name: editorWording('editor.tree.sub.tabs') }));
 
-        await waitFor(() => assert.equal(partOf(seen.tree, 'i_bags').values['sub'], 'tabs'));
         const item = partOf(seen.tree, 'i_bags');
-        assert.deepEqual(item.values['src'], { k: 'cat', id: 7 });
+        assert.deepEqual([item.values['sub'], item.values['src']], ['tabs', { k: 'cat', id: 7 }]);
         assert.deepEqual(item.children.map((child) => child.kind), ['col'], 'it holds the columns a panel holds');
         assert.deepEqual(seen.refusals, []);
     });

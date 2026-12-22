@@ -87,10 +87,11 @@ test(
         await shop.setDraft(menu.id, threeItems());
         const editor = await EditorPage.openFromRow(menusPage, 'Admin flow panes');
 
-        await editor.row('b_help').click();
+        await editor.expand('i_beta', 'c_beta');
+        await editor.choose('b_help');
 
         await expect(editor.tree, 'the settings take the tree’s place rather than stand beside it').toHaveCount(0);
-        await expect(editor.paneTrail, 'the head says what the part stands in').toHaveText('Beta › Column');
+        await expect(editor.paneTrail, 'the head says what the part stands in').toHaveText('Bar › Beta › column 1');
         await expect(editor.paneTitle).toHaveText('Help');
         await expect(editor.paneKind).toHaveText('Links');
         await expect(editor.back).toBeVisible();
@@ -139,18 +140,23 @@ test(
         await expect(
             editor.form.locator('.mega-menu-form__heading'),
             'an item’s fields stand in the groups its kind names, in its own order',
-        ).toHaveText(['Title and link', 'Submenu', 'Emphasis', 'Display']);
+        ).toHaveText(['Title and link', 'Submenu', 'Emphasis', 'Display', 'Submenu', 'Design']);
     },
 );
 
 test(
-    'every row of the tree carries the glyph of its kind, one shape for each kind, and a part that holds parts collapses and expands them',
+    'tree glyphs distinguish destinations and block kinds, and a panel collapses and expands its children',
     { tag: ADMIN_TAG },
     async ({ menusPage, shop }) => {
         const menu = await shop.makeMenu({ name: 'Admin flow rows', place: 'header', seed: 'empty', live: false });
-        await shop.setDraft(menu.id, threeItems());
+        const draft = threeItems();
+        await shop.setDraft(menu.id, {
+            ...draft,
+            kids: draft.kids.map(part => part['id'] === 'i_beta' ? { ...part, link: { k: 'none' } } : part),
+        });
         const editor = await EditorPage.openFromRow(menusPage, 'Admin flow rows');
 
+        await editor.expand('i_beta', 'c_beta', 'b_help');
         const glyphs = await glyphsOf(editor);
 
         expect(Object.keys(glyphs).sort(), 'the tree draws a row for every part of the draft').toEqual(
@@ -160,10 +166,11 @@ test(
             Object.entries(glyphs).filter(([, glyph]) => glyph === '').map(([id]) => id),
             'every row draws a glyph',
         ).toEqual([]);
-        expect(glyphs['i_alpha'] === glyphs['i_beta'], 'two parts of one kind draw the same glyph').toBe(true);
+        expect(glyphs['i_alpha'], 'two items leading to addresses use the same glyph').toBe(glyphs['i_gamma']);
+        expect(glyphs['i_alpha'], 'an address uses the link glyph').toBe(glyphs['l_contact']);
         expect(
-            new Set([glyphs['i_alpha'], glyphs['c_beta'], glyphs['b_help'], glyphs['l_contact']]).size,
-            'an item, a column, a block of links and a link each draw a glyph of their own',
+            new Set([glyphs['i_beta'], glyphs['c_beta'], glyphs['b_help'], glyphs['l_contact']]).size,
+            'a panel opener, a column, a block of links and a link each draw a glyph of their own',
         ).toBe(4);
 
         await editor.row('i_beta').getByRole('button', { name: 'Hide what is inside Beta' }).click();

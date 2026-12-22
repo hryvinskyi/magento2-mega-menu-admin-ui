@@ -20,7 +20,7 @@ use PHPUnit\Framework\TestCase;
  */
 class InvalidExportAnswerTest extends TestCase
 {
-    public function testAnExportWithAFaultIsRefusedWithThePlaceOfTheFault(): void
+    public function testAnExportWithAFaultIsRefusedWithTheReasonAndThePlaceOfTheFault(): void
     {
         $refusal = new InvalidExportException(
             new Phrase('The badge holds more than 20 characters.'),
@@ -28,7 +28,14 @@ class InvalidExportAnswerTest extends TestCase
         );
 
         self::assertSame(
-            ['status' => 422, 'body' => ['refused' => 'invalid', 'path' => 'menus[0].regular.kids[2].badge']],
+            [
+                'status' => 422,
+                'body' => [
+                    'refused' => 'invalid',
+                    'reason' => 'The badge holds more than 20 characters.',
+                    'path' => 'menus[0].regular.kids[2].badge',
+                ],
+            ],
             (new InvalidExportAnswer())->answer($refusal)
         );
     }

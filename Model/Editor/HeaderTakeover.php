@@ -17,10 +17,10 @@ use Magento\Framework\Exception\NoSuchEntityException;
 /**
  * What publishing a menu would change about the headers of the shop's store views, in the words a screen needs
  *
- * One entry for each store view whose header would show this menu, each naming the menu that shows in that header
- * now and therefore loses it. A store view whose header shows the theme's own menu, and one that already shows
- * this very menu, lose nothing and name nobody: only another menu is named, so that nobody learns after the fact
- * that their publish took a header from somewhere else.
+ * One entry for each store view whose header would change hands, each naming the menu that shows in that header
+ * now and therefore loses it. Nobody loses a header that shows the theme's own menu, and a header that shows this
+ * very menu already does not change hands: only another menu is named, so that nobody learns after the fact that
+ * their publish took a header from somewhere else.
  *
  * Which headers a publish takes is the engine's answer, asked for rather than worked out again here. A header
  * always names a menu the shop has, so the menu that holds one is read without a second thought.
@@ -59,14 +59,14 @@ class HeaderTakeover
     }
 
     /**
-     * The menu that loses the header of a store view, or null when no other menu holds it
+     * The menu that holds the header of a store view, or null when no menu other than the one given holds it
      *
      * @param int $storeId
      * @param int $menuId The menu that would take the header
      * @return array{id: int, name: string}|null
      * @throws NoSuchEntityException When the menu that holds the header was removed while it was read
      */
-    private function heldBy(int $storeId, int $menuId): ?array
+    public function heldBy(int $storeId, int $menuId): ?array
     {
         $holder = $this->headers->menuIdOf($storeId);
         if ($holder === null || $holder === $menuId) {

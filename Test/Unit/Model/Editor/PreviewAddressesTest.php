@@ -11,7 +11,10 @@ namespace Hryvinskyi\MegaMenuAdminUi\Test\Unit\Model\Editor;
 
 use Hryvinskyi\MegaMenuAdminUi\Model\Editor\EditorOrigin;
 use Hryvinskyi\MegaMenuAdminUi\Model\Editor\PreviewAddresses;
+use Hryvinskyi\MegaMenuApi\Api\Data\Preview\PreviewVisitInterface;
 use Hryvinskyi\MegaMenuApi\Api\Preview\PreviewAddressInterface;
+use Hryvinskyi\MegaMenuApi\Api\Preview\PreviewAddressProviderInterface;
+use Hryvinskyi\MegaMenuApi\Api\Preview\PreviewVisitFactoryInterface;
 use Magento\Framework\App\Request\Http;
 use PHPUnit\Framework\TestCase;
 
@@ -23,20 +26,26 @@ class PreviewAddressesTest extends TestCase
 {
     private const MENU = 7;
 
-    public function testEachStoreViewGetsTheAddressWrittenForTheMenuTheStoreViewAndTheEditorsOrigin(): void
+    public function testEachStoreSignsTheGuestHomeVisitForItsOwnDayAndTheEditorsOrigin(): void
     {
         $writer = $this->createStub(PreviewAddressInterface::class);
         $writer->method('urlOf')->willReturnCallback(
-            static fn (int $menuId, int $storeId, string $origin): string
-                => "https://shop.test/preview/$menuId/$storeId?o=$origin"
+            static fn (int $menuId, int $storeId, string $origin, PreviewVisitInterface $as): string
+                => "https://shop.test/preview/$menuId/$storeId?o=$origin&day=" . $as->getDate()
         );
-
-        $previews = (new PreviewAddresses($this->origin(), $writer))->of(self::MENU, [2, 1]);
+        $provider = $this->createConfiguredStub(PreviewAddressProviderInterface::class, ['writer' => $writer]);
+        $visits = $this->createStub(PreviewVisitFactoryInterface::class);
+        $visits->method('create')->willReturnMap([
+            [0, '2026-12-10', 'home', null, null, $this->visit('2026-12-10')],
+            [0, '2026-12-11', 'home', null, null, $this->visit('2026-12-11')],
+        ]);
+        $previews = (new PreviewAddresses($this->origin(), $provider, $visits, 'home'))
+            ->of(self::MENU, [2, 1], [1 => '2026-12-10', 2 => '2026-12-11']);
 
         self::assertSame(
             [
-                ['storeId' => 2, 'address' => 'https://shop.test/preview/7/2?o=https://admin.shop.test'],
-                ['storeId' => 1, 'address' => 'https://shop.test/preview/7/1?o=https://admin.shop.test'],
+                ['storeId' => 2, 'address' => 'https://shop.test/preview/7/2?o=https://admin.shop.test&day=2026-12-11'],
+                ['storeId' => 1, 'address' => 'https://shop.test/preview/7/1?o=https://admin.shop.test&day=2026-12-10'],
             ],
             $previews
         );
@@ -44,7 +53,18 @@ class PreviewAddressesTest extends TestCase
 
     public function testAShopWithNothingToWriteAnAddressWithHasNoPreview(): void
     {
-        self::assertSame([], (new PreviewAddresses($this->origin()))->of(self::MENU, [1, 2]));
+        $addresses = new PreviewAddresses(
+            $this->origin(),
+            $this->createConfiguredStub(PreviewAddressProviderInterface::class, ['writer' => null]),
+            $this->createStub(PreviewVisitFactoryInterface::class),
+            'home'
+        );
+        self::assertSame([], $addresses->of(self::MENU, [1], [1 => '2026-12-10']));
+    }
+
+    private function visit(string $day): PreviewVisitInterface
+    {
+        return $this->createConfiguredStub(PreviewVisitInterface::class, ['getDate' => $day]);
     }
 
     /**

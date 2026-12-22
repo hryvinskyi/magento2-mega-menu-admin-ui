@@ -5,56 +5,91 @@
  */
 
 /**
- * The box the preview's frame stands in: the storefront drawn at a desktop width and scaled down to the width of the
- * column, so the theme draws the menu as a bar however narrow the column is.
+ * The box the preview's frames stand in: the storefront drawn at a screen's width and scaled down to the stage, so
+ * the theme draws that screen's menu however narrow the stage is.
  *
- * The box is as wide as the column and as tall as the scaled frame, so nothing below it is pushed off the page and no
- * empty band is left under the frame. The frame is scaled from its top left corner.
+ * It draws the frames of the stage and nothing else decides here: the drawing on the stage, the one loading out of
+ * sight over it — invisible, out of reach of the pointer, the keyboard and assistive technology until it is swapped
+ * in — and the one that was on the stage, under the one swapped in while that fades in. The frames stand in the order
+ * they were asked for, which is the order they are swapped in, so a frame is never moved in the page: a frame moved
+ * in the page loads its page again.
+ *
+ * The frames are the box's only frames, in that order, so whoever holds the box finds every frame of the stage, the
+ * newest last.
+ *
+ * A status in a corner of the stage says, politely, when a drawing is on its way.
  */
 import type { JSX, RefObject } from 'preact';
 import type { FramedPage } from '../application/ports.ts';
-import { DESKTOP_RENDER, fitFrame } from '../domain/preview-frame.ts';
-import { useMeasuredWidth } from './use-measured-width.ts';
+import type { PreviewDrawing, StageFrames } from '../application/preview.ts';
+import type { FrameFit } from '../domain/preview-frame.ts';
 
 export interface PreviewStageProps {
-    /** The signed address the frame draws. */
-    readonly address: string;
+    /** The frames on the stage. */
+    readonly stage: StageFrames;
     readonly title: string;
-    /** Changes with every drawing of the frame, so a new key is a frame drawn again. */
-    readonly frameKey: string;
-    /** Receives the frame the stage draws, so the screen can tell which window a message came from. */
-    readonly frameRef: RefObject<HTMLIFrameElement>;
+    /** The width of the screen the storefront is drawn at. */
+    readonly width: number;
+    /** How the render fits the stage. */
+    readonly fit: FrameFit;
+    /** The stage's height, in pixels. */
+    readonly height: number;
+    readonly phone: boolean;
+    /** Goes on the box, whose width the region measures and whose frames the screen hears. */
+    readonly box: RefObject<HTMLDivElement>;
     /** The page could not be shown: the box is taken out of sight, not out of the page. */
     readonly hidden: boolean;
-    /** The frame has loaded. */
-    readonly onLoad: (frame: FramedPage) => void;
+    /** What the corner of the stage says while a drawing is on its way; translated. Null says nothing. */
+    readonly updating: string | null;
+    /** The page of the drawing under `key` has loaded. */
+    readonly onLoad: (key: string, frame: FramedPage) => void;
 }
 
+/** Where a frame stands on the stage. */
+type FramePlace = 'leaving' | 'shown' | 'next';
+
+interface PlacedFrame {
+    readonly drawing: PreviewDrawing;
+    readonly place: FramePlace;
+}
+
+/** The frames of the stage in the order they were asked for: the one leaving, the one shown, the one loading. */
+const placed = (stage: StageFrames): readonly PlacedFrame[] => [
+    ...(stage.leaving === null ? [] : [{ drawing: stage.leaving, place: 'leaving' as const }]),
+    ...(stage.shown === null ? [] : [{ drawing: stage.shown.drawing, place: 'shown' as const }]),
+    ...(stage.next === null ? [] : [{ drawing: stage.next, place: 'next' as const }]),
+];
+
 export function PreviewStage(props: PreviewStageProps): JSX.Element {
-    const column = useMeasuredWidth<HTMLDivElement>();
-    const fit = fitFrame(column.width, DESKTOP_RENDER);
+    const { stage, fit } = props;
+    const frames = placed(stage);
 
     return (
         <div
-            ref={column.ref}
+            ref={props.box}
             class="mega-menu-editor__stage"
+            data-phone={props.phone || undefined}
             hidden={props.hidden}
-            style={{ height: `${String(fit.boxHeight)}px` }}
+            style={{ height: `${String(props.height)}px` }}
         >
-            <iframe
-                key={props.frameKey}
-                ref={props.frameRef}
-                class="mega-menu-editor__frame"
-                src={props.address}
-                title={props.title}
-                hidden={props.hidden}
-                style={{
-                    width: `${String(DESKTOP_RENDER.width)}px`,
-                    height: `${String(DESKTOP_RENDER.height)}px`,
-                    transform: `scale(${String(fit.scale)})`,
-                }}
-                onLoad={(event) => props.onLoad(event.currentTarget)}
-            />
+            {frames.map(({ drawing, place }) => (
+                <iframe
+                    key={drawing.key}
+                    class={`mega-menu-editor__frame mega-menu-editor__frame--${place}`}
+                    src={drawing.address}
+                    title={props.title}
+                    aria-hidden={place === 'shown' ? undefined : 'true'}
+                    tabIndex={place === 'shown' ? undefined : -1}
+                    style={{
+                        left: `${String(fit.left)}px`,
+                        width: `${String(props.width)}px`,
+                        height: `${String(fit.frameHeight)}px`,
+                        transform: `scale(${String(fit.scale)})`,
+                    }}
+                    onLoad={(event) => props.onLoad(drawing.key, event.currentTarget)}
+                />
+            ))}
+            <p class="mega-menu-editor__updating" role="status" aria-live="polite">{props.updating ?? ''}</p>
         </div>
     );
 }

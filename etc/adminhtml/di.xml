@@ -8,12 +8,31 @@
 -->
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <!-- Campaign rows, the changes shared by the editor and Versions, and the phones of Clicks. -->
+    <type name="Hryvinskyi\Icons\Model\PageGlyphs">
+        <arguments>
+            <argument name="names" xsi:type="array">
+                <item name="material-symbols-outlined" xsi:type="array">
+                    <item name="add_circle" xsi:type="string">add_circle</item>
+                    <item name="cached" xsi:type="string">cached</item>
+                    <item name="campaign" xsi:type="string">campaign</item>
+                    <item name="mobile" xsi:type="string">mobile</item>
+                    <item name="swap_vert" xsi:type="string">swap_vert</item>
+                </item>
+            </argument>
+        </arguments>
+    </type>
+
     <!-- The screens the mega menu's pages link to, each with the permission that opens it -->
     <virtualType name="HryvinskyiMegaMenuAdminRoutes" type="Hryvinskyi\AdminUi\Model\Page\AdminRoutes">
         <arguments>
             <argument name="resources" xsi:type="array">
+                <item name="hryvinskyi_mega_menu/overview/index" xsi:type="const">Hryvinskyi\MegaMenuAdminUi\Model\Admin\AdminResources::VIEW</item>
+                <item name="hryvinskyi_mega_menu/suggestions/index" xsi:type="const">Hryvinskyi\MegaMenuAdminUi\Model\Admin\AdminResources::VIEW</item>
+                <item name="hryvinskyi_mega_menu/clicks/index" xsi:type="const">Hryvinskyi\MegaMenuAdminUi\Model\Admin\AdminResources::VIEW</item>
                 <item name="hryvinskyi_mega_menu/menus/index" xsi:type="const">Hryvinskyi\MegaMenuAdminUi\Model\Admin\AdminResources::VIEW</item>
                 <item name="hryvinskyi_mega_menu/editor/index" xsi:type="const">Hryvinskyi\MegaMenuAdminUi\Model\Admin\AdminResources::VIEW</item>
+                <item name="hryvinskyi_mega_menu/versions/index" xsi:type="const">Hryvinskyi\MegaMenuAdminUi\Model\Admin\AdminResources::VIEW</item>
                 <item name="adminhtml/system_config/edit" xsi:type="const">Hryvinskyi\MegaMenuAdminUi\Model\Admin\AdminResources::CONFIG</item>
             </argument>
         </arguments>
@@ -27,10 +46,31 @@
         <arguments>
             <argument name="routes" xsi:type="object">HryvinskyiMegaMenuAdminRoutes</argument>
             <argument name="items" xsi:type="array">
+                <item name="overview" xsi:type="array">
+                    <item name="label" xsi:type="string" translate="true">Overview</item>
+                    <item name="route" xsi:type="string">hryvinskyi_mega_menu/overview/index</item>
+                    <item name="sortOrder" xsi:type="number">10</item>
+                </item>
                 <item name="menus" xsi:type="array">
                     <item name="label" xsi:type="string" translate="true">Menus</item>
                     <item name="route" xsi:type="string">hryvinskyi_mega_menu/menus/index</item>
                     <item name="sortOrder" xsi:type="number">20</item>
+                </item>
+                <item name="versions" xsi:type="array">
+                    <item name="label" xsi:type="string" translate="true">Versions</item>
+                    <item name="route" xsi:type="string">hryvinskyi_mega_menu/versions/index</item>
+                    <item name="sortOrder" xsi:type="number">30</item>
+                </item>
+                <item name="suggestions" xsi:type="array">
+                    <item name="label" xsi:type="string" translate="true">Suggestions</item>
+                    <item name="route" xsi:type="string">hryvinskyi_mega_menu/suggestions/index</item>
+                    <item name="count" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Admin\SuggestionsTabCount</item>
+                    <item name="sortOrder" xsi:type="number">40</item>
+                </item>
+                <item name="clicks" xsi:type="array">
+                    <item name="label" xsi:type="string" translate="true">Clicks</item>
+                    <item name="route" xsi:type="string">hryvinskyi_mega_menu/clicks/index</item>
+                    <item name="sortOrder" xsi:type="number">50</item>
                 </item>
                 <item name="settings" xsi:type="array">
                     <item name="label" xsi:type="string" translate="true">Settings</item>
@@ -84,6 +124,17 @@
         </arguments>
     </type>
 
+    <!-- What the editor finds in a draft on screen, found in a saved one: the list of menus counts the same -->
+    <type name="Hryvinskyi\MegaMenuAdminUi\Model\Menus\MenuWarnings">
+        <arguments>
+            <argument name="screenChecks" xsi:type="array">
+                <item name="never" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Menus\Check\NeverShownParts</item>
+                <item name="accent" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Menus\Check\AccentLegibility</item>
+                <item name="own" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Menus\Check\OwnColourLegibility</item>
+            </argument>
+        </arguments>
+    </type>
+
     <!-- The Menus document takes the editor's keyed address from the module's screens, so only a role that may open it is given one -->
     <type name="Hryvinskyi\MegaMenuAdminUi\Model\Menus\MenusDocument">
         <arguments>
@@ -102,11 +153,30 @@
             <argument name="name" xsi:type="string">mega-menu-editor</argument>
             <argument name="entry" xsi:type="string">Hryvinskyi_MegaMenuAdminUi::js/admin-pages/editor.js</argument>
             <argument name="page" xsi:type="string">menus</argument>
+            <argument name="styles" xsi:type="array">
+                <item name="expression_builder" xsi:type="string">Hryvinskyi_UiFormElements::css/expression-builder.css</item>
+            </argument>
         </arguments>
     </virtualType>
     <type name="Hryvinskyi\MegaMenuAdminUi\Controller\Adminhtml\Editor\Index">
         <arguments>
             <argument name="island" xsi:type="object">HryvinskyiMegaMenuEditorIsland</argument>
+        </arguments>
+    </type>
+
+    <!-- The Versions page's island: its wording, its document and its built entry, under the Versions tab -->
+    <virtualType name="HryvinskyiMegaMenuVersionsIsland" type="HryvinskyiMegaMenuPageIsland">
+        <arguments>
+            <argument name="phrases" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Versions\VersionsPhrases</argument>
+            <argument name="content" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Versions\VersionsPageContent</argument>
+            <argument name="name" xsi:type="string">mega-menu-versions</argument>
+            <argument name="entry" xsi:type="string">Hryvinskyi_MegaMenuAdminUi::js/admin-pages/versions.js</argument>
+            <argument name="page" xsi:type="string">versions</argument>
+        </arguments>
+    </virtualType>
+    <type name="Hryvinskyi\MegaMenuAdminUi\Controller\Adminhtml\Versions\Index">
+        <arguments>
+            <argument name="island" xsi:type="object">HryvinskyiMegaMenuVersionsIsland</argument>
         </arguments>
     </type>
 
@@ -117,6 +187,7 @@
     -->
     <type name="Hryvinskyi\MegaMenuAdminUi\Model\Menus\MenuAnswer">
         <arguments>
+            <argument name="session" xsi:type="object">Magento\Backend\Model\Auth\Session</argument>
             <argument name="refusals" xsi:type="array">
                 <item name="menu" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Menus\Refusal\MenuRefusalAnswer</item>
                 <item name="unknownMenu" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Menus\Refusal\UnknownMenuAnswer</item>
@@ -125,6 +196,157 @@
                 <item name="invalidTree" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Editor\Refusal\InvalidTreeAnswer</item>
                 <item name="staleDraft" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Editor\Refusal\StaleDraftAnswer</item>
                 <item name="nothingToPublish" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Editor\Refusal\NothingToPublishAnswer</item>
+                <item name="publishRefused" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Editor\Refusal\PublishRefusedAnswer</item>
+                <item name="versionRefused" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Versions\Refusal\VersionRefusedAnswer</item>
+                <item name="campaignName" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Versions\Refusal\CampaignNameAnswer</item>
+                <item name="publishNotAllowed" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Versions\Refusal\PublishNotAllowedAnswer</item>
+                <item name="invalidDesign" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Editor\Refusal\InvalidDesignAnswer</item>
+                <item name="invalidPlacement" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Editor\Refusal\InvalidPlacementAnswer</item>
+                <item name="invalidRule" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Editor\Refusal\InvalidRuleAnswer</item>
+                <item name="tooLargeBody" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Editor\Refusal\TooLargeBodyAnswer</item>
+                <item name="expiredDraft" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Editor\Refusal\ExpiredDraftAnswer</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!--
+        The named colours the editor offers for a menu's accent, in the order offered; each name is translated when
+        the document is built
+    -->
+    <type name="Hryvinskyi\MegaMenuAdminUi\Model\Editor\EditorDocument">
+        <arguments>
+            <argument name="accentSwatches" xsi:type="array">
+                <item name="saddle" xsi:type="array">
+                    <item name="name" xsi:type="string">Saddle</item>
+                    <item name="value" xsi:type="string">#7a4b1f</item>
+                </item>
+                <item name="bottle" xsi:type="array">
+                    <item name="name" xsi:type="string">Bottle green</item>
+                    <item name="value" xsi:type="string">#2f5d50</item>
+                </item>
+                <item name="apricot" xsi:type="array">
+                    <item name="name" xsi:type="string">Apricot</item>
+                    <item name="value" xsi:type="string">#d98a5a</item>
+                </item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!--
+        The expression builder's configuration for display rules: the values each fact of a visit is compared with,
+        by the fact's code (a fact with none is compared with text), each operator's label, and the engine's type of a
+        group of conditions
+    -->
+    <type name="Hryvinskyi\MegaMenuAdminUi\Model\Editor\Rule\RuleBuilderConfig">
+        <arguments>
+            <argument name="values" xsi:type="array">
+                <item name="customer_group" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Editor\Rule\CustomerGroupValues</item>
+                <item name="date" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Editor\Rule\DateValues</item>
+                <item name="page_type" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Editor\Rule\PageTypeValues</item>
+                <item name="category_page" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Editor\Rule\CategoryValues</item>
+                <item name="cms_page" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Editor\Rule\CmsPageValues</item>
+            </argument>
+            <argument name="operators" xsi:type="array">
+                <item name="is" xsi:type="array">
+                    <item name="code" xsi:type="string">==</item>
+                    <item name="label" xsi:type="string">is</item>
+                </item>
+                <item name="isNot" xsi:type="array">
+                    <item name="code" xsi:type="string">!=</item>
+                    <item name="label" xsi:type="string">is not</item>
+                </item>
+                <item name="isOneOf" xsi:type="array">
+                    <item name="code" xsi:type="string">()</item>
+                    <item name="label" xsi:type="string">is one of</item>
+                </item>
+                <item name="isNotOneOf" xsi:type="array">
+                    <item name="code" xsi:type="string">!()</item>
+                    <item name="label" xsi:type="string">is not one of</item>
+                </item>
+                <item name="onOrAfter" xsi:type="array">
+                    <item name="code" xsi:type="string">&gt;=</item>
+                    <item name="label" xsi:type="string">is on or after</item>
+                </item>
+                <item name="onOrBefore" xsi:type="array">
+                    <item name="code" xsi:type="string">&lt;=</item>
+                    <item name="label" xsi:type="string">is on or before</item>
+                </item>
+                <item name="after" xsi:type="array">
+                    <item name="code" xsi:type="string">&gt;</item>
+                    <item name="label" xsi:type="string">is after</item>
+                </item>
+                <item name="before" xsi:type="array">
+                    <item name="code" xsi:type="string">&lt;</item>
+                    <item name="label" xsi:type="string">is before</item>
+                </item>
+            </argument>
+            <argument name="combineType" xsi:type="string">mega_menu/combine</argument>
+            <!-- "is one of" says what "is" says of a single category, so a new condition is offered the lists alone. -->
+            <argument name="keptOperators" xsi:type="array">
+                <item name="category_page" xsi:type="array">
+                    <item name="is" xsi:type="string">==</item>
+                    <item name="isNot" xsi:type="string">!=</item>
+                </item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!--
+        The pages a "View as" choice can be: the codes of the page types that stand for the home page, a category's
+        page and a CMS page, the facts a rule names those pages with, and the kind of reference that leads to a
+        CMS page with the field of its identifier
+    -->
+    <type name="Hryvinskyi\MegaMenuAdminUi\Model\Editor\ViewAsPages">
+        <arguments>
+            <argument name="homePage" xsi:type="string">home</argument>
+            <argument name="categoryPage" xsi:type="string">category</argument>
+            <argument name="cmsPage" xsi:type="string">cms</argument>
+            <argument name="categoryFact" xsi:type="string">category_page</argument>
+            <argument name="cmsPageFact" xsi:type="string">cms_page</argument>
+            <argument name="cmsReference" xsi:type="string">cms</argument>
+            <argument name="cmsIdField" xsi:type="string">id</argument>
+        </arguments>
+    </type>
+
+    <type name="Hryvinskyi\MegaMenuAdminUi\Model\Editor\PreviewAddresses">
+        <arguments>
+            <argument name="homePage" xsi:type="string">home</argument>
+        </arguments>
+    </type>
+    <type name="Hryvinskyi\MegaMenuAdminUi\Model\Versions\DayPreview">
+        <arguments>
+            <argument name="homePage" xsi:type="string">home</argument>
+        </arguments>
+    </type>
+    <!-- The browser module whose checks the Versions page runs over the draft it is about to publish -->
+    <type name="Hryvinskyi\MegaMenuAdminUi\Model\Versions\DraftReview">
+        <arguments>
+            <argument name="module" xsi:type="string">Hryvinskyi_MegaMenuAdminUi::js/admin-pages/editor.js</argument>
+        </arguments>
+    </type>
+    <type name="Hryvinskyi\MegaMenuAdminUi\Model\Versions\ComparisonPreviews">
+        <arguments>
+            <argument name="homePage" xsi:type="string">home</argument>
+        </arguments>
+    </type>
+
+    <!-- The kind of reference that leads to a category, and the field of it holding the category's id -->
+    <type name="Hryvinskyi\MegaMenuAdminUi\Model\Editor\BarCategories">
+        <arguments>
+            <argument name="categoryReference" xsi:type="string">cat</argument>
+            <argument name="categoryIdField" xsi:type="string">id</argument>
+        </arguments>
+    </type>
+
+    <!--
+        What the editor shows for each kind of version it opens, keyed by the kind; a kind left out, such as a
+        published version, is not opened
+    -->
+    <type name="Hryvinskyi\MegaMenuAdminUi\Model\Editor\EditedVersions">
+        <arguments>
+            <argument name="contents" xsi:type="array">
+                <item name="draft" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Editor\Version\DraftVersionContent</item>
+                <item name="campaign" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Editor\Version\CampaignVersionContent</item>
             </argument>
         </arguments>
     </type>
@@ -151,10 +373,74 @@
             <argument name="line" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Settings\PageCacheLine</argument>
         </arguments>
     </virtualType>
+    <virtualType name="HryvinskyiMegaMenuModelsStatusField"
+                 type="Hryvinskyi\MegaMenuAdminUi\Block\Adminhtml\System\Config\StatusField">
+        <arguments>
+            <argument name="line" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Settings\ModelsLine</argument>
+            <argument name="setUp" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Settings\ModelsLine</argument>
+        </arguments>
+    </virtualType>
     <virtualType name="HryvinskyiMegaMenuScheduleStatusField"
                  type="Hryvinskyi\MegaMenuAdminUi\Block\Adminhtml\System\Config\StatusField">
         <arguments>
             <argument name="line" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Settings\ScheduleLine</argument>
         </arguments>
     </virtualType>
+
+    <!--
+        A file of the storefront's themes, such as the font a family's bar is drawn with, is addressed as the store
+        view's storefront serves it, from an admin request.
+    -->
+    <preference for="Hryvinskyi\MegaMenuAdminUi\Model\Editor\StorefrontFileAddressInterface"
+                type="Hryvinskyi\MegaMenuAdminUi\Model\Editor\StorefrontFileAddress"/>
+    <virtualType name="HryvinskyiMegaMenuOverviewIsland" type="HryvinskyiMegaMenuPageIsland">
+        <arguments>
+            <argument name="phrases" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Overview\OverviewPhrases</argument>
+            <argument name="content" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Overview\OverviewPageContent</argument>
+            <argument name="name" xsi:type="string">mega-menu-overview</argument>
+            <argument name="entry" xsi:type="string">Hryvinskyi_MegaMenuAdminUi::js/admin-pages/overview.js</argument>
+            <argument name="page" xsi:type="string">overview</argument>
+        </arguments>
+    </virtualType>
+    <type name="Hryvinskyi\MegaMenuAdminUi\Controller\Adminhtml\Overview\Index">
+        <arguments>
+            <argument name="island" xsi:type="object">HryvinskyiMegaMenuOverviewIsland</argument>
+        </arguments>
+    </type>
+    <type name="Hryvinskyi\MegaMenuAdminUi\Model\Overview\LeftOutThings">
+        <arguments>
+            <argument name="targets" xsi:type="array">
+                <item name="cms" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Overview\LinkedPage</item>
+                <item name="cat" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Overview\LinkedCategory</item>
+            </argument>
+        </arguments>
+    </type>
+    <virtualType name="HryvinskyiMegaMenuClicksIsland" type="HryvinskyiMegaMenuPageIsland">
+        <arguments>
+            <argument name="phrases" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Clicks\ClicksPhrases</argument>
+            <argument name="content" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Clicks\ClicksPageContent</argument>
+            <argument name="name" xsi:type="string">mega-menu-clicks</argument>
+            <argument name="entry" xsi:type="string">Hryvinskyi_MegaMenuAdminUi::js/admin-pages/clicks.js</argument>
+            <argument name="page" xsi:type="string">clicks</argument>
+        </arguments>
+    </virtualType>
+    <type name="Hryvinskyi\MegaMenuAdminUi\Controller\Adminhtml\Clicks\Index">
+        <arguments>
+            <argument name="island" xsi:type="object">HryvinskyiMegaMenuClicksIsland</argument>
+        </arguments>
+    </type>
+    <virtualType name="HryvinskyiMegaMenuSuggestionsIsland" type="HryvinskyiMegaMenuPageIsland">
+        <arguments>
+            <argument name="phrases" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Suggestions\SuggestionsPhrases</argument>
+            <argument name="content" xsi:type="object">Hryvinskyi\MegaMenuAdminUi\Model\Suggestions\SuggestionsPageContent</argument>
+            <argument name="name" xsi:type="string">mega-menu-suggestions</argument>
+            <argument name="entry" xsi:type="string">Hryvinskyi_MegaMenuAdminUi::js/admin-pages/suggestions.js</argument>
+            <argument name="page" xsi:type="string">suggestions</argument>
+        </arguments>
+    </virtualType>
+    <type name="Hryvinskyi\MegaMenuAdminUi\Controller\Adminhtml\Suggestions\Index">
+        <arguments>
+            <argument name="island" xsi:type="object">HryvinskyiMegaMenuSuggestionsIsland</argument>
+        </arguments>
+    </type>
 </config>

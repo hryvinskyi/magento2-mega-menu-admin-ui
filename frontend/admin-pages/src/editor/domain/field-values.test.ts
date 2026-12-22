@@ -13,10 +13,8 @@ import { describe, it } from 'node:test';
 import { editorDescriptions } from '../../test/editor-fixtures.ts';
 import {
     isComplete,
-    isStoreViewCode,
     readNumber,
     textProblem,
-    titleCodes,
     titleOf,
     withTitle,
 } from './field-values.ts';
@@ -58,27 +56,12 @@ describe('the title of a part, one store view at a time', () => {
         assert.deepEqual(withTitle({ '*': 'Bags' }, '*', ''), {});
     });
 
-    it('reads the title and the store views that hold one', () => {
+    it('reads the title of one store view', () => {
         const held: StoredValue = { '*': 'Bags', de: 'Taschen' };
 
-        assert.deepEqual(titleCodes(held), ['*', 'de']);
         assert.equal(titleOf(held, 'de'), 'Taschen');
         assert.equal(titleOf(held, 'fr'), '', 'a store view with no title reads as empty');
     });
-});
-
-describe('a store view code, as the engine accepts it for a title', () => {
-    const rows: readonly (readonly [string, boolean, string])[] = [
-        ['de_ch2', true, 'letters, digits and underscores, led by a letter'],
-        ['2de', false, 'a digit may not lead it'],
-        ['de-ch', false, 'only letters, digits and underscores stand in it'],
-    ];
-
-    for (const [code, accepted, why] of rows) {
-        it(`${accepted ? 'accepts' : 'refuses'} ${code}: ${why}`, () => {
-            assert.equal(isStoreViewCode(code), accepted);
-        });
-    }
 });
 
 describe('a whole number typed into a field', () => {
@@ -167,6 +150,8 @@ describe('whether a value is whole enough to be written, for each type of field'
             [{ cat: { k: 'cat', id: 4 } }],
             true,
         ],
+        ['shown picture, without the height it is shown at', field('shownPicture'), { file: 'a.jpg', w: 280 }, false],
+        ['shown picture', field('shownPicture'), { file: 'a.jpg', w: 280, h: 350 }, true],
         ['an absent value of a required field', field('text', { required: true }), undefined, false],
         ['an absent value of an optional field', field('text'), undefined, true],
     ];

@@ -13,8 +13,7 @@ use Hryvinskyi\AdminSetupWizard\Api\Exception\InvalidWizardRequestException;
 use Hryvinskyi\AdminUi\Api\Page\IslandInterface;
 use Hryvinskyi\AdminUi\Api\Page\IslandPageInterface;
 use Hryvinskyi\MegaMenuAdminUi\Model\Admin\AdminResources;
-use Hryvinskyi\MegaMenuAdminUi\Model\Editor\EditorRequest;
-use Hryvinskyi\MegaMenuApi\Api\MenuRepositoryInterface;
+use Hryvinskyi\MegaMenuAdminUi\Model\Editor\EditorPageContent;
 use Magento\Backend\App\Action;
 use Magento\Backend\App\Action\Context;
 use Magento\Backend\Model\View\Result\ForwardFactory;
@@ -31,9 +30,8 @@ use Magento\Framework\View\Result\PageFactory;
  * Seeing the module opens the editor. Changing the menu is a permission of its own, which the document says and
  * every endpoint checks again, so a role that may read a menu reads it here and saves nothing.
  *
- * The menu is read before the island is opened: the page's content is built while the page renders, after this
- * action has returned, so an address naming a menu the shop does not have must be refused here to answer the
- * admin's own not-found page rather than a screen that says it could not load.
+ * The menu and its selected version are resolved before the island opens so a bad address gets the admin's
+ * not-found page.
  */
 class Index extends Action implements HttpGetActionInterface
 {
@@ -51,8 +49,7 @@ class Index extends Action implements HttpGetActionInterface
      * @param IslandInterface $island The editor page's island
      * @param PageFactory $pageFactory
      * @param ForwardFactory $forwardFactory Answers the admin's own not-found page
-     * @param EditorRequest $requests
-     * @param MenuRepositoryInterface $menus
+     * @param EditorPageContent $content
      */
     public function __construct(
         Context $context,
@@ -60,8 +57,7 @@ class Index extends Action implements HttpGetActionInterface
         private readonly IslandInterface $island,
         private readonly PageFactory $pageFactory,
         private readonly ForwardFactory $forwardFactory,
-        private readonly EditorRequest $requests,
-        private readonly MenuRepositoryInterface $menus
+        private readonly EditorPageContent $content
     ) {
         parent::__construct($context);
     }
@@ -77,7 +73,7 @@ class Index extends Action implements HttpGetActionInterface
     public function execute(): ResultInterface
     {
         try {
-            $menu = $this->menus->get($this->requests->menuId($this->getRequest()));
+            $menuName = $this->content->prepare();
         } catch (InvalidWizardRequestException | NoSuchEntityException) {
             return $this->forwardFactory->create()->forward('noroute');
         }
@@ -90,7 +86,7 @@ class Index extends Action implements HttpGetActionInterface
         }
         $page->setActiveMenu(self::MENU_ID);
         $page->getConfig()->getTitle()->prepend((string) __('Mega Menu'));
-        $page->getConfig()->getTitle()->prepend($menu->getName());
+        $page->getConfig()->getTitle()->prepend($menuName);
 
         return $page;
     }

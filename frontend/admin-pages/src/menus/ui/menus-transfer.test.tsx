@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/preact';
 import { drawMenus, type DrawnMenus } from '../../test/menus-harness.tsx';
-import { EXPORT_TEXT, menusData, notExport, previewAnswer } from '../../test/menus-fixtures.ts';
+import { EXPORT_TEXT, invalidExport, menusData, missingLink, notExport, previewAnswer } from '../../test/menus-fixtures.ts';
 
 afterEach(cleanup);
 
@@ -60,22 +60,24 @@ describe('the drawer "Import a menu"', () => {
             ],
         );
         assert.ok(within(dialog()).getByText('menus.import.missing.other 2 %2 %3'));
-        assert.ok(within(dialog()).getByText('menus.import.where.cat Main menu › Sale › Outlet %2 %3'));
+        assert.ok(within(dialog()).getByText('menus.import.where.cat Sale › “Outlet” %2 %3'));
         const lookbook = within(dialog()).getByRole('group', { name: 'menus.import.link.cms lookbook-ss27 %2 %3' });
         assert.deepEqual(
             within(lookbook).getAllByRole('button').map((button) => [button.textContent, button.getAttribute('aria-pressed')]),
-            [['menus.import.choice.leaveOut %1 %2 %3', 'true'], ['menus.import.choice.keepAddress %1 %2 %3', 'false']],
+            [['menus.import.choice.leaveOut %1 %2 %3', 'false'], ['menus.import.choice.keepAddress %1 %2 %3', 'true']],
         );
-        assert.deepEqual(within(dialog()).getAllByText(/^menus\.import\.effect\./).map((line) => line.textContent), [
-            'menus.import.effect.leaveOut %1 %2 %3',
-            'menus.import.effect.leaveOut %1 %2 %3',
+        const effects = (): readonly string[] =>
+            within(dialog()).getAllByText(/^menus\.import\.effect\./).map((line) => line.textContent);
+        assert.deepEqual(effects(), [
+            'menus.import.effect.leaveOut %1 %2 %3 menus.import.effect.rest Sale %2 %3',
+            'menus.import.effect.keepAddress /lookbook-ss27 %2 %3',
         ]);
 
-        fireEvent.click(within(lookbook).getByRole('button', { name: 'menus.import.choice.keepAddress %1 %2 %3' }));
+        fireEvent.click(within(lookbook).getByRole('button', { name: 'menus.import.choice.leaveOut %1 %2 %3' }));
 
-        assert.deepEqual(within(dialog()).getAllByText(/^menus\.import\.effect\./).map((line) => line.textContent), [
+        assert.deepEqual(effects(), [
+            'menus.import.effect.leaveOut %1 %2 %3 menus.import.effect.rest Sale %2 %3',
             'menus.import.effect.leaveOut %1 %2 %3',
-            'menus.import.effect.keepAddress /lookbook-ss27 %2 %3',
         ]);
         assert.equal(within(dialog()).getByRole('button', { name: RUN }).hasAttribute('disabled'), false);
 
@@ -84,6 +86,49 @@ describe('the drawer "Import a menu"', () => {
         assert.equal(screen.queryByRole('dialog'), null);
         await waitFor(() => assert.ok(document.activeElement === screen.getByRole('button', { name: IMPORT }), 'the focus is back on Import'));
         assert.deepEqual([[...page.missing], page.errors], [[], []]);
+    });
+
+    it('names the campaigns that arrive without their dates, before the import is run', async () => {
+        const page = drawMenus(menusData());
+
+        await chosen(page, EXPORT_TEXT, 'main-menu-staging.json');
+        page.script.answer(previewAnswer(['Black Friday', 'Christmas gifting']));
+
+        assert.ok(await within(dialog()).findByText('menus.import.undated.other 2 Black Friday and Christmas gifting %3'));
+    });
+
+    it('says a file it could not read changed nothing, rather than that a change failed', async () => {
+        const page = drawMenus(menusData());
+        await chosen(page, EXPORT_TEXT, 'main-menu-staging.json');
+
+        page.script.refuse(new Error('The connection was lost'));
+
+        assert.equal((await within(dialog()).findByRole('alert')).textContent, 'menus.import.unread %1 %2 %3');
+    });
+
+    it('names what is missing in general words for a kind of link it does not know, and what goes with it', async () => {
+        const page = drawMenus(menusData());
+
+        await chosen(page, EXPORT_TEXT, 'main-menu-staging.json');
+        page.script.answer({ ...previewAnswer(), missing: [missingLink({ key: 'brand:linen', kind: 'brand', label: 'linen', submenu: true, block: true })] });
+
+        assert.ok(await within(dialog()).findByText('menus.import.link.other linen %2 %3'));
+        assert.ok(within(dialog()).getByText('menus.import.where.other Sale › “Outlet” %2 %3'));
+        assert.ok(within(dialog()).getByText(
+            'menus.import.effect.leaveOut %1 %2 %3 menus.import.effect.submenu %1 %2 %3 menus.import.effect.block %1 %2 %3',
+        ));
+        assert.deepEqual([[...page.missing], page.errors], [[], []]);
+    });
+
+    it('says what is wrong with an export that has a fault, before the place of the fault in the file', async () => {
+        const page = drawMenus(menusData());
+
+        await chosen(page, EXPORT_TEXT, 'main-menu-staging.json');
+        page.script.answer(invalidExport('A campaign in the file ends before it starts.', 'menus[0].versions[1]'));
+
+        assert.ok(await within(dialog()).findByText(
+            'menus.import.invalid.text A campaign in the file ends before it starts. menus[0].versions[1] %3',
+        ));
     });
 
     it('says a file is not a menu export, names the member it starts with as text, and cannot be run', async () => {

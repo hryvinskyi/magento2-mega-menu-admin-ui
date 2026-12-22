@@ -11,6 +11,7 @@
  *
  * - `@hryvinskyi/admin-ui` is the admin UI kit's built module (scripts/packages.mjs finds it in either layout), as the
  *   page loads it;
+ * - `@hryvinskyi/admin-ui/testing` is the kit's test entry, loaded from the kit's sources: it is no part of any page;
  * - `preact`, `preact/hooks` and `preact/jsx-runtime` are the ES modules of this workspace's own copy, whoever
  *   imports them — the kit, the sources, the test libraries — so a test process holds one UI library, as a page
  *   does, and the kit's components read the provider the sources give.
@@ -21,7 +22,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire, registerHooks } from 'node:module';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { KIT, packageModule } from '../scripts/packages.mjs';
+import { KIT, kitTesting, packageModule } from '../scripts/packages.mjs';
 
 /** This workspace's copy of the UI library. */
 const UI_LIBRARY_ROOT = dirname(createRequire(import.meta.url).resolve('preact/package.json'));
@@ -55,6 +56,7 @@ const UI_LIBRARY = new Map([
 /** The page's built modules, by the bare specifier the import map gives each. */
 const PAGE_MODULES = new Map([
     ['@hryvinskyi/admin-ui', pathToFileURL(packageModule(KIT)).href],
+    ['@hryvinskyi/admin-ui/testing', pathToFileURL(kitTesting()).href],
 ]);
 
 registerHooks({

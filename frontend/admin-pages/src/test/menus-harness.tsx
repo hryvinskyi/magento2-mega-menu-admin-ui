@@ -24,7 +24,7 @@ import {
     type Translator,
 } from '@hryvinskyi/admin-ui';
 import { pageMenusClient } from '../menus/adapters/menus-client.ts';
-import type { Downloads, ExportedFile, MenuExports } from '../menus/application/ports.ts';
+import type { Downloads, ExportedFile, FindLaterFindings, MenuExports } from '../menus/application/ports.ts';
 import { parseMenusDocument } from '../menus/adapters/menus-document.ts';
 import { MenusIsland } from '../menus/ui/MenusIsland.tsx';
 import { EXPORT_TEXT, menusDocument } from './menus-fixtures.ts';
@@ -90,8 +90,11 @@ const answeredExports: MenuExports = {
     all: async (): Promise<ExportedFile> => ({ fileName: 'mega-menu-shop-test.json', text: EXPORT_TEXT, count: 4 }),
 };
 
-/** The Menus page drawn from its first data, as the page prints it. */
-export function drawMenus(data: unknown): DrawnMenus {
+/** Drafts that are still being looked at. */
+const looking: FindLaterFindings = () => new Promise(() => undefined);
+
+/** The Menus page drawn from its first data, as the page prints it; `later` finds what is told once it is drawn. */
+export function drawMenus(data: unknown, later: FindLaterFindings = looking): DrawnMenus {
     const script = scriptedClient();
     const errors: string[] = [];
     const missing = new Set<string>();
@@ -115,6 +118,7 @@ export function drawMenus(data: unknown): DrawnMenus {
             <MenusIsland
                 document={document}
                 client={client}
+                later={later}
                 exports={answeredExports}
                 downloads={downloads}
                 logger={logger}

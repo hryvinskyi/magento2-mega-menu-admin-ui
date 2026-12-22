@@ -13,13 +13,12 @@
  * draft is saved, because the server reads the saved draft: a subcategory left out a moment ago is shown as left out
  * once the saving has landed.
  *
- * Turning the group into links is asked about first and only then sent, because it cannot be undone by itself. Why a
- * request failed goes to the logger; the person reads the screen's own words.
+ * Why a request failed goes to the logger. The person reads the screen's own words.
  */
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { createLatestRequest, settle, type Logger } from '@hryvinskyi/admin-ui';
 import type { GroupConverting, GroupEntry, GroupViewing } from '../application/ports.ts';
-import type { NewPart } from '../domain/category-group.ts';
+import type { NewPart } from '../domain/part-shape.ts';
 
 const UNREAD = 'The subcategories of a category group could not be read.';
 const UNTURNED = 'The links a category group becomes could not be worked out.';
@@ -52,18 +51,12 @@ export type Sight<K extends SightKind = SightKind> = { [P in K]: { readonly kind
 
 /** What a person can do on the screen of a category group. */
 export interface GroupActions {
-    /** Asks whether the group should become links of its own. */
-    ask(): void;
-    /** Keeps the group as it is. */
-    keep(): void;
     /** Works out the links and puts them in the group's place. */
     turn(): void;
 }
 
 export interface GroupControls {
     readonly sight: Sight;
-    /** Whether the question before the conversion is on the screen. */
-    readonly asking: boolean;
     /** Whether the links are being worked out. */
     readonly turning: boolean;
     /** Whether the last asking for the links failed. */
@@ -71,47 +64,44 @@ export interface GroupControls {
     readonly actions: GroupActions;
 }
 
-export function useCategoryGroup(
-    partId: string,
-    ports: GroupPorts,
-    turned: (part: NewPart) => void
-): GroupControls {
-    const { viewing, converting, storeId, saved, logger } = ports;
+/** Retain the last catalogue exclusions while a group has unsaved edits. */
+export function useGroupSight(partId: string, ports: GroupPorts | null): Sight {
     const [sight, setSight] = useState<Sight>({ kind: 'reading' });
-    const [asking, setAsking] = useState(false);
-    const [turning, setTurning] = useState(false);
-    const [unturned, setUnturned] = useState(false);
-    const reading = useMemo(
-        () => createLatestRequest((error: unknown): void => logger.error(UNREAD, error)),
-        [logger]
-    );
-    const working = useMemo(
-        () => createLatestRequest((error: unknown): void => logger.error(UNTURNED, error)),
-        [logger]
-    );
+    const { viewing, storeId, saved, logger } = ports ?? {};
     useEffect(() => {
-        if (storeId === null) {
+        if (storeId == null || !viewing || !logger) {
             return;
         }
-        setSight({ kind: 'reading' });
+        const reading = createLatestRequest((error) => logger.error(UNREAD, error));
         void reading
             .run((signal) => viewing.read(partId, storeId, signal))
             .then((outcome) => settle(outcome, {
                 done: (entries) => setSight({ kind: 'read', entries }),
                 failed: () => setSight({ kind: 'failed' }),
             }));
-    }, [partId, storeId, saved, viewing, reading]);
-    useEffect(() => (): void => {
-        reading.cancel();
-        working.cancel();
-    }, [reading, working]);
+
+        return () => reading.cancel();
+    }, [partId, storeId, saved, viewing, logger]);
+
+    return sight;
+}
+
+export function useCategoryGroup(
+    partId: string,
+    ports: GroupPorts,
+    turned: (part: NewPart) => void
+): GroupControls {
+    const { converting, storeId, logger } = ports;
+    const sight = useGroupSight(partId, ports);
+    const [turning, setTurning] = useState(false);
+    const [unturned, setUnturned] = useState(false);
+    const working = useMemo(
+        () => createLatestRequest((error: unknown): void => logger.error(UNTURNED, error)),
+        [logger]
+    );
+    useEffect(() => () => working.cancel(), [working]);
 
     const actions = useMemo((): GroupActions => ({
-        ask: (): void => {
-            setUnturned(false);
-            setAsking(true);
-        },
-        keep: (): void => setAsking(false),
         turn: (): void => {
             if (converting === null || storeId === null) {
                 return;
@@ -123,7 +113,6 @@ export function useCategoryGroup(
                 .then((outcome) => settle(outcome, {
                     done: (part) => {
                         setTurning(false);
-                        setAsking(false);
                         turned(part);
                     },
                     failed: () => {
@@ -134,5 +123,5 @@ export function useCategoryGroup(
         },
     }), [converting, partId, storeId, working, turned]);
 
-    return { sight, asking, turning, unturned, actions };
+    return { sight, turning, unturned, actions };
 }

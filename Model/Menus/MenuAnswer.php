@@ -12,6 +12,7 @@ namespace Hryvinskyi\MegaMenuAdminUi\Model\Menus;
 use Hryvinskyi\AdminSetupWizard\Api\Http\JsonAnswerInterface;
 use Hryvinskyi\MegaMenuAdminUi\Model\Menus\Refusal\RefusalAnswerInterface;
 use Magento\Framework\Controller\Result\Json;
+use Magento\Framework\Session\SessionManagerInterface;
 
 /**
  * Answers an endpoint of the module's pages with JSON
@@ -29,16 +30,22 @@ use Magento\Framework\Controller\Result\Json;
  *   500 `{"error": "error"}`.
  *
  * An admin without the endpoint's permission never reaches the work: the admin refuses the request with 403 first.
+ *
+ * The admin's session is let go before the work starts. A page asks several of these at nearly the same moment — a
+ * draft to draw, a save, the checks — and the requests of one session otherwise wait for each other. The work may
+ * read the session and writes nothing to it.
  */
 class MenuAnswer
 {
     /**
      * @param JsonAnswerInterface $jsonAnswer
+     * @param SessionManagerInterface $session The admin's own
      * @param array<string,RefusalAnswerInterface> $refusals Each kind of refusal of the engine with its answer,
      *     by name
      */
     public function __construct(
         private readonly JsonAnswerInterface $jsonAnswer,
+        private readonly SessionManagerInterface $session,
         private readonly array $refusals
     ) {
     }
@@ -53,6 +60,7 @@ class MenuAnswer
      */
     public function answer(string $endpoint, callable $work): Json
     {
+        $this->session->writeClose();
         $status = null;
         $refusals = $this->refusals;
         $json = $this->jsonAnswer->answer(

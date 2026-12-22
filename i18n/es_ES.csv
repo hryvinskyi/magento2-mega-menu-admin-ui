@@ -222,3 +222,6 @@
 "Developer","Desarrollador"
 "Log Publishing and Switching","Registrar publicación y cambios"
 "Writes each publish and each scheduled switch to var/log/mega_menu.log, with the cache tags it cleared.","Escribe cada publicación y cada cambio programado en var/log/mega_menu.log, con las etiquetas de caché que limpió."
+"Checks","Comprobaciones"
+"Check Addresses Outside the Shop","Comprobar las direcciones fuera de la tienda"
+"Once a night, the server asks each address outside the shop that a menu links to whether it still answers, and the editor’s Checks show what it found. With No, no address is asked, and the Checks say the addresses are not checked.","Una vez cada noche, el servidor pregunta a cada dirección fuera de la tienda a la que enlaza un menú si sigue respondiendo, y las Comprobaciones del editor muestran lo que encontró. Con No, no se pregunta a ninguna dirección y las Comprobaciones indican que las direcciones no se comprueban."

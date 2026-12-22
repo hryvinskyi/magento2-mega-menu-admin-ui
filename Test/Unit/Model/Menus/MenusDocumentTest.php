@@ -13,16 +13,27 @@ use Hryvinskyi\AdminUi\Api\Page\AdminRoutesInterface;
 use Hryvinskyi\AdminUi\Api\Page\StoreViewListInterface;
 use Hryvinskyi\Clock\Api\UtcClockInterface;
 use Hryvinskyi\MegaMenuAdminUi\Model\Menus\AdminDates;
+use Hryvinskyi\MegaMenuAdminUi\Model\Menus\ComingUp;
 use Hryvinskyi\MegaMenuAdminUi\Model\Menus\MenuBar;
+use Hryvinskyi\MegaMenuAdminUi\Model\Menus\MenuLine;
 use Hryvinskyi\MegaMenuAdminUi\Model\Menus\MenuRows;
+use Hryvinskyi\MegaMenuAdminUi\Model\Menus\MenuStanding;
+use Hryvinskyi\MegaMenuAdminUi\Model\Menus\MenuStarter;
+use Hryvinskyi\MegaMenuAdminUi\Model\Menus\MenuWarnings;
 use Hryvinskyi\MegaMenuAdminUi\Model\Menus\MenusDocument;
+use Hryvinskyi\MegaMenuAdminUi\Model\Menus\StarterCatalogue;
 use Hryvinskyi\MegaMenuAdminUi\Model\Menus\StoreHeaders;
 use Hryvinskyi\MegaMenuAdminUi\Model\Menus\StoreViews;
 use Hryvinskyi\MegaMenuAdminUi\Model\Menus\SwitchFacts;
+use Hryvinskyi\MegaMenuAdminUi\Model\Overview\HeaderState;
+use Hryvinskyi\MegaMenuApi\Api\Click\ClickVersionInterface;
+use Hryvinskyi\MegaMenuApi\Api\Config\MenuSwitchInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Menu\MenuPlacementInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\SwitchInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\VersionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenEntryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenHeadInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenMenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\DraftBarInterface;
 use Hryvinskyi\MegaMenuApi\Api\HeaderPlacementInterface;
@@ -32,14 +43,18 @@ use Hryvinskyi\MegaMenuApi\Api\MenuSeedsInterface;
 use Hryvinskyi\MegaMenuApi\Api\ScheduleInterface;
 use Hryvinskyi\MegaMenuApi\Api\Storefront\ThemeFamiliesInterface;
 use Hryvinskyi\MegaMenuApi\Api\Storefront\ThemeFamilyInterface;
+use Hryvinskyi\MegaMenuApi\Api\Suggestion\FirstDraftStateInterface;
 use Hryvinskyi\MegaMenuApi\Api\Version\MenuVersionsInterface;
+use Hryvinskyi\MegaMenuApi\Api\Version\ScheduledMenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\WrittenMenuLookupInterface;
 use Magento\Framework\AuthorizationInterface;
+use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 
 /**
  * The Menus page's document, built from what the engine answers: each menu's row (its state, where it is placed, its
@@ -58,9 +73,18 @@ class MenusDocumentTest extends TestCase
     private const ENGLISH = 1;
     private const TRADE = 2;
     private const DEFAULT_STORE_VIEW = self::ENGLISH;
+    private const LIVE_VERSION = 42;
+    private const NEVER = ['code' => 'never', 'name' => '', 'date' => ''];
+    private const BLACK_FRIDAY = ['code' => 'campaign', 'name' => 'Black Friday', 'date' => 'd MMM|2026-11-27 00:00:00'];
 
     /** @var array<int, VersionInterface|null> menu id → the version live now */
     private array $live = [];
+
+    /** @var array<string, VersionInterface> */
+    private array $atSwitch = [];
+
+    /** @var list<VersionInterface> */
+    private array $history = [];
 
     /** @var array<int, int> menu id → its unpublished changes */
     private array $changes = [];
@@ -70,6 +94,27 @@ class MenusDocumentTest extends TestCase
 
     /** @var array<int, int> store view id → the menu its header shows */
     private array $headers = [];
+
+    /** @var list<int> */
+    private array $enabled = [self::ENGLISH];
+
+    /** @var int Version that produced the written copy */
+    private int $writtenWinner = self::LIVE_VERSION;
+
+    /** @var string Hash of the written bar */
+    private string $writtenBar = 'current';
+
+    /** @var string Where the first proposal of each draft stands */
+    private string $proposal = FirstDraftStateInterface::NONE;
+
+    /** @var list<int> The menus whose stored draft does not read */
+    private array $unreadable = [];
+
+    /** @var list<int> The menus removed after they were listed */
+    private array $removed = [];
+
+    /** @var list<string> */
+    private array $logged = [];
 
     /** @var array<string, list<string>> "menu id/store view id" → the bar titles of its written menu */
     private array $written = [];
@@ -92,25 +137,22 @@ class MenusDocumentTest extends TestCase
     private ?string $editor = 'https://admin.test/admin/hryvinskyi_mega_menu/editor/index/key/e1/';
 
     /**
-     * Each kind of menu, as its row reads: whether it is live, how far its draft is ahead, where it is placed, and
-     * the line that says what is live, what comes next and who changed it last
+     * Each kind of menu, as its row reads: where it stands, how far its draft is ahead, where it is placed, and the
+     * line that says what is live, what comes next and who changed it last
      *
      * @return array<string, array{0: \Closure(self): MenuInterface, 1: array<string, mixed>}>
      */
     public static function rows(): array
     {
         return [
-            // A menu never published is a draft; placed in a header it will take that header when published.
+            // Placed in a header, it will take that header when published.
             'never published, placed in the header of a store view' => [
                 static fn (self $test): MenuInterface => $test->menu(MenuInterface::PLACE_HEADER, [self::ENGLISH]),
                 [
-                    'live' => false,
+                    'status' => 'draft',
                     'changes' => 0,
-                    'line' => [
-                        'live' => ['code' => 'never', 'name' => '', 'date' => ''],
-                        'next' => self::sentence('willTakeOver'),
-                        'changed' => ['on' => 'd MMM|2026-11-17 15:30:00', 'by' => 'anna'],
-                    ],
+                    'line' => self::line(self::NEVER, self::sentence('willTakeOver')),
+                    'notes' => [],
                 ],
             ],
             // A menu in no store view says so in place of what comes next, and its place lists no store view.
@@ -118,11 +160,7 @@ class MenusDocumentTest extends TestCase
                 static fn (self $test): MenuInterface => $test->menu(MenuInterface::PLACE_HEADER, []),
                 [
                     'place' => ['code' => 'header', 'stores' => []],
-                    'line' => [
-                        'live' => ['code' => 'never', 'name' => '', 'date' => ''],
-                        'next' => self::sentence('notPlaced'),
-                        'changed' => ['on' => 'd MMM|2026-11-17 15:30:00', 'by' => 'anna'],
-                    ],
+                    'line' => self::line(self::NEVER, self::sentence('notPlaced')),
                 ],
             ],
             // A menu placed by hand takes no header: until it is published nothing has placed it.
@@ -131,131 +169,160 @@ class MenusDocumentTest extends TestCase
                 [
                     'place' => [
                         'code' => 'manual',
-                        'stores' => [['id' => self::TRADE, 'name' => 'Trade', 'theme' => null]],
+                        'stores' => [['id' => self::TRADE, 'name' => 'Trade', 'theme' => null, 'active' => true]],
                     ],
-                    'line' => [
-                        'live' => ['code' => 'never', 'name' => '', 'date' => ''],
-                        'next' => self::sentence('notPlacedYet'),
-                        'changed' => ['on' => 'd MMM|2026-11-17 15:30:00', 'by' => 'anna'],
-                    ],
+                    'line' => self::line(self::NEVER, self::sentence('notPlacedYet')),
                 ],
             ],
-            // A live regular version says since when; nothing ahead says so.
+            // It waits for the widget that prints it, whatever store views it names.
+            'placed by hand, in no store view, and never published' => [
+                static fn (self $test): MenuInterface => $test->menu(MenuInterface::PLACE_MANUAL, []),
+                ['line' => self::line(self::NEVER, self::sentence('notPlacedYet'))],
+            ],
+            // A menu without campaigns says since when it is live; nothing ahead says so.
             'live with nothing ahead' => [
                 static function (self $test): MenuInterface {
-                    $test->live[7] = $test->regular(14, '2026-10-14 08:00:00');
+                    $test->publish($test->regular('2026-10-14 08:00:00'));
 
                     return $test->menu(MenuInterface::PLACE_HEADER, [self::ENGLISH]);
                 },
                 [
-                    'live' => true,
-                    'changes' => 0,
-                    'line' => [
-                        'live' => ['code' => 'since', 'name' => '', 'date' => 'd MMM|2026-10-14 08:00:00'],
-                        'next' => self::sentence('nothing'),
-                        'changed' => ['on' => 'd MMM|2026-11-17 15:30:00', 'by' => 'anna'],
-                    ],
+                    'status' => 'live',
+                    'line' => self::line(
+                        ['code' => 'since', 'name' => '', 'date' => 'd MMM|2026-10-14 08:00:00'],
+                        self::sentence('nothing')
+                    ),
+                    'notes' => [],
+                ],
+            ],
+            // A menu with campaigns says which of its versions is the one live.
+            'the regular version of a menu with campaigns live' => [
+                static function (self $test): MenuInterface {
+                    $test->publish($test->regular('2026-11-03 09:12:00'));
+                    $test->history = [$test->campaign('Black Friday'), $test->regular('2026-11-03 09:12:00')];
+
+                    return $test->menu(MenuInterface::PLACE_HEADER, [self::ENGLISH]);
+                },
+                [
+                    'line' => self::line(
+                        ['code' => 'regular', 'name' => '', 'date' => 'd MMM|2026-11-03 09:12:00'],
+                        self::sentence('nothing')
+                    ),
                 ],
             ],
             // The draft's distance from what is live is the engine's count, passed on as it is.
             'live with three changes not published' => [
                 static function (self $test): MenuInterface {
-                    $test->live[7] = $test->regular(14, '2026-10-14 08:00:00');
+                    $test->publish($test->regular('2026-10-14 08:00:00'));
                     $test->changes[7] = 3;
 
                     return $test->menu(MenuInterface::PLACE_HEADER, [self::ENGLISH]);
                 },
-                ['live' => true, 'changes' => 3],
+                ['status' => 'live', 'changes' => 3],
             ],
             // A live campaign is named, with the instant it started.
             'a campaign live' => [
                 static function (self $test): MenuInterface {
-                    $test->live[7] = $test->campaign('Black Friday', '2026-11-27 00:00:00');
+                    $test->publish($test->campaign('Black Friday', '2026-11-27 00:00:00'));
 
                     return $test->menu(MenuInterface::PLACE_HEADER, [self::ENGLISH]);
                 },
                 [
-                    'live' => true,
-                    'line' => [
-                        'live' => [
-                            'code' => 'campaign',
-                            'name' => 'Black Friday',
-                            'date' => 'd MMM|2026-11-27 00:00:00',
-                        ],
-                        'next' => self::sentence('nothing'),
-                        'changed' => ['on' => 'd MMM|2026-11-17 15:30:00', 'by' => 'anna'],
-                    ],
+                    'status' => 'live',
+                    'line' => self::line(self::BLACK_FRIDAY, self::sentence('nothing')),
                 ],
             ],
-            // The next switch of a live menu: a campaign that takes over, with its day and its time.
-            'a campaign takes over next' => [
+            // Published and shown nowhere: what stands there says it, and nothing is said to be live or to come.
+            'published, and another menu holds its header' => [
                 static function (self $test): MenuInterface {
-                    $test->live[7] = $test->regular(14, '2026-10-14 08:00:00');
+                    $test->publish($test->regular('2026-11-03 09:12:00'));
+                    $test->headers = [self::ENGLISH => 8];
                     $test->upcoming = [$test->switch(7, '2026-11-26 23:00:00', $test->campaign('Black Friday'), true)];
 
                     return $test->menu(MenuInterface::PLACE_HEADER, [self::ENGLISH]);
                 },
                 [
-                    'line' => [
-                        'live' => ['code' => 'since', 'name' => '', 'date' => 'd MMM|2026-10-14 08:00:00'],
-                        'next' => [
-                            'code' => 'takesOver',
-                            'name' => 'Black Friday',
-                            'number' => null,
-                            'day' => 'EEE d MMM|2026-11-26 23:00:00',
-                            'time' => 'HH:mm|2026-11-26 23:00:00',
-                        ],
-                        'changed' => ['on' => 'd MMM|2026-11-17 15:30:00', 'by' => 'anna'],
+                    'status' => 'notShown',
+                    'line' => self::line(null, null),
+                    'notes' => [
+                        ['code' => 'published', 'name' => '', 'date' => 'd MMM|2026-11-03 09:12:00', 'stores' => []],
+                        ['code' => 'theme', 'name' => '', 'date' => '', 'stores' => ['English']],
                     ],
+                ],
+            ],
+            // The first publication still to come is no switch between two versions.
+            'its first publication is scheduled' => [
+                static function (self $test): MenuInterface {
+                    $at = '2026-11-20 06:00:00';
+                    $test->upcoming = [$test->switch(7, $at, $test->regular($at), true)];
+
+                    return $test->menu(MenuInterface::PLACE_HEADER, [self::ENGLISH]);
+                },
+                [
+                    'status' => 'scheduled',
+                    'line' => self::line(self::NEVER, self::moment('first', '', '2026-11-20 06:00:00')),
+                ],
+            ],
+            // The next switch of a live menu: a campaign that takes over, with its day and its time.
+            'a campaign takes over next' => [
+                static function (self $test): MenuInterface {
+                    $test->publish($test->regular('2026-10-14 08:00:00'));
+                    $test->upcoming = [$test->switch(7, '2026-11-26 23:00:00', $test->campaign('Black Friday'), true)];
+
+                    return $test->menu(MenuInterface::PLACE_HEADER, [self::ENGLISH]);
+                },
+                [
+                    'line' => self::line(
+                        ['code' => 'since', 'name' => '', 'date' => 'd MMM|2026-10-14 08:00:00'],
+                        self::moment('takesOver', 'Black Friday', '2026-11-26 23:00:00')
+                    ),
                 ],
             ],
             // A campaign that hands back is its end, not a campaign taking over.
             'a campaign ends next' => [
                 static function (self $test): MenuInterface {
-                    $test->live[7] = $test->campaign('Black Friday', '2026-11-27 00:00:00');
+                    $test->publish($test->campaign('Black Friday', '2026-11-27 00:00:00'));
                     $test->upcoming = [$test->switch(7, '2026-12-01 00:00:00', $test->campaign('Black Friday'), false)];
 
                     return $test->menu(MenuInterface::PLACE_HEADER, [self::ENGLISH]);
                 },
                 [
-                    'line' => [
-                        'live' => [
-                            'code' => 'campaign',
-                            'name' => 'Black Friday',
-                            'date' => 'd MMM|2026-11-27 00:00:00',
-                        ],
-                        'next' => [
-                            'code' => 'ends',
-                            'name' => 'Black Friday',
-                            'number' => null,
-                            'day' => 'EEE d MMM|2026-12-01 00:00:00',
-                            'time' => 'HH:mm|2026-12-01 00:00:00',
-                        ],
-                        'changed' => ['on' => 'd MMM|2026-11-17 15:30:00', 'by' => 'anna'],
-                    ],
+                    'line' => self::line(
+                        self::BLACK_FRIDAY,
+                        self::moment('ends', 'Black Friday', '2026-12-01 00:00:00')
+                    ),
                 ],
             ],
-            // A regular version that goes live later is named by its number.
-            'a regular version takes over next' => [
+            // What the end of a campaign gives the bar back to is what the row is about.
+            'the regular menu is back next' => [
                 static function (self $test): MenuInterface {
-                    $test->live[7] = $test->regular(14, '2026-10-14 08:00:00');
-                    $version = $test->regular(15, '2026-11-20 06:00:00');
-                    $test->upcoming = [$test->switch(7, '2026-11-20 06:00:00', $version, true)];
+                    $at = '2026-12-01 00:00:00';
+                    $test->publish($test->campaign('Black Friday', '2026-11-27 00:00:00'));
+                    $test->upcoming = [$test->switch(7, $at, $test->campaign('Black Friday'), false)];
+                    $test->atSwitch[$at] = $test->regular('2026-11-03 09:12:00');
 
                     return $test->menu(MenuInterface::PLACE_HEADER, [self::ENGLISH]);
                 },
                 [
-                    'line' => [
-                        'live' => ['code' => 'since', 'name' => '', 'date' => 'd MMM|2026-10-14 08:00:00'],
-                        'next' => [
-                            'code' => 'version',
-                            'name' => '',
-                            'number' => 15,
-                            'day' => 'EEE d MMM|2026-11-20 06:00:00',
-                            'time' => 'HH:mm|2026-11-20 06:00:00',
-                        ],
-                        'changed' => ['on' => 'd MMM|2026-11-17 15:30:00', 'by' => 'anna'],
-                    ],
+                    'line' => self::line(
+                        self::BLACK_FRIDAY,
+                        self::moment('regular', '', '2026-12-01 00:00:00')
+                    ),
+                ],
+            ],
+            'a new regular version is live next' => [
+                static function (self $test): MenuInterface {
+                    $test->publish($test->regular('2026-10-14 08:00:00'));
+                    $at = '2026-11-20 06:00:00';
+                    $test->upcoming = [$test->switch(7, $at, $test->regular($at), true)];
+
+                    return $test->menu(MenuInterface::PLACE_HEADER, [self::ENGLISH]);
+                },
+                [
+                    'line' => self::line(
+                        ['code' => 'since', 'name' => '', 'date' => 'd MMM|2026-10-14 08:00:00'],
+                        self::moment('version', '', '2026-11-20 06:00:00')
+                    ),
                 ],
             ],
             // Each store view it serves, by name, with the theme family of each, or none when no family matches.
@@ -268,8 +335,8 @@ class MenusDocumentTest extends TestCase
                     'place' => [
                         'code' => 'header',
                         'stores' => [
-                            ['id' => self::ENGLISH, 'name' => 'English', 'theme' => 'Classic-based'],
-                            ['id' => self::TRADE, 'name' => 'Trade', 'theme' => null],
+                            ['id' => self::ENGLISH, 'name' => 'English', 'theme' => 'Classic-based', 'active' => true],
+                            ['id' => self::TRADE, 'name' => 'Trade', 'theme' => null, 'active' => true],
                         ],
                     ],
                 ],
@@ -294,64 +361,110 @@ class MenusDocumentTest extends TestCase
         self::assertSame($expected, array_intersect_key($row, $expected));
     }
 
+    public function testTheBarIsTheOneOfTheFirstStoreViewThatShowsTheMenu(): void
+    {
+        $this->publish($this->campaign('Flash', self::NOW));
+        $this->headers = [self::TRADE => 7, self::ENGLISH => 7];
+        $this->written = ['7/2' => ['Trade'], '7/1' => ['Flash sale']];
+        $menu = $this->menu(MenuInterface::PLACE_HEADER, [self::TRADE, self::ENGLISH]);
+
+        self::assertSame([['title' => 'Flash sale']], $this->onlyRow($this->document([$menu]))['bar']);
+    }
+
     /**
-     * Where the bar a row shows is read from, as visitors read it: its titles, in their order
-     *
-     * @return array<string, array{0: bool, 1: list<int>, 2: string}>
+     * @return array<string, array{\Closure(self): VersionInterface, array<string, mixed>}>
      */
-    public static function bars(): array
+    public static function onTheirWay(): array
     {
         return [
-            // A live menu shows what visitors are given: its written menu for the first store view it serves.
-            'live: the written menu of the first store view it serves' => [
-                true,
-                [self::TRADE, self::ENGLISH],
-                'written 7/2',
+            'a campaign that has started' => [
+                static fn (self $test): VersionInterface => $test->campaign('Flash', '2026-11-18 09:40:00'),
+                [
+                    'code' => 'waitingCampaign',
+                    'name' => 'Flash',
+                    'date' => 'd MMM|2026-11-18 09:40:00',
+                    'stores' => [],
+                ],
             ],
-            // A draft shows its draft as it would be written there.
-            'never published: a preview of the draft for the first store view it serves' => [
-                false,
-                [self::TRADE],
-                'preview 7/2',
+            'a published regular version' => [
+                static fn (self $test): VersionInterface => $test->regular('2026-11-18 09:41:00'),
+                [
+                    'code' => 'waitingRegular',
+                    'name' => '',
+                    'date' => 'd MMM|2026-11-18 09:41:00',
+                    'stores' => [],
+                ],
             ],
-            // A menu that serves no store view is previewed for the default store view.
-            'in no store view: a preview of the draft for the default store view' => [false, [], 'preview 7/1'],
-            // A live menu in no store view has no written menu to read: its draft is previewed.
-            'live in no store view: a preview for the default store view' => [true, [], 'preview 7/1'],
         ];
     }
 
     /**
-     * @param bool $live
-     * @param list<int> $storeIds
-     * @param string $source
+     * @param \Closure(self): VersionInterface $live
+     * @param array<string, mixed> $note
      * @return void
      */
-    #[DataProvider('bars')]
-    public function testTheBarIsReadFromTheWrittenMenuWhenLiveAndFromAPreviewOtherwise(
-        bool $live,
-        array $storeIds,
-        string $source
-    ): void {
-        if ($live) {
-            $this->live[7] = $this->regular(1, '2026-10-14 08:00:00');
-        }
-        $this->written = ['7/2' => ['written 7/2', 'Bags']];
-        $this->previews = ['7/1' => ['preview 7/1', 'Bags'], '7/2' => ['preview 7/2', 'Bags']];
+    #[DataProvider('onTheirWay')]
+    public function testARowSaysThatThePageStillShowsTheVersionBefore(\Closure $live, array $note): void
+    {
+        $this->publish($live($this));
+        $this->written = ['7/1' => ['Regular']];
+        $this->writtenWinner = 41;
+        $this->writtenBar = 'previous';
 
-        $row = $this->onlyRow($this->document([$this->menu(MenuInterface::PLACE_HEADER, $storeIds)]));
+        $row = $this->onlyRow($this->document([$this->menu(MenuInterface::PLACE_HEADER, [self::ENGLISH])]));
+
+        self::assertSame([$note], $row['notes']);
+    }
+
+    public function testADraftSaysWhereItsFirstProposalStands(): void
+    {
+        $this->proposal = FirstDraftStateInterface::ASKED;
+
+        $row = $this->onlyRow($this->document([$this->menu(MenuInterface::PLACE_HEADER, [self::ENGLISH])]));
+
+        self::assertSame('asked', $row['proposal']);
+    }
+
+    public function testAMenuWhoseDraftCannotBeReadKeepsItsRowAndHidesNoOther(): void
+    {
+        $this->unreadable = [7];
+        $this->previews = ['8/1' => ['Bags']];
+
+        $rows = $this->document([
+            $this->menu(MenuInterface::PLACE_HEADER, [self::ENGLISH]),
+            $this->menu(MenuInterface::PLACE_HEADER, [self::ENGLISH], 8, 'Trade menu'),
+        ])['menus'];
 
         self::assertSame(
-            [['title' => $source], ['title' => 'Bags']],
-            $row['bar']
+            [
+                ['Main menu', null, null],
+                ['Trade menu', ['count' => 2, 'links' => 1], [['title' => 'Bags']]],
+            ],
+            array_map(static fn (array $row): array => [$row['name'], $row['checks'], $row['bar']], $rows)
+        );
+        self::assertSame(
+            ['The checks of a menu could not be run.', 'The bar of a menu could not be read.'],
+            $this->logged
         );
     }
 
-    public function testTheSideColumnSaysWhichMenuTheHeaderOfEachStoreViewShowsOrNone(): void
+    public function testAMenuRemovedWhileTheListIsReadIsLeftOut(): void
     {
-        $this->headers = [self::ENGLISH => 7];
+        $this->removed = [7];
 
-        $document = $this->document([$this->menu(MenuInterface::PLACE_HEADER, [self::ENGLISH], 7, 'Main menu')]);
+        $document = $this->document([
+            $this->menu(MenuInterface::PLACE_HEADER, [self::ENGLISH]),
+            $this->menu(MenuInterface::PLACE_HEADER, [self::ENGLISH], 8, 'Trade menu'),
+        ]);
+
+        self::assertSame(['Trade menu'], array_column($document['menus'], 'name'));
+    }
+
+    public function testTheSideColumnKeepsTheAssignmentSeparateFromStoreEnablement(): void
+    {
+        $this->headers = [self::ENGLISH => 7, self::TRADE => 7];
+
+        $document = $this->document([$this->menu(MenuInterface::PLACE_HEADER, [self::ENGLISH, self::TRADE])]);
 
         self::assertSame(
             [
@@ -359,9 +472,18 @@ class MenusDocumentTest extends TestCase
                     'id' => self::ENGLISH,
                     'name' => 'English',
                     'theme' => 'Classic-based',
+                    'active' => true,
+                    'enabled' => true,
                     'menu' => ['id' => 7, 'name' => 'Main menu'],
                 ],
-                ['id' => self::TRADE, 'name' => 'Trade', 'theme' => null, 'menu' => null],
+                [
+                    'id' => self::TRADE,
+                    'name' => 'Trade',
+                    'theme' => null,
+                    'active' => true,
+                    'enabled' => false,
+                    'menu' => ['id' => 7, 'name' => 'Main menu'],
+                ],
             ],
             $document['headers']
         );
@@ -369,8 +491,10 @@ class MenusDocumentTest extends TestCase
 
     public function testComingUpListsTheTenSoonestSwitchesAcrossMenusWithTheMenusName(): void
     {
+        $this->live = [7 => $this->regular('2026-10-14 08:00:00'), 8 => $this->regular('2026-10-14 08:00:00')];
+        $this->headers = [self::ENGLISH => 7];
         $main = $this->menu(MenuInterface::PLACE_HEADER, [self::ENGLISH], 7, 'Main menu');
-        $trade = $this->menu(MenuInterface::PLACE_HEADER, [self::TRADE], 8, 'Trade menu');
+        $trade = $this->menu(MenuInterface::PLACE_MANUAL, [self::ENGLISH], 8, 'Trade menu');
         $this->upcoming = [$this->switch(8, '2026-11-20 00:00:00', $this->campaign('Trade fair'), true)];
         for ($day = 21; $day <= 30; $day++) {
             $sale = $this->campaign('Sale ' . $day);
@@ -381,17 +505,113 @@ class MenusDocumentTest extends TestCase
 
         self::assertCount(10, $upcoming);
         self::assertSame(
-            [
-                'menu' => ['id' => 8, 'name' => 'Trade menu'],
-                'code' => 'takesOver',
-                'name' => 'Trade fair',
-                'number' => null,
-                'day' => 'EEE d MMM|2026-11-20 00:00:00',
-                'time' => 'HH:mm|2026-11-20 00:00:00',
-            ],
+            ['menu' => ['id' => 8, 'name' => 'Trade menu']]
+                + self::moment('takesOver', 'Trade fair', '2026-11-20 00:00:00')
+                + ['follows' => false],
             $upcoming[0]
         );
         self::assertSame('Sale 29', $upcoming[9]['name']);
+    }
+
+    public function testComingUpLeavesOutAMenuNobodyWillSee(): void
+    {
+        $this->live = [
+            7 => $this->regular('2026-10-14 08:00:00'),
+            8 => $this->regular('2026-10-14 08:00:00'),
+        ];
+        $this->headers = [self::ENGLISH => 7];
+        $at = '2026-11-20 00:00:00';
+        $this->upcoming = [
+            $this->switch(8, $at, $this->campaign('Lost its header'), true),
+            $this->switch(9, $at, $this->publication($at, []), true),
+            $this->switch(7, $at, $this->campaign('Black Friday'), true),
+            $this->switch(10, $at, $this->publication($at, [self::ENGLISH]), true),
+        ];
+
+        $upcoming = $this->document([
+            $this->menu(MenuInterface::PLACE_HEADER, [self::ENGLISH], 7, 'Main menu'),
+            $this->menu(MenuInterface::PLACE_HEADER, [self::ENGLISH], 8, 'Summer menu'),
+            $this->menu(MenuInterface::PLACE_HEADER, [], 9, 'Placed nowhere'),
+            $this->menu(MenuInterface::PLACE_HEADER, [self::ENGLISH], 10, 'First publication'),
+        ])['upcoming'];
+
+        self::assertSame(
+            [['Main menu', 'takesOver'], ['First publication', 'first']],
+            array_map(static fn (array $entry): array => [$entry['menu']['name'], $entry['code']], $upcoming)
+        );
+    }
+
+    public function testComingUpTellsOfAMenuNobodySeesFromThePublicationThatShowsIt(): void
+    {
+        $this->live = [8 => $this->regular('2026-10-14 08:00:00')];
+        $this->upcoming = [
+            $this->switch(8, '2026-11-20 00:00:00', $this->campaign('Before it'), true),
+            $this->switch(8, '2026-11-21 00:00:00', $this->publication('2026-11-21 00:00:00', [self::ENGLISH]), true),
+            $this->switch(8, '2026-11-22 00:00:00', $this->campaign('After it'), true),
+        ];
+
+        $upcoming = $this->document([$this->menu(MenuInterface::PLACE_HEADER, [], 8, 'Summer menu')])['upcoming'];
+
+        self::assertSame(
+            ['EEE d MMM|2026-11-21 00:00:00', 'EEE d MMM|2026-11-22 00:00:00'],
+            array_column($upcoming, 'day')
+        );
+    }
+
+    public function testComingUpTellsASwitchThatFollowsACampaignOfTheSameMenu(): void
+    {
+        $this->live = [7 => $this->regular('2026-10-14 08:00:00'), 8 => $this->regular('2026-10-14 08:00:00')];
+        $this->headers = [self::ENGLISH => 7];
+        $regular = $this->regular('2026-10-14 08:00:00');
+        $this->atSwitch = ['2026-12-27 00:00:00' => $regular, '2026-12-28 00:00:00' => $regular];
+        $this->upcoming = [
+            $this->switch(7, '2026-11-27 00:00:00', $this->campaign('Black Friday'), true),
+            $this->switch(7, '2026-12-01 00:00:00', $this->campaign('Christmas gifting'), true),
+            $this->switch(7, '2026-12-27 00:00:00', $this->campaign('Christmas gifting'), false),
+            $this->switch(7, '2027-01-10 00:00:00', $this->campaign('Winter sale'), true),
+            $this->switch(8, '2027-01-11 00:00:00', $this->campaign('Trade fair'), true),
+        ];
+
+        $upcoming = $this->document([
+            $this->menu(MenuInterface::PLACE_HEADER, [self::ENGLISH]),
+            $this->menu(MenuInterface::PLACE_MANUAL, [self::ENGLISH], 8, 'Trade menu'),
+        ])['upcoming'];
+
+        self::assertSame(
+            [
+                ['takesOver', false],
+                ['takesOver', true],
+                ['regular', true],
+                ['takesOver', false],
+                ['takesOver', false],
+            ],
+            array_map(static fn (array $entry): array => [$entry['code'], $entry['follows']], $upcoming)
+        );
+    }
+
+    public function testAHandbackNamesTheStillRunningCampaign(): void
+    {
+        $at = '2026-11-20 00:00:00';
+        $this->publish($this->campaign('Flash', self::NOW));
+        $this->atSwitch[$at] = $this->campaign('Winter', '2026-11-01 00:00:00');
+        $this->upcoming = [$this->switch(7, $at, $this->campaign('Flash', self::NOW), false)];
+
+        $document = $this->document([$this->menu(MenuInterface::PLACE_HEADER, [self::ENGLISH])]);
+        $next = self::moment('resumes', 'Winter', $at);
+        self::assertSame($next, $this->onlyRow($document)['line']['next']);
+        self::assertSame($next, array_intersect_key($document['upcoming'][0], $next));
+    }
+
+    public function testARegularStartUnderACampaignNamesTheCampaignThatGoesOn(): void
+    {
+        $at = '2026-11-20 00:00:00';
+        $this->publish($this->campaign('Winter', self::NOW));
+        $this->atSwitch[$at] = $this->campaign('Winter', self::NOW);
+        $this->upcoming = [$this->switch(7, $at, $this->regular($at), true)];
+
+        $row = $this->onlyRow($this->document([$this->menu(MenuInterface::PLACE_HEADER, [self::ENGLISH])]));
+
+        self::assertSame(self::moment('base', 'Winter', $at), $row['line']['next']);
     }
 
     public function testNothingComingUpIsAnEmptyList(): void
@@ -480,19 +700,42 @@ class MenusDocumentTest extends TestCase
     }
 
     /**
-     * @param int $number
+     * Put a version of the menu 7 in effect, in the header of the first store view
+     *
+     * @param VersionInterface $version
+     * @return void
+     */
+    public function publish(VersionInterface $version): void
+    {
+        $this->live[7] = $version;
+        $this->headers = [self::ENGLISH => 7];
+    }
+
+    /**
      * @param string $liveFrom
      * @return VersionInterface
      */
-    public function regular(int $number, string $liveFrom): VersionInterface
+    public function regular(string $liveFrom): VersionInterface
     {
         $version = $this->createStub(VersionInterface::class);
+        $version->method('getId')->willReturn(self::LIVE_VERSION);
         $version->method('getKind')->willReturn(VersionInterface::KIND_REGULAR);
-        $version->method('getNumber')->willReturn($number);
         $version->method('getName')->willReturn('');
         $version->method('getLiveFrom')->willReturn($liveFrom);
 
         return $version;
+    }
+
+    /**
+     * @param int $menuId
+     * @return VersionInterface
+     */
+    private function draft(int $menuId): VersionInterface
+    {
+        $draft = $this->createStub(VersionInterface::class);
+        $draft->method('getMenuId')->willReturn($menuId);
+
+        return $draft;
     }
 
     /**
@@ -504,9 +747,29 @@ class MenusDocumentTest extends TestCase
     {
         $version = $this->createStub(VersionInterface::class);
         $version->method('getKind')->willReturn(VersionInterface::KIND_CAMPAIGN);
-        $version->method('getNumber')->willReturn(null);
+        $version->method('getId')->willReturn(self::LIVE_VERSION);
         $version->method('getName')->willReturn($name);
         $version->method('getStartsAt')->willReturn($startsAt);
+
+        return $version;
+    }
+
+    /**
+     * A regular version whose placement waits for its time
+     *
+     * @param string $liveFrom
+     * @param list<int> $storeIds Where it places the menu
+     * @return VersionInterface
+     */
+    private function publication(string $liveFrom, array $storeIds): VersionInterface
+    {
+        $version = $this->createStub(VersionInterface::class);
+        $version->method('getKind')->willReturn(VersionInterface::KIND_REGULAR);
+        $version->method('getLiveFrom')->willReturn($liveFrom);
+        $version->method('getUnappliedPlacement')->willReturn($this->createConfiguredStub(
+            MenuPlacementInterface::class,
+            ['getPlace' => MenuInterface::PLACE_HEADER, 'getStoreIds' => $storeIds]
+        ));
 
         return $version;
     }
@@ -533,11 +796,40 @@ class MenusDocumentTest extends TestCase
      * The line's "what comes next" when it is a sentence without a switch
      *
      * @param string $code
-     * @return array{code: string, name: string, number: null, day: string, time: string}
+     * @return array{code: string, name: string, day: string, time: string}
      */
     private static function sentence(string $code): array
     {
-        return ['code' => $code, 'name' => '', 'number' => null, 'day' => '', 'time' => ''];
+        return ['code' => $code, 'name' => '', 'day' => '', 'time' => ''];
+    }
+
+    /**
+     * A switch, with its day and its time
+     *
+     * @param string $code
+     * @param string $name
+     * @param string $at
+     * @return array{code: string, name: string, day: string, time: string}
+     */
+    private static function moment(string $code, string $name, string $at): array
+    {
+        return ['code' => $code, 'name' => $name, 'day' => 'EEE d MMM|' . $at, 'time' => 'HH:mm|' . $at];
+    }
+
+    /**
+     * The line of a menu anna changed last
+     *
+     * @param array{code: string, name: string, date: string}|null $live
+     * @param array{code: string, name: string, day: string, time: string}|null $next
+     * @return array<string, mixed>
+     */
+    private static function line(?array $live, ?array $next): array
+    {
+        return [
+            'live' => $live,
+            'next' => $next,
+            'changed' => ['on' => 'd MMM|2026-11-17 15:30:00', 'by' => 'anna'],
+        ];
     }
 
     /**
@@ -566,19 +858,27 @@ class MenusDocumentTest extends TestCase
         $schedule->method('liveAt')->willReturnCallback(
             fn (int $menuId, string $instant): ?VersionInterface => $instant === self::NOW
                 ? $this->live[$menuId] ?? null
-                : null
+                : $this->atSwitch[$instant] ?? null
         );
         $schedule->method('upcoming')->willReturnCallback(
             fn (string $instant): array => $instant === self::NOW ? $this->upcoming : []
         );
 
         $versions = $this->createStub(MenuVersionsInterface::class);
+        $versions->method('listOf')->willReturn($this->history);
+        $versions->method('draftOf')->willReturnCallback(
+            fn (int $menuId): VersionInterface => in_array($menuId, $this->removed, true)
+                ? throw new NoSuchEntityException(__('Gone.'))
+                : $this->draft($menuId)
+        );
         $versions->method('unpublishedChanges')->willReturnCallback(
             fn (int $menuId): int => $this->changes[$menuId] ?? 0
         );
 
         $headers = $this->createStub(HeaderPlacementInterface::class);
         $headers->method('menuIdOf')->willReturnCallback(fn (int $storeId): ?int => $this->headers[$storeId] ?? null);
+        $enabled = $this->createStub(MenuSwitchInterface::class);
+        $enabled->method('isEnabled')->willReturnCallback(fn (int $id): bool => in_array($id, $this->enabled, true));
 
         $clock = $this->createStub(UtcClockInterface::class);
         $clock->method('now')->willReturn(new \DateTimeImmutable(self::NOW, new \DateTimeZone('UTC')));
@@ -593,21 +893,57 @@ class MenusDocumentTest extends TestCase
             fn (string $route): ?string => $route === 'hryvinskyi_mega_menu/editor/index' ? $this->editor : null
         );
 
-        $dates = new AdminDates($this->timezone());
+        $dates = new AdminDates($this->timezone(), $clock);
         $storeViews = new StoreViews($this->storeList(), $this->families(), $this->storeManager());
         $switches = new SwitchFacts($dates);
+        $standing = new MenuStanding($dates);
+        $scheduled = $this->createStub(ScheduledMenuInterface::class);
+        $scheduled->method('at')->willReturnCallback(
+            function (MenuInterface $menu, int $storeId, string $instant): ?array {
+                $live = $this->live[$menu->getId()] ?? null;
+                return $live === null || $storeId !== self::ENGLISH || $instant !== self::NOW
+                    ? null
+                    : ['version' => $live, 'menu' => $this->writtenMenu(['Flash sale'])];
+            }
+        );
+
+        $winner = $this->createStub(ClickVersionInterface::class);
+        $winner->method('current')->willReturn($this->writtenWinner);
+        $warnings = $this->createStub(MenuWarnings::class);
+        $warnings->method('of')->willReturnCallback(
+            fn (VersionInterface $draft): array => in_array($draft->getMenuId(), $this->unreadable, true)
+                ? throw new \RuntimeException('The draft does not read.')
+                : ['count' => 2, 'links' => 1]
+        );
+        $proposals = $this->createStub(FirstDraftStateInterface::class);
+        $proposals->method('of')->willReturnCallback(fn (): string => $this->proposal);
+        $logger = $this->createStub(LoggerInterface::class);
+        $logger->method('error')->willReturnCallback(function (string|\Stringable $message): void {
+            $this->logged[] = (string)$message;
+        });
 
         return (new MenusDocument(
             $repository,
             $schedule,
-            new MenuRows($versions, $schedule, new MenuBar($this->lookup(), $this->draftBar()), $switches, $dates),
-            new StoreHeaders($headers),
+            new MenuRows(
+                $versions,
+                $schedule,
+                $standing,
+                new MenuLine($versions, $schedule, $switches, $dates),
+                new MenuBar($this->lookup(), $this->draftBar(), $scheduled, new HeaderState(), $winner),
+                $warnings,
+                $proposals,
+                $logger
+            ),
+            new StoreHeaders($headers, $enabled),
             $this->seeds(),
-            $switches,
+            new ComingUp($schedule, $switches, $standing),
             $storeViews,
             $authorization,
             $routes,
-            $clock
+            $clock,
+            $this->createStub(StarterCatalogue::class),
+            $this->createStub(MenuStarter::class)
         ))->build();
     }
 
@@ -627,7 +963,9 @@ class MenusDocumentTest extends TestCase
                 mixed $locale = null,
                 mixed $zone = null,
                 mixed $pattern = null
-            ): string => (is_string($pattern) ? $pattern : '') . '|' . (is_string($date) ? $date : '')
+            ): string => $pattern === 'y' && is_string($date)
+                ? substr($date, 0, 4)
+                : (is_string($pattern) ? $pattern : '') . '|' . (is_string($date) ? $date : '')
         );
 
         return $timezone;
@@ -671,7 +1009,9 @@ class MenusDocumentTest extends TestCase
     {
         $store = $this->createStub(StoreInterface::class);
         $store->method('getId')->willReturn(self::DEFAULT_STORE_VIEW);
+        $store->method('getIsActive')->willReturn(1);
         $manager = $this->createStub(StoreManagerInterface::class);
+        $manager->method('getStore')->willReturn($store);
         $manager->method('getDefaultStoreView')->willReturn($store);
 
         return $manager;
@@ -706,7 +1046,7 @@ class MenusDocumentTest extends TestCase
             function (int $menuId, int $storeId): ?WrittenMenuInterface {
                 $titles = $this->written[$menuId . '/' . $storeId] ?? null;
 
-                return $titles === null ? null : $this->writtenMenu($titles);
+                return $titles === null ? null : $this->writtenMenu($titles, $this->writtenBar);
             }
         );
 
@@ -722,7 +1062,9 @@ class MenusDocumentTest extends TestCase
     {
         $drafts = $this->createStub(DraftBarInterface::class);
         $drafts->method('barOf')->willReturnCallback(
-            fn (int $menuId, int $storeId): array => $this->entries($this->previews[$menuId . '/' . $storeId] ?? [])
+            fn (int $menuId, int $storeId): array => in_array($menuId, $this->unreadable, true)
+                ? throw new \RuntimeException('The draft does not read.')
+                : $this->entries($this->previews[$menuId . '/' . $storeId] ?? [])
         );
 
         return $drafts;
@@ -730,11 +1072,15 @@ class MenusDocumentTest extends TestCase
 
     /**
      * @param list<string> $titles
+     * @param string $barHash
      * @return WrittenMenuInterface
      */
-    private function writtenMenu(array $titles): WrittenMenuInterface
+    private function writtenMenu(array $titles, string $barHash = 'current'): WrittenMenuInterface
     {
+        $head = $this->createStub(WrittenHeadInterface::class);
+        $head->method('getBarHash')->willReturn($barHash);
         $menu = $this->createStub(WrittenMenuInterface::class);
+        $menu->method('getHead')->willReturn($head);
         $menu->method('getEntries')->willReturn($this->entries($titles));
 
         return $menu;

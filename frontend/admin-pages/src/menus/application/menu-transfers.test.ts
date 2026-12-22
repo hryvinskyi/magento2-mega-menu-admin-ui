@@ -171,10 +171,10 @@ describe('choosing a file to import', () => {
 });
 
 describe('running the import', () => {
-    it('sends exactly the choices made and leaves out a link never touched; the list holds the new menu and the page says what arrived', async () => {
+    it('sends the choice made, and the server\'s own for a link never touched; the list holds the new menu and the page says what arrived', async () => {
         const page = desk();
         await previewed(page);
-        page.dispatch({ type: 'importPicked', key: 'cms:lookbook-ss27', choice: 'keepAddress' });
+        page.dispatch({ type: 'importPicked', key: 'cat:outlet', choice: 'keepAddress' });
 
         const running = runImport(page.deps);
         assert.equal(page.screen().sending, true);
@@ -184,7 +184,7 @@ describe('running the import', () => {
         assert.deepEqual(page.script.requests.slice(1).map(({ method, url, body }) => ({ method, url, body })), [{
             method: 'post',
             url: URLS.importCommit,
-            body: { file: EXPORT_TEXT, choices: { 'cat:outlet': 'leave_out', 'cms:lookbook-ss27': 'keep_address' } },
+            body: { file: EXPORT_TEXT, choices: { 'cat:outlet': 'keep_address', 'cms:lookbook-ss27': 'keep_address' } },
         }]);
         assert.equal(page.screen().drawer, null);
         assert.ok(namesOf(page.screen()).includes('Main menu (imported)'));
@@ -197,7 +197,7 @@ describe('running the import', () => {
     it('keeps the drawer open with the choices made when the import fails, and says why', async () => {
         const page = desk();
         await previewed(page);
-        page.dispatch({ type: 'importPicked', key: 'cms:lookbook-ss27', choice: 'keepAddress' });
+        page.dispatch({ type: 'importPicked', key: 'cat:outlet', choice: 'keepAddress' });
 
         const running = runImport(page.deps);
         page.script.refuse(new RequestError('network'));
@@ -205,8 +205,9 @@ describe('running the import', () => {
 
         const state = importState(page);
         assert.equal(state.step, 'failed');
-        assert.equal(state.step === 'failed' ? state.choices['cms:lookbook-ss27'] : null, 'keepAddress');
-        assert.deepEqual(page.screen().message, { tone: 'failed', failure: { kind: 'network', reason: null } });
+        assert.equal(state.step === 'failed' ? state.choices['cat:outlet'] : null, 'keepAddress');
+        assert.deepEqual(importDrawerOf(page.screen())?.failure, { kind: 'network', reason: null });
+        assert.equal(page.screen().message, null, 'nothing is said behind the drawer');
         assert.equal(page.screen().sending, false);
     });
 
@@ -222,7 +223,7 @@ describe('running the import', () => {
         assert.equal(page.script.requests.filter((request) => request.url === URLS.importCommit).length, 1);
     });
 
-    it('changes nothing but the list when the answer arrives after the drawer was closed', async () => {
+    it('says what arrived above the list when the answer comes after the drawer was closed', async () => {
         const page = desk();
         await previewed(page);
 
@@ -232,11 +233,38 @@ describe('running the import', () => {
         await running;
 
         assert.ok(namesOf(page.screen()).includes('Main menu (imported)'));
-        assert.deepEqual([page.screen().drawer, page.screen().message], [null, null]);
+        assert.equal(page.screen().drawer, null);
+        assert.deepEqual(page.screen().message, {
+            tone: 'done',
+            result: { code: 'imported', name: 'Main menu (imported)', versions: 3, links: 40 },
+        });
+    });
+
+    it('says above the list that it failed when the drawer was closed meanwhile', async () => {
+        const page = desk();
+        await previewed(page);
+
+        const running = runImport(page.deps);
+        page.dispatch({ type: 'drawerClosed' });
+        page.script.refuse(new RequestError('network'));
+        await running;
+
+        assert.deepEqual(page.screen().message, { tone: 'failed', failure: { kind: 'network', reason: null } });
+        assert.equal(page.screen().sending, false);
     });
 });
 
 describe('exporting', () => {
+    it('that ends while a drawer is open is told above the list and leaves the drawer as it is', async () => {
+        const page = desk();
+        page.dispatch({ type: 'importOpened' });
+
+        await exportEveryMenu(page.deps);
+
+        assert.equal(importDrawerOf(page.screen())?.failure, null);
+        assert.equal(page.screen().message?.tone, 'done');
+    });
+
     it('saves a menu\'s file under the name the server gave it, and says what was exported as what', async () => {
         const page = desk();
         const mainRow = rowsOf(page.screen()).find((menu) => menu.name === 'Main menu');

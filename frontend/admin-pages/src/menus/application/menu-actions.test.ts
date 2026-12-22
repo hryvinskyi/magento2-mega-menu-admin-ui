@@ -28,7 +28,7 @@ import {
 import { scriptedClient, type ScriptedClient } from '../../test/scripted-client.ts';
 import type { MenuRow } from '../domain/model.ts';
 import type { NewMenuForm } from '../domain/new-menu.ts';
-import { deleteMenu, duplicateMenu, saveRename, submitNewMenu, type MenuActionDeps } from './menu-actions.ts';
+import { askAgain, deleteMenu, duplicateMenu, saveRename, submitNewMenu, type MenuActionDeps } from './menu-actions.ts';
 import { createDrawerOf, drawerFaults, openScreen, reduceScreen, type CreateDrawer, type MenusScreen, type ScreenEvent } from './menus-screen.ts';
 import { createWriteGate } from './write-gate.ts';
 
@@ -145,18 +145,54 @@ describe('creating a menu', () => {
         assert.equal(page.script.requests.length, 1);
     });
 
-    it('changes nothing but the list when the answer arrives after the drawer was closed', async () => {
-        const page = desk();
+    it('says what was created above the list when the answer arrives after the drawer was closed, and opens no editor', async () => {
+        const editor = 'https://admin.test/admin/hryvinskyi_mega_menu/editor/index/key/e1/';
+        const page = desk(menusData({ editor }));
         filledIn(page);
 
         const submitting = submitNewMenu(page.deps);
         page.dispatch({ type: 'drawerClosed' });
-        page.script.answer(answered(withMenu(menusData(), winterSale()), { id: 7 }));
+        page.script.answer(answered(withMenu(menusData({ editor }), winterSale()), { id: 7 }));
         await submitting;
 
         assert.equal(namesOf(page.screen()).length, 5);
         assert.equal(page.screen().drawer, null);
-        assert.equal(page.screen().message, null);
+        assert.deepEqual(page.screen().message, { tone: 'done', result: { code: 'created', name: 'Winter sale' } });
+        assert.deepEqual(page.opened, []);
+    });
+
+    const late: readonly (readonly [string, (script: ScriptedClient) => void, { kind: string; reason: string | null }])[] = [
+        ['a name the server refused', (script) => script.answer(refusal('identifier_taken', 'winter-sale')), { kind: 'rejected', reason: 'identifier_taken' }],
+        ['a network failure', (script) => script.refuse(new RequestError('network')), { kind: 'network', reason: null }],
+    ];
+    for (const [what, fail, failure] of late) {
+        it(`tells ${what} above the list when the drawer was closed meanwhile`, async () => {
+            const page = desk();
+            filledIn(page);
+
+            const submitting = submitNewMenu(page.deps);
+            page.dispatch({ type: 'drawerClosed' });
+            fail(page.script);
+            await submitting;
+
+            assert.deepEqual(page.screen().message, { tone: 'failed', failure });
+            assert.equal(page.screen().sending, false);
+        });
+    }
+
+    it('leaves a drawer opened meanwhile alone when the answer for the one before arrives', async () => {
+        const page = desk();
+        filledIn(page);
+        const submitting = submitNewMenu(page.deps);
+        page.dispatch({ type: 'drawerClosed' });
+        page.dispatch({ type: 'importOpened' });
+
+        page.script.refuse(new RequestError('network'));
+        await submitting;
+
+        const drawer = page.screen().drawer;
+        assert.deepEqual([drawer?.kind, drawer?.failure], ['import', null]);
+        assert.equal(page.screen().message?.tone, 'failed');
     });
 
     const refusals: readonly (readonly [string, Record<string, unknown>, ReturnType<typeof drawerFaults>])[] = [
@@ -190,7 +226,7 @@ describe('creating a menu', () => {
         ['a network failure', (script) => script.refuse(new RequestError('network')), { kind: 'network', reason: null }],
     ];
     for (const [what, fail, failure] of failures) {
-        it(`shows ${what} on the page's error strip and keeps the form as it was filled in`, async () => {
+        it(`shows ${what} in the drawer and keeps the form as it was filled in`, async () => {
             const page = desk();
             filledIn(page);
             const before = createDrawerOf(page.screen())?.form;
@@ -199,7 +235,8 @@ describe('creating a menu', () => {
             fail(page.script);
             await submitting;
 
-            assert.deepEqual(page.screen().message, { tone: 'failed', failure });
+            assert.deepEqual(createDrawerOf(page.screen())?.failure, failure);
+            assert.equal(page.screen().message, null, 'nothing is said behind the drawer');
             assert.deepEqual(createDrawerOf(page.screen())?.form, before);
             assert.equal(page.screen().sending, false);
         });
@@ -258,6 +295,38 @@ describe('duplicating a menu', () => {
         assert.deepEqual(page.script.requests.map(({ url, body }) => ({ url, body })), [{ url: URLS.duplicate, body: { id: 1 } }]);
         assert.ok(namesOf(page.screen()).includes('Main menu (copy)'));
         assert.deepEqual(page.screen().message, { tone: 'done', result: { code: 'copied', name: 'Main menu' } });
+    });
+});
+
+describe('asking AI Models again for a draft that failed', () => {
+    const suggestions = 'https://admin.test/admin/hryvinskyi_mega_menu/suggestions/index/key/s1/';
+    const failed = (): Record<string, unknown> => menusData({ ai: true, suggestions, menus: [{ ...spareMenu(), proposal: 'failed' }] });
+
+    it('asks for the saved menu only, puts its new state in the list and says it is being drafted', async () => {
+        const page = desk(failed());
+
+        const asking = askAgain(page.deps, rowNamed(page.screen(), 'Spare menu'));
+        page.script.answer(answered(menusData({ ai: true, suggestions, menus: [{ ...spareMenu(), proposal: 'asked' }] }), { id: 4, queued: true }));
+        await asking;
+
+        assert.deepEqual(page.script.requests.map(({ url, body }) => ({ url, body })), [{ url: URLS.create, body: { retryId: 4 } }]);
+        assert.equal(rowNamed(page.screen(), 'Spare menu').proposal, 'asked');
+        assert.deepEqual(page.screen().message, {
+            tone: 'done',
+            result: { code: 'queued', name: 'Spare menu', review: `${suggestions}?menu=4` },
+        });
+    });
+
+    it('says it could not be asked for when the server saved no request', async () => {
+        const page = desk(failed());
+
+        const asking = askAgain(page.deps, rowNamed(page.screen(), 'Spare menu'));
+        page.script.answer(answered(failed(), { id: 4, queued: false }));
+        await asking;
+
+        assert.equal(page.screen().message?.tone, 'failed');
+        assert.equal(rowNamed(page.screen(), 'Spare menu').proposal, 'failed');
+        assert.equal(page.screen().sending, false);
     });
 });
 

@@ -7,7 +7,7 @@
 /**
  * The drawer "Import a menu", over the list: the file chosen, with its size, and a way to choose it or another; then,
  * by the file's moment, what the server read in it — for each menu its name and identifier, its versions, its bar and
- * its links; for each link this shop does not have, what it is, where it is linked from, its ways to go (leaving it
+ * its links, and the campaigns that arrive without their dates; for each link this shop does not have, what it is, where it is linked from, its ways to go (leaving it
  * out, keeping it as an address when it has one) and what the chosen way does — or why it is no file to import; a
  * note; and at the footer's right edge Cancel, then "Import as a draft", which can be pressed once the server read
  * the file.
@@ -25,6 +25,7 @@ import {
     choiceOf,
     effectOf,
     fileLine,
+    missingPlaces,
     offeredChoices,
     type ImportPreview,
     type ImportState,
@@ -44,7 +45,7 @@ const ACCEPTED = '.json,application/json';
 export interface ImportDrawerProps {
     readonly drawer: Drawn;
     readonly sending: boolean;
-    /** A failure the drawer has no place for, worded; null when there is none. */
+    /** A failure of the drawer's own work it has no place for, worded; null when there is none. */
     readonly failure: string | null;
     /** The element focus returns to when the drawer closes. */
     readonly returnFocusId: string;
@@ -103,7 +104,6 @@ function FileCard({ state, locked, onChoose }: { readonly state: ImportState; re
 function MissingBlock({ link, state, view }: { readonly link: MissingLink; readonly state: ImportState; readonly view: StepView }): JSX.Element {
     const { translator } = usePage();
     const title = linkTitle(link, translator);
-    const choice = choiceOf(state, link.key);
     const offered = offeredChoices(link);
     return (
         <li class="mega-menu-menus__miss">
@@ -113,7 +113,7 @@ function MissingBlock({ link, state, view }: { readonly link: MissingLink; reado
             </span>
             <SegmentedControl
                 label={title}
-                value={choice}
+                value={choiceOf(state, link.key)}
                 options={offered.map((way) => ({ value: way, label: choiceLabel(way, translator) }))}
                 disabled={view.locked}
                 onChange={(value) => {
@@ -123,7 +123,7 @@ function MissingBlock({ link, state, view }: { readonly link: MissingLink; reado
                     }
                 }}
             />
-            <span class="mega-menu-menus__miss-effect">{effectLine(effectOf(link, choice), translator)}</span>
+            <span class="mega-menu-menus__miss-effect">{effectLine(effectOf(state, link), translator)}</span>
         </li>
     );
 }
@@ -146,11 +146,14 @@ function Preview({ preview, state, view }: { readonly preview: ImportPreview; re
                         <dt>{t('menus.import.fact.links')}</dt>
                         <dd>{tn('menus.import.fact.linksValue', menu.found, n(menu.links))}</dd>
                     </dl>
+                    {menu.undated.length === 0 ? null : (
+                        <Notice tone="warning">{tn('menus.import.undated', menu.undated.length, translator.list(menu.undated))}</Notice>
+                    )}
                 </div>
             ))}
             {preview.missing.length === 0 ? null : (
                 <div class="hui-field">
-                    <span class="hui-field__label">{tn('menus.import.missing', preview.missing.length)}</span>
+                    <span class="hui-field__label">{tn('menus.import.missing', missingPlaces(preview))}</span>
                     <ul class="mega-menu-menus__missing">
                         {preview.missing.map((link) => <MissingBlock key={link.key} link={link} state={state} view={view} />)}
                     </ul>

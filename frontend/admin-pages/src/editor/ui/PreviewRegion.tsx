@@ -4,100 +4,97 @@
  * GitHub: https://github.com/hryvinskyi
  */
 
-/**
- * The region of the screen that holds the preview: the storefront itself, drawing the saved draft of the menu for the
- * store view picked above it, in a frame of the editor's page.
- *
- * It is the real storefront rather than a picture of it drawn here, so the preview shows what a visitor would see,
- * for every kind of block and every shape of submenu, without a line of markup being copied into this island. The
- * address of the frame is read from the preview the store view has: the signature needs the installation's key, so
- * the page cannot write or alter one, and a store view the menu has no address for is not offered.
- *
- * The draft saves itself, so the preview follows the saves rather than the keystrokes: it says it is a moment behind
- * while a change waits to be saved, and that it is frozen at the last saved draft when the saving has stopped. A
- * preview that cannot be shown says which of three things it is and leaves the rest of the screen working: the shop
- * has none, the store view shows no mega menu, or the storefront would not be framed here.
- *
- * The storefront is drawn at a desktop width and scaled down to the column, so the theme draws the menu as a bar
- * however narrow the column is.
- *
- * The render inside the frame is a document of its own and speaks to this one by posting messages. The region keeps
- * hold of the frame it drew, so that only what that frame posts, from the origin its own address names, is heard at
- * all.
- */
-import type { JSX } from 'preact';
-import { StoreViewPicker, usePage, type StoreView } from '@hryvinskyi/admin-ui';
+import type { ComponentChildren, JSX, Ref } from 'preact';
+import { usePage } from '@hryvinskyi/admin-ui';
 import type { Timers } from '../application/autosave.ts';
 import type { DraftOnScreen } from '../application/editor-state.ts';
 import type { PreviewFrames } from '../application/ports.ts';
-import { originOf } from '../application/preview-messages.ts';
+import type { LiveControls } from './use-live-preview.ts';
 import type { StorePreview } from '../application/preview.ts';
+import type { Viewed } from '../application/view-as.ts';
+import { DESKTOP_HEIGHT, fitFrame, fitPhone } from '../domain/preview-frame.ts';
 import { PreviewStage } from './PreviewStage.tsx';
 import { PreviewStrips } from './PreviewStrips.tsx';
+import { useMeasuredWidth } from './use-measured-width.ts';
 import { usePreview } from './use-preview.ts';
-import { usePreviewMessages, type PreviewListening } from './use-preview-messages.ts';
+import type { PreviewListening } from './use-preview-messages.ts';
 
 export interface PreviewRegionProps {
+    readonly panel?: Ref<HTMLDivElement>;
+    readonly children?: ComponentChildren;
     /** The signed address of the preview for each store view the menu serves; none when the shop has no preview. */
     readonly previews: readonly StorePreview[];
-    /** The store views of the shop, by name. */
-    readonly stores: readonly StoreView[];
     /** The draft on the screen. */
     readonly draft: DraftOnScreen;
     /** Reads what a loaded frame shows. */
     readonly frames: PreviewFrames;
     readonly timers: Timers;
+    /** The width of the screen the storefront is drawn at, in pixels. */
+    readonly width: number;
+    readonly live?: LiveControls;
+    readonly retryVisit?: (() => void) | undefined;
     /** What the render in the frame says and who hears it; nothing when this screen listens to no preview. */
     readonly listening?: PreviewListening | null | undefined;
     /**
-     * The store view the screen is looking at; null while the person has picked none. The screen holds it, not this
-     * region, because the drawer that adds to the menu searches the shop in the same store view.
+     * The store view the screen is looked at in; null draws the first the menu has a preview for. The screen holds it,
+     * not this region, because the titles, the tree and the adding follow the same store view.
      */
     readonly picked?: number | null | undefined;
-    /** A store view was picked above the preview. */
-    readonly onPick?: ((storeId: number) => void) | undefined;
+    /** The address the server signed for the visit the preview is drawn for; nothing draws the store view's own. */
+    readonly view?: Viewed | null | undefined;
+    /** What stands above the frame: how the preview is drawn. */
+    readonly controls?: ComponentChildren;
+    /** The line under the frame; translated. Nothing draws none. */
+    readonly note?: string | undefined;
 }
 
-const HEADING = 'mega-menu-editor-preview-title';
-const PICKER = 'mega-menu-editor-preview-store';
-
 export function PreviewRegion(props: PreviewRegionProps): JSX.Element {
-    const { previews, stores, draft, frames, timers, listening } = props;
+    const { previews, draft, frames, timers, listening, width } = props;
     const { translator } = usePage();
-    const preview = usePreview(previews, draft, frames, timers, props.picked ?? null, props.onPick);
+    const box = useMeasuredWidth<HTMLDivElement>();
+    const preview = usePreview(previews, draft, frames, timers, props.picked ?? null, props.view ?? null,
+        props.live, listening, box.ref);
     const title = translator.t('editor.preview.title');
     const chosen = preview.chosen;
-    const framed = usePreviewMessages(listening, chosen === null ? null : originOf(chosen.address));
-    const offered = previews.flatMap((one) => stores.filter((store) => store.id === one.storeId));
+    const phone = props.live?.wanted.phone === true;
+    const fit = phone ? fitPhone(box.width) : fitFrame(box.width, width, DESKTOP_HEIGHT);
+    const refused = preview.says.verdict === 'refused';
 
     return (
-        <section class="mega-menu-editor__preview" aria-labelledby={HEADING}>
-            <h2 class="mega-menu-editor__region-title" id={HEADING}>{title}</h2>
-            {chosen === null ? (
-                <p class="mega-menu-editor__nothing">{translator.t('editor.preview.unavailable')}</p>
-            ) : (
-                <>
-                    {offered.length > 1 ? (
-                        <StoreViewPicker
-                            id={PICKER}
-                            stores={offered}
-                            value={chosen.storeId}
-                            onChange={(storeId) => storeId === null ? undefined : preview.choose(storeId)}
-                            label={translator.t('editor.preview.store')}
-                            allowAll={false}
+        <section class="mega-menu-editor__right" aria-label={title}>
+            <div class="mega-menu-editor__preview" ref={props.panel ?? null}>
+                {chosen === null ? (
+                    <p class="mega-menu-editor__nothing">{translator.t('editor.preview.unavailable')}</p>
+                ) : (
+                    <>
+                        {props.controls}
+                        <PreviewStrips standing={preview.standing} says={preview.says} refusal={preview.refusal}
+                            retryVisit={props.retryVisit} campaign={!!props.live?.persisted} />
+                        <PreviewStage
+                            stage={preview.stage}
+                            title={title}
+                            width={width}
+                            fit={fit}
+                            height={phone ? Math.round((fit.frameHeight + 18) * fit.scale) + 40
+                                : Math.round(fit.frameHeight * fit.scale)}
+                            phone={phone}
+                            box={box.ref}
+                            hidden={refused}
+                            updating={preview.says.updating ? translator.t('editor.preview.updating') : null}
+                            onLoad={preview.loaded}
                         />
-                    ) : null}
-                    <PreviewStrips standing={preview.standing} verdict={preview.verdict} />
-                    <PreviewStage
-                        address={chosen.address}
-                        title={title}
-                        frameKey={preview.frameKey}
-                        frameRef={framed}
-                        hidden={preview.verdict === 'refused'}
-                        onLoad={preview.loaded}
-                    />
-                </>
-            )}
+                        <div class="mega-menu-editor__stage-foot">
+                            {props.note === undefined ? null : <p class="mega-menu-editor__stage-note">{props.note}</p>}
+                            {refused ? null : (
+                                <span class="mega-menu-editor__stage-size">
+                                    {translator.t('editor.preview.size', String(width), String(fit.percent))}
+                                </span>
+                            )}
+                        </div>
+                    </>
+                )}
+            </div>
+            {props.children}
         </section>
     );
 }

@@ -10,7 +10,7 @@
  * of the store views that went back to the theme's own menu (`stores`) for a delete. The two are told apart by their
  * shape; the first wrong value throws a `ContractError` naming its path.
  */
-import { at, filledText, items, record, text, wholeNumber, type Fields } from '@hryvinskyi/admin-ui';
+import { at, bool, filledText, items, record, text, wholeNumber, type Fields } from '@hryvinskyi/admin-ui';
 import type { WriteAnswer, WriteRefused } from '../application/ports.ts';
 import { parseMenusData } from './menus-data.ts';
 
@@ -39,8 +39,11 @@ function answerOf<T>(value: unknown, extra: (fields: Fields) => T): WriteAnswer<
 }
 
 /** A create or a copy: the new menu's id. */
-export const parseCreated = (value: unknown): WriteAnswer<{ readonly id: number }> =>
-    answerOf(value, (fields) => ({ id: wholeNumber(fields['id'], at(PATH, 'id')) }));
+export const parseCreated = (value: unknown): WriteAnswer<{ readonly id: number; readonly queued?: boolean }> =>
+    answerOf(value, (fields) => ({
+        id: wholeNumber(fields['id'], at(PATH, 'id')),
+        ...('queued' in fields ? { queued: bool(fields['queued'], at(PATH, 'queued')) } : {}),
+    }));
 
 /** A rename: the document alone. */
 export const parseRenamed = (value: unknown): WriteAnswer => answerOf(value, () => ({}));

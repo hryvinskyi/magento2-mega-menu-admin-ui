@@ -20,12 +20,13 @@
  * Whether this row's menu is open is the row's own. The row says so on itself, so the stylesheet can keep the menu's
  * button in sight while it is open, and the menu closes itself when a press lands elsewhere on the page.
  *
- * What the name is followed by is the kind of the part, and only where the name is a title somebody wrote: where it
- * is not, the name already is the kind's own, and saying it twice reads as a stutter.
+ * What the name is followed by is whatever the name leaves unsaid — what the part opens, how wide it is, what kind of
+ * part somebody titled — and nothing where the name already says it.
  */
 import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Icon, MenuButton, usePage } from '@hryvinskyi/admin-ui';
+import type { TreeMark } from './tree-marks.ts';
 import { INDENT_PX } from './TreeSlot.tsx';
 import type { TreeActions } from './use-tree-gesture.ts';
 import type { TreeRow } from './tree-layout.ts';
@@ -41,21 +42,21 @@ const isControl = (target: EventTarget | null): boolean =>
 
 export interface TreeItemProps {
     readonly row: TreeRow;
-    /** What the part is called: its title, else its kind. */
+    /** What the part is called. */
     readonly name: string;
-    /** What kind of part it is. */
-    readonly kind: string;
+    /** What the name leaves unsaid; empty when it leaves nothing. */
+    readonly sub: string;
     readonly selected: boolean;
-    /** Whether the preview is showing this part. */
+    /** Whether the preview is showing this part: the row is then the current one of the tree. */
     readonly previewed: boolean;
-    /** What a person who cannot see the mark is told when the preview shows this part. */
-    readonly previewedLabel: string;
     /** Whether this is the row the Tab key reaches. */
     readonly tabbable: boolean;
     /** Whether the mouse may pick it up. */
     readonly movable: boolean;
     readonly actions: Pick<TreeActions, 'select' | 'focused' | 'key' | 'dragStart' | 'dragEnd' | 'toggle' | 'offers'>;
     readonly register: (partId: string, element: HTMLElement | null) => void;
+    /** What the screen says about the part, after its name. */
+    readonly marks?: readonly TreeMark[] | undefined;
 }
 
 export function TreeItem(props: TreeItemProps): JSX.Element {
@@ -95,6 +96,7 @@ export function TreeItem(props: TreeItemProps): JSX.Element {
             draggable={props.movable}
             data-part-id={id}
             data-carried={row.carried}
+            data-muted={(props.marks ?? []).some((mark) => mark.mutesName === true) ? 'true' : undefined}
             data-menu-open={open ? 'true' : undefined}
             style={{ paddingInlineStart: `${String(ROW_INSET_PX + row.depth * INDENT_PX)}px` }}
             onClick={(event) => {
@@ -112,7 +114,7 @@ export function TreeItem(props: TreeItemProps): JSX.Element {
             onDragEnd={() => actions.dragEnd()}
         >
             {props.movable ? (
-                <span class="mega-menu-tree__grip" aria-hidden="true">
+                <span class="mega-menu-tree__grip" aria-hidden="true" title={t('editor.tree.grip')}>
                     <Icon name="drag_indicator" size={18} />
                 </span>
             ) : null}
@@ -123,15 +125,19 @@ export function TreeItem(props: TreeItemProps): JSX.Element {
                     aria-label={t(row.expanded ? 'editor.tree.collapse' : 'editor.tree.expand', props.name)}
                     onClick={() => actions.toggle(id)}
                 >
-                    <Icon name={row.expanded ? 'expand_more' : 'chevron_right'} size={18} />
+                    <Icon name={row.expanded ? 'expand_more' : 'chevron_right'} size={20} />
                 </button>
             )}
-            <span class="mega-menu-tree__glyph" aria-hidden="true">
+            <span class="mega-menu-tree__glyph" aria-hidden="true" data-accent={row.accent ? 'true' : undefined}>
                 {row.glyph === '' ? null : <Icon name={row.glyph} size={18} />}
             </span>
             <span class="mega-menu-tree__name">{props.name}</span>
-            {row.titled ? <span class="mega-menu-tree__suffix">{props.kind}</span> : null}
-            {props.previewed ? <Icon name="visibility" size={16} label={props.previewedLabel} /> : null}
+            {props.sub === '' ? null : <span class="mega-menu-tree__sub">{props.sub}</span>}
+            {(props.marks ?? []).map((mark) => (
+                <span key={`${mark.icon}-${mark.label}`} class="mega-menu-tree__mark" data-tone={mark.tone} title={mark.label}>
+                    <Icon name={mark.icon} size={16} filled={mark.filled === true} label={mark.label} />
+                </span>
+            ))}
             {offers.length === 0 ? null : (
                 <span class="mega-menu-tree__more">
                     <MenuButton

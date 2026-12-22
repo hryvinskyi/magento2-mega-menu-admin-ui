@@ -49,7 +49,7 @@ class ThemeLineTest extends TestCase
                 null,
                 null,
                 true,
-                ['English, Deutsch, Polski, Trade: a Classic-based theme, opened with Classic script.'],
+                ['English, Deutsch, Polski, Trade: a Classic-based theme, opened with the classic script.'],
             ],
             'two families, each with its own script' => [
                 [1 => 'utility', 2 => 'utility', 3 => 'utility', 4 => 'classic'],
@@ -58,8 +58,8 @@ class ThemeLineTest extends TestCase
                 null,
                 true,
                 [
-                    'English, Deutsch, Polski: a Utility-based theme, opened with Utility script.',
-                    'Trade: a Classic-based theme, opened with Classic script.',
+                    'English, Deutsch, Polski: a Utility-based theme, opened with the utility script.',
+                    'Trade: a Classic-based theme, opened with the classic script.',
                 ],
             ],
             'one family, the script set to None for one store view' => [
@@ -69,8 +69,8 @@ class ThemeLineTest extends TestCase
                 null,
                 true,
                 [
-                    'English, Deutsch, Polski: a Classic-based theme, opened with Classic script.',
-                    'Trade: a Classic-based theme, opened with None.',
+                    'English, Deutsch, Polski: a Classic-based theme, opened with the classic script.',
+                    'Trade: a Classic-based theme, opened with styles alone.',
                 ],
             ],
             'a store view whose theme no family matches' => [
@@ -80,7 +80,7 @@ class ThemeLineTest extends TestCase
                 null,
                 true,
                 [
-                    'English, Deutsch, Polski: a Classic-based theme, opened with Classic script.',
+                    'English, Deutsch, Polski: a Classic-based theme, opened with the classic script.',
                     'Trade: a theme the module does not recognise; choose how the menu is opened below.',
                 ],
             ],
@@ -91,8 +91,8 @@ class ThemeLineTest extends TestCase
                 null,
                 true,
                 [
-                    'English, Deutsch, Polski: a Classic-based theme, opened with Classic script.',
-                    'Trade: a theme the module does not recognise, opened with Classic script.',
+                    'English, Deutsch, Polski: a Classic-based theme, opened with the classic script.',
+                    'Trade: a theme the module does not recognise, opened with the classic script.',
                 ],
             ],
             'a family whose script no module registered' => [
@@ -102,7 +102,7 @@ class ThemeLineTest extends TestCase
                 null,
                 true,
                 [
-                    'English, Deutsch, Polski: a Classic-based theme, opened with Classic script.',
+                    'English, Deutsch, Polski: a Classic-based theme, opened with the classic script.',
                     'Trade: a Classic-based theme, with no script registered to open the menu; choose how it is '
                         . 'opened below.',
                 ],
@@ -121,7 +121,7 @@ class ThemeLineTest extends TestCase
                 2,
                 null,
                 true,
-                ['Trade: a Classic-based theme, opened with Classic script.'],
+                ['Trade: a Classic-based theme, opened with the classic script.'],
             ],
             'at a store view\'s scope only that store view is named' => [
                 $all,
@@ -129,7 +129,7 @@ class ThemeLineTest extends TestCase
                 1,
                 2,
                 true,
-                ['Deutsch: a Classic-based theme, opened with Classic script.'],
+                ['Deutsch: a Classic-based theme, opened with the classic script.'],
             ],
         ];
     }
@@ -191,9 +191,9 @@ class ThemeLineTest extends TestCase
     private function adapters(array $scriptOf): ScriptAdaptersInterface
     {
         $known = [
-            'classic_script' => $this->adapter('classic_script', 'Classic script'),
-            'utility_script' => $this->adapter('utility_script', 'Utility script'),
-            'none' => $this->adapter('none', 'None'),
+            'classic_script' => $this->adapter('classic_script', 'the classic script'),
+            'utility_script' => $this->adapter('utility_script', 'the utility script'),
+            'none' => $this->adapter('none', 'styles alone'),
         ];
         $adapters = $this->createStub(ScriptAdaptersInterface::class);
         $adapters->method('all')->willReturn(array_values($known));
@@ -215,11 +215,11 @@ class ThemeLineTest extends TestCase
         return $family;
     }
 
-    private function adapter(string $code, string $label): ScriptAdapterInterface
+    private function adapter(string $code, string $inSentence): ScriptAdapterInterface
     {
         $adapter = $this->createStub(ScriptAdapterInterface::class);
         $adapter->method('getCode')->willReturn($code);
-        $adapter->method('getLabel')->willReturn($label);
+        $adapter->method('getNameInSentence')->willReturn($inSentence);
 
         return $adapter;
     }

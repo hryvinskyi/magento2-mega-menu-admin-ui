@@ -16,8 +16,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createLatestRequest, RequestError } from '@hryvinskyi/admin-ui';
-import { DRAFT_REVISION, storedBar } from '../../test/editor-document-fixtures.ts';
+import { DRAFT_REVISION, loadedBase, storedBar } from '../../test/editor-document-fixtures.ts';
 import { treeOf } from '../../test/editor-fixtures.ts';
+import { readOf, savedOf, startingDesign, startingPlacement } from '../../test/draft-fixtures.ts';
 import type { Tree } from '../domain/tree.ts';
 import type { DraftLoading, LoadedDraft } from './ports.ts';
 import {
@@ -47,7 +48,7 @@ function drafted(state: EditorState): DraftOnScreen {
     return draft;
 }
 
-const read = (): EditorEvent => ({ type: 'read', tree: bar(), revision: DRAFT_REVISION });
+const read = (): EditorEvent => readOf(bar());
 
 describe('the editor as it opens', () => {
     it('is reading the draft, with no tree of its own to show', () => {
@@ -77,10 +78,17 @@ describe('reading the draft', () => {
     it('shows the tree the endpoint answered, through the one request a newer reading replaces', async () => {
         const events: EditorEvent[] = [];
         const loading: DraftLoading = {
-            read: async (): Promise<LoadedDraft> => ({ tree: bar(), revision: DRAFT_REVISION }),
+            read: async (): Promise<LoadedDraft> => ({
+                ...loadedBase,
+                tree: bar(),
+                design: startingDesign(),
+                placement: startingPlacement(),
+                revision: DRAFT_REVISION,
+                changed: 0,
+            }),
         };
 
-        await readDraft(loading, createLatestRequest(() => undefined), (event) => void events.push(event));
+        await readDraft(loading, createLatestRequest(() => undefined), (event) => void events.push(event), 31);
 
         assert.deepEqual(events.map((event) => event.type), ['reading', 'read']);
         assert.equal(drafted(after(...events)).revision, DRAFT_REVISION);
@@ -91,7 +99,7 @@ describe('reading the draft', () => {
         const reported: unknown[] = [];
         const loading: DraftLoading = { read: (): Promise<LoadedDraft> => Promise.reject(new RequestError('network')) };
 
-        await readDraft(loading, createLatestRequest((error) => void reported.push(error)), (event) => void events.push(event));
+        await readDraft(loading, createLatestRequest((error) => void reported.push(error)), (event) => void events.push(event), 31);
 
         assert.deepEqual(after(...events), { status: 'failed', failure: { kind: 'network', reason: null } });
         assert.equal(reported.length, 1);
@@ -122,10 +130,10 @@ describe('what a save answered', () => {
             read(),
             changed(),
             { type: 'saveStarted' },
-            { type: 'saved', revision: DRAFT_REVISION + 1, savedTree: 3, at: 1_767_225_600_000 },
+            savedOf(DRAFT_REVISION + 1, 3, 1_767_225_600_000),
         ));
 
-        assert.deepEqual(draft.standing, { kind: 'saved', at: 1_767_225_600_000 });
+        assert.deepEqual(draft.standing, { kind: 'saved', at: 1_767_225_600_000, asked: false });
         assert.equal(draft.revision, DRAFT_REVISION + 1);
         assert.equal(unsaved(draft), false);
     });
@@ -136,7 +144,7 @@ describe('what a save answered', () => {
             changed(),
             { type: 'saveStarted' },
             { type: 'changed', tree: { ...bar(), revision: 4 } },
-            { type: 'saved', revision: DRAFT_REVISION + 1, savedTree: 3, at: 1_767_225_600_000 },
+            savedOf(DRAFT_REVISION + 1, 3, 1_767_225_600_000),
         ));
 
         assert.equal(unsaved(draft), true);
@@ -167,8 +175,35 @@ describe('what a save answered', () => {
         assert.equal(autosaveStopped(draft), false);
     });
 
+    it('says no more of the headers a publish would take once the menu was published with them', () => {
+        const saved = after(read(), savedOf(5, 0, 1, { headers: [{ storeId: 1, heldBy: null }] }));
+
+        assert.deepEqual(drafted(editorReducer(saved, { type: 'comparing' })).headers?.length, 1);
+        assert.deepEqual(drafted(editorReducer(saved, { type: 'wentLive' })).headers, []);
+    });
+
+    it('still knows its own first publish after a comparison answered before the menu went live', () => {
+        const counted = (revision: number, baseKey: string, live: Tree | null): EditorEvent => ({
+            type: 'counted',
+            result: {
+                ...loadedBase, tree: bar(), design: startingDesign(), placement: startingPlacement(), revision, baseKey,
+                changed: 1, comparisonBase: live === null ? null : { tree: live },
+            },
+        });
+        const draft = drafted(after(
+            read(),
+            { type: 'publishing', revision: DRAFT_REVISION },
+            savedOf(DRAFT_REVISION + 1, 3, 1),
+            counted(DRAFT_REVISION + 1, 'draft', null),
+            savedOf(DRAFT_REVISION + 2, 3, 2),
+            counted(DRAFT_REVISION + 2, 'published', bar()),
+        ));
+
+        assert.notEqual(draft.standing.kind, 'stale');
+    });
+
     it('is told nothing by an event of a draft that is no longer on the screen', () => {
-        const state = after(read(), { type: 'reading' }, { type: 'saved', revision: 99, savedTree: 3, at: 1 });
+        const state = after(read(), { type: 'reading' }, savedOf(99, 3, 1));
 
         assert.deepEqual(state, { status: 'loading' });
     });
@@ -191,7 +226,7 @@ describe('the draft read again', () => {
         const again = editorReducer(typed, { type: 'reading' });
 
         assert.deepEqual(again, { status: 'loading' });
-        assert.deepEqual(drafted(editorReducer(again, { type: 'read', tree: bar(), revision: 9 })).standing, { kind: 'fresh' });
-        assert.equal(drafted(editorReducer(again, { type: 'read', tree: bar(), revision: 9 })).revision, 9);
+        assert.deepEqual(drafted(editorReducer(again, readOf(bar(), 9))).standing, { kind: 'fresh' });
+        assert.equal(drafted(editorReducer(again, readOf(bar(), 9))).revision, 9);
     });
 });

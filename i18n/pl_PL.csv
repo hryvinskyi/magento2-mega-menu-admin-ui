@@ -234,3 +234,6 @@
 "Developer","Deweloper"
 "Log Publishing and Switching","Rejestruj publikowanie i przełączanie"
 "Writes each publish and each scheduled switch to var/log/mega_menu.log, with the cache tags it cleared.","Zapisuje każdą publikację i każde zaplanowane przełączenie w var/log/mega_menu.log wraz z wyczyszczonymi tagami pamięci podręcznej."
+"Checks","Kontrole"
+"Check Addresses Outside the Shop","Sprawdzaj adresy poza sklepem"
+"Once a night, the server asks each address outside the shop that a menu links to whether it still answers, and the editor’s Checks show what it found. With No, no address is asked, and the Checks say the addresses are not checked.","Raz na noc serwer pyta każdy adres poza sklepem, do którego prowadzi menu, czy nadal odpowiada, a Kontrole w edytorze pokazują, co znalazł. Przy Nie żaden adres nie jest pytany, a Kontrole informują, że adresy nie są sprawdzane."

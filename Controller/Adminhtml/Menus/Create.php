@@ -19,8 +19,8 @@ use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\Controller\Result\Json;
 
 /**
- * Creates a menu as the signed-in admin: `{"name", "place", "stores": [ids], "seed", "copyOf"}` in; out, the
- * page's document with the new menu's id, `{"document", "id"}` (see MenuAnswer for a refusal)
+ * Creates a menu as the signed-in admin or retries generation by retryId. The response includes the
+ * saved id, the refreshed list and, for an initial proposal, whether generation was queued.
  *
  * The new menu is a draft, so nothing changes on the storefront.
  */

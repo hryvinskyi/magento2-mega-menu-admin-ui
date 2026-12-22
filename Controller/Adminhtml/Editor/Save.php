@@ -20,12 +20,13 @@ use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\Controller\Result\Json;
 
 /**
- * Saves the draft of the menu its address names, as the signed-in admin: `{"tree", "revision"}` in; out,
- * `{"revision"}` — the revision the next save must name, so a screen saves again without reading the menu back
+ * Saves the draft of the menu its address names, as the signed-in admin: `{"tree", "design", "placement":
+ * {"place", "storeIds"}, "revision"}` in; out, `{"revision", "headers"}` — the revision the next save must name, so
+ * a screen saves again without reading the menu back, and the headers a publish would now take
  *
- * The screen calls it by itself as the person works, so the two refusals it can answer are told apart: a tree the
- * engine will not read is 422 with the place of the fault, a draft someone else has saved is 409. Nothing is
- * stored in either case, and a save that is accepted changes nothing a visitor sees.
+ * The screen calls it by itself as the person works, so the refusals it can answer are told apart: a tree, a Design
+ * or a placement the engine refuses is 422 with the path of the fault, a draft someone else has saved is 409.
+ * Nothing is stored in any of those cases, and a save that is accepted changes nothing a visitor sees.
  */
 class Save extends Action implements HttpPostActionInterface
 {
@@ -52,7 +53,8 @@ class Save extends Action implements HttpPostActionInterface
     }
 
     /**
-     * Read the menu from the address and the tree and the revision from the body, save, and answer the outcome
+     * Read the menu from the address and the tree, the Design, the placement and the revision from the body, save,
+     * and answer the outcome
      *
      * @return Json
      */
@@ -65,6 +67,8 @@ class Save extends Action implements HttpPostActionInterface
             return $this->writes->save(
                 $this->requests->menuId($request),
                 $this->requests->tree($body),
+                $this->requests->design($body),
+                $this->requests->placement($body),
                 $this->requests->revision($body)
             );
         });

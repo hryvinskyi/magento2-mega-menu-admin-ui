@@ -24,8 +24,11 @@ class AdminResources
     /** Changing menus: creating, renaming, copying and deleting them, and moving them between shops */
     public const MENUS = 'Hryvinskyi_MegaMenu::menus';
 
-    /** Making a menu's draft live, and scheduling when a version takes effect */
+    /** Making a menu's draft live, scheduling when a version takes effect and putting an earlier one back */
     public const PUBLISH = 'Hryvinskyi_MegaMenu::publish';
+
+    /** Reviewing proposed changes and applying them to drafts */
+    public const SUGGESTIONS = 'Hryvinskyi_MegaMenu::suggestions';
 
     /** The module's section under Stores › Configuration */
     public const CONFIG = 'Hryvinskyi_MegaMenu::config';

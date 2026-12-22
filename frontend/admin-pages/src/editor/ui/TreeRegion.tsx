@@ -22,18 +22,30 @@
  * with the keyboard as it is with the mouse, and the pane says in words what became of it.
  */
 import type { JSX } from 'preact';
+import { useMemo } from 'preact/hooks';
 import { Button, Card, usePage } from '@hryvinskyi/admin-ui';
 import type { TreeEdit } from '../application/tree-edits.ts';
-import { partKind, type Descriptions } from '../domain/kind-descriptions.ts';
+import { barSummary } from '../domain/bar-summary.ts';
+import type { Descriptions } from '../domain/kind-descriptions.ts';
 import type { Tree } from '../domain/tree.ts';
+import { listedCatalogue, useCatalogueStanding } from './catalogue-standing.ts';
+import { groupLinesOf } from './group-lines.ts';
+import { useLinked } from './linked-naming.ts';
+import { TreeAutoRow } from './TreeAutoRow.tsx';
 import { TreeItem } from './TreeItem.tsx';
 import { TreeSlot } from './TreeSlot.tsx';
+import { useTitleView } from './title-view.ts';
 import { markedBy } from './tree-gesture.ts';
-import { partName, slotKey } from './tree-layout.ts';
-import { useTreeGesture } from './use-tree-gesture.ts';
+import { slotKey } from './tree-layout.ts';
+import { marksOf, type PartMarking } from './tree-marks.ts';
+import type { InspectorScreens } from '../domain/preview-frame.ts';
+import { rowName, rowSub } from './tree-row-words.ts';
+import { useTreeGesture, type TreeMemory } from './use-tree-gesture.ts';
 
 export interface TreeRegionProps {
+    readonly memory?: TreeMemory;
     readonly tree: Tree;
+    readonly screens?: InspectorScreens | null;
     /** What every kind of the shop says about itself. */
     readonly descriptions: Descriptions;
     /** The identifier of the selected part; null when none is. */
@@ -48,6 +60,8 @@ export interface TreeRegionProps {
     readonly onAdd: ((into: string | null) => void) | null;
     /** Changes the menu; null when the admin may not change it. */
     readonly onEdit: ((edit: TreeEdit) => void) | null;
+    /** What marks each part's row, in order; nothing marks no part. */
+    readonly marks?: readonly PartMarking[] | undefined;
 }
 
 /** The control the way back puts the keyboard on when nothing was added and no part was chosen. */
@@ -58,23 +72,36 @@ const HINT = 'mega-menu-editor-tree-hint';
 export function TreeRegion(props: TreeRegionProps): JSX.Element {
     const { translator } = usePage();
     const { tree, descriptions, selected, onAdd, onEdit } = props;
+    const linked = useLinked();
+    const view = useTitleView().code;
     const previewed = props.previewed ?? null;
+    const catalogue = listedCatalogue(useCatalogueStanding());
+    const { t, tn } = translator;
+    const groupLines = useMemo(
+        () => (catalogue === null ? null : groupLinesOf(translator, descriptions, catalogue, view)),
+        [catalogue, descriptions, translator, view]
+    );
     const { gesture, entries, tabStop, said, actions, register } = useTreeGesture({
+        memory: props.memory,
         tree,
         descriptions,
         selected,
+        groupLines,
         words: translator,
         onSelect: props.onSelect,
         onEdit,
         onAddInto: onAdd,
     });
     const marked = markedBy(gesture);
+    const summary = barSummary(descriptions, tree.parts, catalogue, view);
 
     return (
         <Card
             icon="account_tree"
             title={translator.t('editor.tree.title')}
-            subtitle={translator.tn('editor.tree.count', tree.parts.length)}
+            subtitle={summary.allFollow
+                ? t('editor.tree.summaryAll', summary.inBar)
+                : tn('editor.tree.summary', summary.following, summary.inBar)}
             flush
             aside={onAdd === null ? undefined : (
                 <Button id={ADD_OPENER} variant="secondary" icon="add" onClick={() => onAdd(null)}>
@@ -96,15 +123,17 @@ export function TreeRegion(props: TreeRegionProps): JSX.Element {
                         data-gesture={gesture.mode}
                         onFocusOut={(event) => actions.focusLeft(event)}
                     >
-                        {entries.map((entry) => (entry.type === 'row' ? (
+                        {entries.map((entry) => (entry.type === 'auto' ? (
+                            <TreeAutoRow key={`auto-${entry.key}`} row={entry} />
+                        ) : entry.type === 'row' ? (
                             <TreeItem
                                 key={entry.part.id}
                                 row={entry}
-                                name={partName(descriptions, entry.part)}
-                                kind={partKind(descriptions, entry.part.kind)?.label ?? entry.part.kind}
+                                name={rowName(t, descriptions, entry.part, linked, view, tree.parts)}
+                                sub={rowSub(t, descriptions, entry.part, view, props.screens)}
                                 selected={entry.part.id === selected}
                                 previewed={entry.part.id === previewed}
-                                previewedLabel={translator.t('editor.tree.previewed')}
+                                marks={marksOf(props.marks ?? [], entry.part)}
                                 tabbable={entry.part.id === tabStop}
                                 movable={onEdit !== null}
                                 actions={actions}
@@ -121,12 +150,12 @@ export function TreeRegion(props: TreeRegionProps): JSX.Element {
                     </div>
                 )}
                 {onEdit === null ? null : (
-                    <p
-                        class="mega-menu-editor__nothing mega-menu-editor__tree-inset mega-menu-editor__tree-foot"
-                        id={HINT}
-                    >
-                        {translator.t('editor.tree.hint')}
-                    </p>
+                    <>
+                        <p class="hui-sr-only" id={HINT}>{t('editor.tree.hint')}</p>
+                        <p class="mega-menu-editor__nothing mega-menu-editor__tree-inset mega-menu-editor__tree-foot">
+                            {t(summary.onlyGroups ? 'editor.tree.footSeed' : 'editor.tree.foot')}
+                        </p>
+                    </>
                 )}
                 <p class="hui-sr-only" role="status">{said}</p>
             </div>

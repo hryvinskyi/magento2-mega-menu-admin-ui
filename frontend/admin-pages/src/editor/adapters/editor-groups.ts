@@ -26,7 +26,7 @@ import {
     type JsonClient,
 } from '@hryvinskyi/admin-ui';
 import type { GroupConverting, GroupEntry, GroupViewing } from '../application/ports.ts';
-import type { NewPart } from '../domain/category-group.ts';
+import type { NewPart } from '../domain/part-shape.ts';
 import { isObject } from '../domain/field-values.ts';
 import { readStored, type StoredObject } from '../domain/stored-values.ts';
 import type { EditorEndpointName } from './editor-document.ts';

@@ -10,11 +10,13 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenuAdminUi\Test\Integration\Fixture;
 
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Tree\TreeInterface;
 use Hryvinskyi\MegaMenuApi\Api\MenuManagementInterface;
 use Hryvinskyi\MegaMenuApi\Api\MenuRepositoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\NewMenuFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\PublishingInterface;
 use Hryvinskyi\MegaMenuApi\Api\TreeParserInterface;
+use Hryvinskyi\MegaMenuApi\Api\Version\DraftContentFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Version\MenuVersionsInterface;
 use Hryvinskyi\MegaMenuApi\Api\Version\VersionEditingInterface;
 use Magento\TestFramework\Helper\Bootstrap;
@@ -67,7 +69,25 @@ class ShopMenus
         $tree = self::service(TreeParserInterface::class)->parse(
             (string) json_encode(['v' => 1, 'kids' => $kids], JSON_THROW_ON_ERROR)
         );
-        self::service(VersionEditingInterface::class)->saveDraft($menuId, $tree, self::ACTOR);
+        self::saveDraft($menuId, $tree);
+    }
+
+    /**
+     * Replace the tree of a menu's draft, the Design it holds kept
+     *
+     * @param int $menuId
+     * @param TreeInterface $tree
+     * @return void
+     */
+    public static function saveDraft(int $menuId, TreeInterface $tree): void
+    {
+        $design = self::service(MenuVersionsInterface::class)->draftOf($menuId)->getDesign()
+            ?? throw new \LogicException('A draft holds a Design.');
+        self::service(VersionEditingInterface::class)->saveDraft(
+            $menuId,
+            self::service(DraftContentFactoryInterface::class)->create($tree, $design),
+            self::ACTOR
+        );
     }
 
     /**

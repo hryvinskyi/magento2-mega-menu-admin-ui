@@ -11,11 +11,15 @@
  * A text or a number that cannot be written yet (too long, outside its range, not a number) stays in the control with
  * the reason beside it, and the part keeps the value it had.
  */
-import type { JSX } from 'preact';
-import { useState } from 'preact/hooks';
-import { fieldIds, SelectInput, Switch, TextInput, usePage, worded, type Phrase, type SelectOption } from '@hryvinskyi/admin-ui';
+import { createContext, type JSX } from 'preact';
+import { useContext, useState } from 'preact/hooks';
+import { fieldIds, RadioCards, SegmentedControl, SelectInput, Switch, TextInput, usePage, worded, type Phrase, type SelectOption } from '@hryvinskyi/admin-ui';
+import { isAddress, outsideAddress } from '../domain/reference-kinds.ts';
 import { readNumber, textProblem } from '../domain/field-values.ts';
+import { ADDRESS_START } from '../domain/link-choice.ts';
+import type { AddressNote } from './check-words.ts';
 import type { ControlProps } from './PartFormTypes.ts';
+import { LabelledSwitch } from './LabelledSwitch.tsx';
 
 /** Why what was typed cannot be written, under the control it was typed in. */
 export function Problem({ id, problem }: { readonly id: string; readonly problem: Phrase | null }): JSX.Element | null {
@@ -29,14 +33,33 @@ export function Problem({ id, problem }: { readonly id: string; readonly problem
 const describedByProblem = (id: string, problem: Phrase | null): string | undefined =>
     (problem === null ? undefined : fieldIds(id).error);
 
-export function TextControl({ id, field, value, readOnly, onChange }: ControlProps): JSX.Element {
+/** What the shop last heard of an address outside it. */
+export const AddressNoteContext = createContext<((url: string) => AddressNote | undefined) | undefined>(undefined);
+
+/** Under an address outside the shop: what was last heard of it; a wrong one is the field's error. */
+function AddressHelp({ id, note }: { readonly id: string; readonly note: AddressNote | undefined }): JSX.Element {
+    const { t } = usePage().translator;
+
+    return note?.wrong
+        ? <div id={fieldIds(id).error} role="alert" class="hui-field__error">{note.text}</div>
+        : <span class="hui-field__help">{[t('editor.form.nightly'), note?.text].filter(Boolean).join(' ')}</span>;
+}
+
+export function TextControl({ id, field, value, onChange, control, placeholder }: ControlProps): JSX.Element {
     const [typed, setTyped] = useState<string | null>(null);
     const shown = typed ?? (typeof value === 'string' ? value : '');
+    const { t } = usePage().translator;
+    const address = control === 'address';
     const problem = typed === null ? null : textProblem(field, typed);
+    const invalid = address && !isAddress(shown);
+    const outside = address && outsideAddress(shown);
+    const heardOf = useContext(AddressNoteContext);
+    const note = outside ? heardOf?.(shown) : undefined;
+    const wrong = note?.wrong === true;
     const type = (text: string): void => {
-        if (textProblem(field, text) === null) {
+        if (textProblem(field, text) === null && (!address || isAddress(text))) {
             setTyped(null);
-            onChange(text);
+            onChange(control === 'badge' ? [...text].slice(0, 12).join('') : text);
         } else {
             setTyped(text);
         }
@@ -48,17 +71,20 @@ export function TextControl({ id, field, value, readOnly, onChange }: ControlPro
                 id={id}
                 value={shown}
                 onInput={type}
-                disabled={readOnly}
-                invalid={problem !== null}
-                describedBy={describedByProblem(id, problem)}
+                mono={address}
+                placeholder={address ? ADDRESS_START : control === 'badge' ? t('editor.form.none') : placeholder}
+                invalid={problem !== null || invalid || wrong}
+                describedBy={problem === null && !wrong ? undefined : fieldIds(id).error}
                 width="full"
             />
             <Problem id={id} problem={problem} />
+            {invalid && !problem && <span role="alert" class="hui-field__error">{t('editor.form.invalidAddress')}</span>}
+            {outside && <AddressHelp id={id} note={note} />}
         </>
     );
 }
 
-export function NumberControl({ id, field, value, readOnly, onChange }: ControlProps): JSX.Element {
+export function NumberControl({ id, field, value, onChange }: ControlProps): JSX.Element {
     const [typed, setTyped] = useState<string | null>(null);
     const shown = typed ?? (typeof value === 'number' ? String(value) : '');
     const reading = typed === null ? null : readNumber(field, typed);
@@ -79,7 +105,6 @@ export function NumberControl({ id, field, value, readOnly, onChange }: ControlP
                 id={id}
                 value={shown}
                 onInput={type}
-                disabled={readOnly}
                 invalid={problem !== null}
                 describedBy={describedByProblem(id, problem)}
                 width="short"
@@ -89,11 +114,11 @@ export function NumberControl({ id, field, value, readOnly, onChange }: ControlP
     );
 }
 
-export function FlagControl({ id, field, value, readOnly, onChange }: ControlProps): JSX.Element {
-    return <Switch id={id} label={field.label} checked={value === true} disabled={readOnly} onChange={onChange} />;
+export function FlagControl({ id, field, value, onChange }: ControlProps): JSX.Element {
+    return <Switch id={id} label={field.label} checked={value === true} onChange={onChange} />;
 }
 
-export function ChoiceControl({ id, field, value, readOnly, onChange }: ControlProps): JSX.Element {
+export function ChoiceControl({ id, field, value, onChange }: ControlProps): JSX.Element {
     const { translator } = usePage();
     const held = typeof value === 'string' ? value : '';
     const options: SelectOption[] = field.choices.map((choice) => ({ value: choice.value, label: choice.label }));
@@ -108,7 +133,6 @@ export function ChoiceControl({ id, field, value, readOnly, onChange }: ControlP
             id={id}
             value={held}
             options={options}
-            disabled={readOnly}
             width="full"
             onChange={(chosen) => {
                 if (chosen !== '') {
@@ -127,5 +151,33 @@ export function FixedControl({ id, sentence }: { readonly id: string; readonly s
         <div role="group" aria-labelledby={fieldIds(id).label} class="mega-menu-editor__fixed">
             <p class="mega-menu-editor__nothing">{translator.t(sentence)}</p>
         </div>
+    );
+}
+
+export function CardControl(props: ControlProps): JSX.Element {
+    const { field, value, descriptionsByValue } = props;
+
+    return (
+        <RadioCards
+            name={props.id} label={field.label} direction="column" variant="cards"
+            value={typeof value === 'string' ? value : ''}
+            options={field.choices.map((choice) => ({ ...choice, description: descriptionsByValue?.[choice.value] }))}
+            onChange={props.onChange}
+        />
+    );
+}
+
+export function SegmentControl({ field, value, onChange }: ControlProps): JSX.Element {
+    return (
+        <SegmentedControl
+            label={field.label} value={typeof value === 'string' ? value : ''}
+            options={field.choices} onChange={onChange}
+        />
+    );
+}
+
+export function SwitchRow({ id, field, value, onChange, help }: ControlProps): JSX.Element {
+    return (
+        <LabelledSwitch id={id} label={field.label} help={help} checked={value === true} onChange={onChange} />
     );
 }

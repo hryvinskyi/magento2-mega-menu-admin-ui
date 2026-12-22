@@ -17,9 +17,14 @@ use Hryvinskyi\MegaMenuApi\Api\Data\Editing\ReferenceDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Editing\SubmenuDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Editing\KindDescriptionsInterface;
+use Hryvinskyi\MegaMenuApi\Api\TreeParserInterface;
+use Magento\Catalog\Test\Fixture\Category as CategoryFixture;
 use Magento\Framework\App\Request\Http as HttpRequest;
+use Magento\Framework\Model\AbstractModel;
 use Magento\TestFramework\Fixture\AppArea;
 use Magento\TestFramework\Fixture\AppIsolation;
+use Magento\TestFramework\Fixture\DataFixture;
+use Magento\TestFramework\Fixture\DataFixtureStorageManager;
 use Magento\TestFramework\Fixture\DbIsolation;
 use Magento\TestFramework\Helper\Bootstrap;
 use Magento\TestFramework\TestCase\AbstractBackendController;
@@ -104,10 +109,36 @@ class EditorPageTest extends AbstractBackendController
                 'storeIds' => $this->at($page, 'data', 'menu', 'storeIds'),
             ]
         );
-        foreach (['load', 'save', 'search'] as $endpoint) {
+        $endpoints = [
+            'load',
+            'save',
+            'search',
+            'ruleVocabulary',
+            'whoSees',
+            'previewAddress',
+            'picture',
+            'previewDraft',
+            'catalogue',
+            'filterValues',
+            'icons',
+            'icon',
+            'rightNow',
+            'checks',
+            'barParts',
+            'publishCancel',
+        ];
+        foreach ($endpoints as $endpoint) {
             $address = $this->at($page, 'urls', $endpoint);
             self::assertIsString($address, $endpoint);
             self::assertStringContainsString('/editor/' . $endpoint . '/id/' . $menu->getId() . '/', $address);
+        }
+        $versions = $this->at($page, 'urls', 'versions');
+        self::assertIsString($versions);
+        self::assertStringContainsString('/versions/index/menu/' . $menu->getId() . '/', $versions);
+        foreach (['saveCampaign', 'scheduleCampaign'] as $endpoint) {
+            $address = $this->at($page, 'urls', $endpoint);
+            self::assertIsString($address, $endpoint);
+            self::assertStringContainsString('/versions/' . $endpoint . '/id/' . $menu->getId() . '/', $address);
         }
         self::assertStringContainsString('Hryvinskyi_MegaMenuAdminUi/js/admin-pages/editor', $this->html());
     }
@@ -141,20 +172,47 @@ class EditorPageTest extends AbstractBackendController
             ]
         );
         $banner = $this->kind($this->at($data, 'partKinds'), 'banner');
+        $fields = $this->at($banner, 'fields');
+        self::assertIsArray($fields);
         self::assertSame(
-            [['', 'img', 'record'], ['img', 'file', 'text'], ['img', 'w', 'number'], ['img', 'h', 'number']],
-            array_slice($this->places($this->at($banner, 'fields')), 0, 4),
+            ['alt' => 'Read by screen readers in place of the picture.'],
+            array_column($fields, 'help', 'name')
+        );
+        self::assertSame(
+            [['', 'img', 'shownPicture']],
+            array_slice($this->places($this->at($banner, 'fields')), 0, 1),
             (string) json_encode($this->at($banner, 'fields'))
+        );
+        $groups = $this->kind($this->at($data, 'partKinds'), 'cats');
+        self::assertContains(
+            ['ov', 'cat', 'reference'],
+            $this->places($this->at($groups, 'fields')),
+            'a field of a record is carried inside the record, with its own type'
         );
         $item = $this->kind($this->at($data, 'partKinds'), 'item');
         self::assertContains('mega', $this->offered($this->at($item, 'choices'), 'sub'));
+        $starting = $this->at($this->kind($this->at($data, 'submenuShapes'), 'mega'), 'startingParts');
+        self::assertIsArray($starting);
+        self::assertSame(
+            [['col', null, 3], ['cats', 0, null], ['col', null, 9]],
+            array_map(
+                fn (mixed $part): array => [
+                    $this->at($part, 'kind'),
+                    $this->at($part, 'under'),
+                    $this->at($part, 'kind') === 'col' ? $this->at($part, 'values', 'w') : null,
+                ],
+                $starting
+            ),
+            'a panel starts with a column of categories beside a wide one'
+        );
     }
 
     public function testTheDocumentCarriesASignedPreviewAddressForTheStoreViewTheMenuIsEditedFor(): void
     {
         $menu = $this->openMenu();
 
-        $previews = $this->at($this->islandPage($this->html(), self::ISLAND), 'data', 'previews');
+        $data = $this->at($this->islandPage($this->html(), self::ISLAND), 'data');
+        $previews = $this->at($data, 'previews');
 
         self::assertIsArray($previews);
         self::assertCount(1, $previews, 'a menu placed in one store view has one preview address');
@@ -164,15 +222,61 @@ class EditorPageTest extends AbstractBackendController
         parse_str((string)parse_url($address, PHP_URL_QUERY), $query);
         self::assertSame((string)$menu->getId(), $query['menu'] ?? null, $address);
         self::assertNotSame('', $query['sig'] ?? '', $address);
+        $stores = $this->at($data, 'stores');
+        self::assertIsArray($stores);
+        $days = array_column($stores, 'today', 'id');
+        self::assertSame(
+            ['0', 'home', $days[self::DEFAULT_STORE_VIEW]],
+            [$query['group'] ?? null, $query['page'] ?? null, $query['day'] ?? null]
+        );
     }
 
-    public function testTheRevisionTheDocumentCarriesIsTheOneASaveOfTheDraftMustName(): void
+    #[DataFixture(CategoryFixture::class, ['name' => 'Mmlinked bags'], as: 'bags')]
+    public function testTheDocumentNamesWhatTheDraftLinksToAsTheStoreViewTheMenuIsEditedForNamesIt(): void
+    {
+        $category = DataFixtureStorageManager::getStorage()->get('bags');
+        self::assertInstanceOf(AbstractModel::class, $category);
+        self::assertIsNumeric($category->getId());
+        $categoryId = (int) $category->getId();
+        $parser = Bootstrap::getObjectManager()->get(TreeParserInterface::class);
+        self::assertInstanceOf(TreeParserInterface::class, $parser);
+        ShopMenus::saveDraft($this->openedMenu()->getId(), $parser->parse(sprintf(
+            '{"v":1,"kids":[{"id":"i_bags","k":"item","t":{},"link":{"k":"cat","id":%d},"sub":"none"}]}',
+            $categoryId
+        )));
+        $this->openMenu();
+
+        $linked = $this->at($this->islandPage($this->html(), self::ISLAND), 'data', 'linked');
+
+        self::assertIsArray($linked);
+        self::assertSame(
+            [[self::DEFAULT_STORE_VIEW, ['k' => 'cat', 'id' => $categoryId], 'Mmlinked bags', true]],
+            array_map(
+                fn (mixed $thing): array => [
+                    $this->at($thing, 'storeId'),
+                    $this->at($thing, 'reference'),
+                    $this->at($thing, 'name'),
+                    is_string($this->at($thing, 'address')),
+                ],
+                $linked
+            ),
+            'the item left untitled is named by its category, whose page has an address'
+        );
+    }
+
+    public function testTheRevisionTheDesignAndThePlacementTheDocumentCarriesAreWhatASaveOfTheDraftSendsBack(): void
     {
         $menu = $this->openMenu();
-        $revision = $this->at($this->islandPage($this->html(), self::ISLAND), 'data', 'draft', 'revision');
+        $page = $this->islandPage($this->html(), self::ISLAND);
+        $revision = $this->at($page, 'data', 'draft', 'revision');
         self::assertIsInt($revision);
 
-        $saved = $this->post(self::SAVE . '/id/' . $menu->getId(), ['tree' => self::BAR, 'revision' => $revision]);
+        $saved = $this->post(self::SAVE . '/id/' . $menu->getId(), [
+            'tree' => self::BAR,
+            'design' => $this->at($page, 'data', 'design'),
+            'placement' => $this->at($page, 'data', 'placement'),
+            'revision' => $revision,
+        ]);
 
         self::assertSame($revision + 1, $this->at($saved, 'revision'));
         self::assertSame(['Luggage'], ShopMenus::draftBar($menu->getId()));

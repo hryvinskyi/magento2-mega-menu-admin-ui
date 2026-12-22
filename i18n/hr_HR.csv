@@ -222,3 +222,6 @@
 "Developer","Programer"
 "Log Publishing and Switching","Zapisuj objavu i prebacivanje"
 "Writes each publish and each scheduled switch to var/log/mega_menu.log, with the cache tags it cleared.","Zapisuje svaku objavu i svako zakazano prebacivanje u var/log/mega_menu.log, s oznakama predmemorije koje je očistilo."
+"Checks","Provjere"
+"Check Addresses Outside the Shop","Provjeravaj adrese izvan trgovine"
+"Once a night, the server asks each address outside the shop that a menu links to whether it still answers, and the editor’s Checks show what it found. With No, no address is asked, and the Checks say the addresses are not checked.","Jednom svake noći poslužitelj pita svaku adresu izvan trgovine na koju vodi izbornik odgovara li još, a Provjere u uređivaču pokazuju što je pronašao. Uz Ne nijedna se adresa ne pita, a Provjere navode da se adrese ne provjeravaju."

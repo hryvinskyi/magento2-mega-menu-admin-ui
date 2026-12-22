@@ -5,13 +5,13 @@
  */
 
 /**
- * Adding something to a menu: the ways the kinds allow a thing to be added, where it lands, and whether the menu
+ * Adding something to a menu: the ways the kinds allow a thing to be added, where it lands, and whether the bar
  * already leads to it.
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { editorDescriptions, storedTree, treeOf } from '../../test/editor-fixtures.ts';
-import { byHandKind, ledInMenu, waysFor } from './additions.ts';
+import { addingWith, groupWay, ledInBar, waysFor } from './additions.ts';
 import type { StoredObject, StoredValue } from './stored-values.ts';
 import type { Tree } from './tree.ts';
 
@@ -70,15 +70,15 @@ describe('where a thing lands', () => {
     });
 });
 
-describe('what the menu already leads to', () => {
+describe('what the bar already leads to', () => {
     it('is a reference some part of it holds in a field of its own', () => {
         const tree = barOf(item('bags', CATEGORY), item('sale'));
 
-        assert.ok(ledInMenu(descriptions, tree, CATEGORY) === true);
-        assert.ok(ledInMenu(descriptions, tree, PAGE) === false);
+        assert.equal(ledInBar(descriptions, tree, CATEGORY), true);
+        assert.equal(ledInBar(descriptions, tree, PAGE), false);
     });
 
-    it('counts a part standing anywhere in the menu, not only in the bar', () => {
+    it('does not count what only a panel leads to, since that is not in the bar', () => {
         const tree = treeOf(storedTree([
             item('bags', { k: 'none' }, 'mega', [{
                 id: 'col',
@@ -88,20 +88,67 @@ describe('what the menu already leads to', () => {
             }]),
         ]));
 
-        assert.ok(ledInMenu(descriptions, tree, PAGE) === true);
+        assert.equal(ledInBar(descriptions, tree, PAGE), false);
     });
 });
 
-describe('the kind a thing typed by hand is added as', () => {
-    it('is the first kind of part that leads by a reference and may stand where it lands', () => {
-        assert.ok(byHandKind(descriptions, barOf(item('bags')), null)?.kind.code === 'item');
-        assert.ok(byHandKind(descriptions, withPanel(), 'block')?.kind.code === 'link');
+describe('a part of the shop\'s own made ready to add', () => {
+    const ADDRESS: StoredObject = { k: 'url', u: '/' };
+    const NOTHING: StoredObject = { k: 'none' };
+
+    it('is the first kind that leads by that reference and may stand where it lands, with a title to start from', () => {
+        const way = addingWith(descriptions, barOf(item('bags')), null, ADDRESS, { title: 'New link' });
+
+        assert.ok(way !== null);
+        assert.equal(way.kind, 'item');
+        assert.deepEqual(way.insertion.values, { link: ADDRESS, t: { '*': 'New link' } });
+        assert.equal(way.insertion.parentId, null);
     });
 
-    it('comes with the field that kind of part leads by, so the drawer offers what that field accepts', () => {
-        const hand = byHandKind(descriptions, barOf(item('bags')), null);
+    it('is a link where it lands inside a block of links, since an item does not stand there', () => {
+        const way = addingWith(descriptions, withPanel(), 'block', ADDRESS, { title: 'New link' });
 
-        assert.ok(hand?.field.name === 'link');
-        assert.deepEqual(hand?.field.referenceKinds, ['cat', 'cms', 'url', 'none']);
+        assert.ok(way !== null);
+        assert.equal(way.kind, 'link');
+    });
+
+    it('opens the submenu it is asked to, so a title that leads nowhere has something to open', () => {
+        const way = addingWith(descriptions, barOf(item('bags')), null, NOTHING, { title: 'New item', submenu: 'drop' });
+
+        assert.deepEqual(way?.insertion.values, { link: NOTHING, t: { '*': 'New item' }, sub: 'drop' });
+    });
+
+    it('leaves the submenu out where the kinds do not let one open, rather than not being added at all', () => {
+        const deep = barOf(item('a', NOTHING, 'drop', [item('b', NOTHING, 'drop', [item('c', NOTHING, 'drop', [])])]));
+
+        const way = addingWith(descriptions, deep, 'c', NOTHING, { title: 'New item', submenu: 'drop' });
+
+        assert.ok(way !== null);
+        assert.deepEqual(way.insertion.values, { link: NOTHING, t: { '*': 'New item' } });
+    });
+
+    it('is nothing where no kind that leads by it may stand', () => {
+        assert.equal(addingWith(descriptions, withPanel(), 'col', NOTHING, { title: 'New item' }), null);
+    });
+});
+
+describe('a group of subcategories made ready to add', () => {
+    it('is over the top of the catalogue where it lands in the bar', () => {
+        const way = groupWay(descriptions, barOf(item('bags')), null);
+
+        assert.ok(way !== null);
+        assert.equal(way.kind, 'cats');
+        assert.deepEqual(way.insertion.values, {});
+        assert.equal(way.insertion.parentId, null);
+    });
+
+    it('is over the category the part it lands in leads to', () => {
+        const tree = barOf(item('bags', CATEGORY, 'drop', []));
+
+        assert.deepEqual(groupWay(descriptions, tree, 'bags')?.insertion.values, { root: CATEGORY });
+    });
+
+    it('is nothing where the kinds do not let a group stand', () => {
+        assert.equal(groupWay(descriptions, barOf(item('bags')), 'bags'), null);
     });
 });

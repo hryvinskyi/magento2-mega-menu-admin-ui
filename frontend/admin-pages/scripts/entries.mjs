@@ -15,8 +15,7 @@
  * it, since the page would then hold two copies with state no one shares.
  *
  * What every page shares — the page document, links, requests, wording and frame — comes from the kit through its
- * specifier, so no source of this workspace is bundled into two outputs: one page's module imported by another
- * fails the build.
+ * specifier. Importing one page's module from another fails the build.
  */
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
@@ -31,16 +30,27 @@ export const SHARED = [...UI_LIBRARY, '@hryvinskyi/admin-ui'];
 
 /** Each page's output file and its entry module. */
 export const PAGES = Object.freeze([
+    { file: 'overview.js', entry: 'src/overview/main.tsx' },
     { file: 'menus.js', entry: 'src/menus/main.tsx' },
     { file: 'editor.js', entry: 'src/editor/main-editor.tsx' },
+    { file: 'versions.js', entry: 'src/versions/main-versions.tsx' },
+    { file: 'suggestions.js', entry: 'src/suggestions/main.tsx' },
+    { file: 'clicks.js', entry: 'src/clicks/main.tsx' },
 ]);
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const config = createRequire(import.meta.url)('../tsconfig.json');
+/** @type {string[]} */
+const protocol = config.compilerOptions.paths['Hryvinskyi_MegaMenuApi/preview-protocol'];
 
 export default {
     root,
     tsconfig: 'tsconfig.json',
     shared: SHARED.map((specifier) => ({ specifier })),
+    // Versions loads the editor's module only to run its checks, so their copies of this code share no state. Each
+    // needs its own changes, scheduling and preview messages.
+    // The overview's domain is calculations without state: the list of menus measures a bar with the same ones.
+    bundledIntoEach: ['src/shared', 'src/overview/domain', ...protocol.map(path => dirname(path))],
     refused: [
         {
             label: 'the UI library',

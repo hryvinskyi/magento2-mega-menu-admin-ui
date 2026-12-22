@@ -16,6 +16,9 @@
         <referenceContainer name="page.messages">
             <block class="Hryvinskyi\MegaMenuAdminUi\Block\Adminhtml\System\Config\SwitchedOff"
                    name="hryvinskyi.mega_menu.switched_off" after="messages"/>
+            <!-- On the module's own section only, hidden until the page refuses to be sent -->
+            <block class="Hryvinskyi\MegaMenuAdminUi\Block\Adminhtml\System\Config\Refusals"
+                   name="hryvinskyi.mega_menu.refusals" before="hryvinskyi.mega_menu.switched_off"/>
         </referenceContainer>
     </body>
 </page>

@@ -13,14 +13,15 @@
  */
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/preact';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/preact';
 import { editorWording } from '../../test/editor-document-fixtures.ts';
 import { editorDescriptions, storedTree, treeOf } from '../../test/editor-fixtures.ts';
-import { drawInPage } from '../../test/editor-harness.tsx';
+import { drawInPage, expandRow } from '../../test/editor-harness.tsx';
 import type { TreeEdit } from '../application/tree-edits.ts';
 import type { StoredValue } from '../domain/stored-values.ts';
 import type { Tree } from '../domain/tree.ts';
 import { TreeRegion } from './TreeRegion.tsx';
+import { hiddenMarking } from './view-as-marking.ts';
 
 afterEach(cleanup);
 
@@ -68,6 +69,16 @@ function draw(
 }
 
 const row = (title: string): HTMLElement => screen.getByRole('treeitem', { name: new RegExp(title) });
+
+/** A row by the part it draws, for parts whose names are the same as a neighbour's. */
+const rowOfPart = (partId: string): HTMLElement => {
+    const found = document.querySelector<HTMLElement>(`[role="treeitem"][data-part-id="${partId}"]`);
+    if (found === null) {
+        throw new Error(`No row is drawn for ${partId}`);
+    }
+
+    return found;
+};
 
 const slot = (parentId: string | null, index: number): HTMLElement => {
     const found = document.querySelector<HTMLElement>(`[data-slot-parent="${parentId ?? ''}"][data-slot-index="${String(index)}"]`);
@@ -128,6 +139,9 @@ describe('a part something stands inside', () => {
     it('is drawn without what it holds once its row’s control collapses it, and with it again after', () => {
         const drawn = draw(withPanel());
 
+        assert.equal(screen.getAllByRole('treeitem').length, 4);
+        assert.equal(rowOfPart('col').getAttribute('aria-expanded'), 'false');
+        expandRow('col');
         assert.equal(screen.getAllByRole('treeitem').length, 5);
         fireEvent.click(screen.getByRole('button', { name: /editor\.tree\.collapse Bags/ }));
 
@@ -163,15 +177,15 @@ describe('a row’s menu', () => {
     it('offers each row what that row’s part accepts, and not what another’s does', () => {
         draw(withPanel());
 
-        fireEvent.click(more('col'));
+        fireEvent.click(within(rowOfPart('col')).getByRole('button', { name: /editor\.tree\.menu\.open/ }));
 
         assert.ok(
-            screen.queryByRole('menuitem', { name: /editor\.tree\.menu\.addInto/ }) !== null,
-            'several kinds stand in a column, so its row offers the pane that asks which'
+            screen.queryByRole('menuitem', { name: /editor\.tree\.menu\.addBlock/ }) !== null,
+            'blocks stand in a column, so its row offers to add one'
         );
         assert.ok(
-            screen.queryByRole('menuitem', { name: /editor\.tree\.menu\.add col/ }) === null,
-            'and a column is not one of them, so it is not the one kind another row adds at once'
+            screen.queryByRole('menuitem', { name: /editor\.tree\.menu\.addColumn/ }) === null,
+            'and a column holds no column, which is what a row of the panel offers'
         );
     });
 
@@ -231,8 +245,9 @@ describe('a part picked up with the mouse', () => {
 
     it('is handed to the menu even where the kinds refuse it, so that the menu says why', async () => {
         const drawn = draw(withPanel());
+        expandRow('col');
 
-        fireEvent.dragStart(row('links'));
+        fireEvent.dragStart(rowOfPart('block'));
         await waitFor(() => assert.ok(slot(null, 0)));
         fireEvent.drop(slot(null, 0));
 
@@ -266,6 +281,7 @@ describe('a part that an admin may only look at', () => {
 describe('the keyboard', () => {
     it('is one stop of the Tab key, and the arrows reach every row of the tree in turn', () => {
         draw(withPanel());
+        expandRow('col');
 
         const rows = screen.getAllByRole('treeitem');
         const stops = rows.filter((element) => element.tabIndex === 0);
@@ -282,7 +298,7 @@ describe('the keyboard', () => {
             visited.push(document.activeElement);
         }
 
-        assert.deepEqual(visited, rows);
+        assert.ok(visited.every((item, index) => item === rows[index]), 'the arrows visit the rows in tree order');
         assert.equal(rows.length, 5, 'the column and the block inside the panel are rows too');
     });
 
@@ -339,5 +355,50 @@ describe('the keyboard', () => {
 
         assert.match(said(), /editor\.tree\.carry\.kept Sale/);
         assert.deepEqual(drawn.edits, [], 'the menu is not asked to move it nowhere');
+    });
+});
+
+describe('the marks a screen puts on a part', () => {
+    it('are drawn on the part’s own row in the order they are handed in, each named for whoever cannot see it', () => {
+        drawInPage(
+            <TreeRegion
+                tree={threeItems()}
+                descriptions={editorDescriptions()}
+                selected={null}
+                onSelect={() => undefined}
+                onAdd={null}
+                onEdit={null}
+                marks={[
+                    (part) => (part.id === 'b' ? [{ icon: 'rule', label: 'Shown only to wholesale', tone: 'accent' }] : []),
+                    (part) => (part.id === 'b' ? [{ icon: 'style', label: 'Has its own design', tone: 'accent' }] : []),
+                ]}
+            />
+        );
+
+        const marks = [...row('Sale').querySelectorAll('[role="img"]')].map((mark) => mark.getAttribute('aria-label'));
+        assert.deepEqual(marks, ['Shown only to wholesale', 'Has its own design']);
+        assert.equal(row('Bags').querySelectorAll('[role="img"]').length, 0, 'a part no marking names carries none');
+    });
+});
+
+describe('the parts the preview left out for the visit looked at', () => {
+    it('carry the mark that says so and a muted title, while the parts it shows carry neither', () => {
+        drawInPage(
+            <TreeRegion
+                tree={threeItems()}
+                descriptions={editorDescriptions()}
+                selected={null}
+                onSelect={() => undefined}
+                onAdd={null}
+                onEdit={null}
+                marks={[hiddenMarking(new Set(['b']), 'Not shown for this “View as”')]}
+            />
+        );
+
+        const marks = [...row('Sale').querySelectorAll('[role="img"]')].map((mark) => mark.getAttribute('aria-label'));
+        assert.deepEqual(marks, ['Not shown for this “View as”']);
+        assert.equal(row('Sale').getAttribute('data-muted'), 'true');
+        assert.equal(row('Bags').getAttribute('data-muted'), null);
+        assert.equal(row('Bags').querySelectorAll('[role="img"]').length, 0);
     });
 });

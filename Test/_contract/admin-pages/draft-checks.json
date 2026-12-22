@@ -1,0 +1,114 @@
+{
+    "colours": [
+        {
+            "rule": "The highlighted title is read on the bar, and a part's own colours on the ground they stand on: the panel, the column, the title under the pointer",
+            "families": [
+                {"ink": "#333333", "bar": "#ffffff", "panel": "#ffffff", "soft": "#f0f0f0", "accent": "#1979c3"}
+            ],
+            "accent": "#ffffff",
+            "parts": [
+                {"k": "item", "id": "sale", "hl": true, "ds": {"panel": {"bg": "#111111"}}, "kids": [
+                    {"k": "col", "id": "left", "kids": [
+                        {"k": "links", "id": "dark", "ds": {"h": {"c": "#111111"}, "l": {"ch": "#222222"}}}
+                    ]},
+                    {"k": "col", "id": "right", "ds": {"bg": "#ffffff"}, "kids": [
+                        {"k": "links", "id": "readable", "ds": {"l": {"c": "#111111"}}}
+                    ]}
+                ]},
+                {"k": "item", "id": "hover", "ds": {"c": "#111111", "ch": "#111111", "bgh": "#222222"}}
+            ],
+            "findings": [["accent", "sale"], ["own", "dark"], ["own", "hover"]]
+        },
+        {
+            "rule": "A title keeps its ink under the pointer unless it has another there; one with no ink of its own takes the more legible of the theme's and white",
+            "families": [
+                {"ink": "#333333", "bar": "#ffffff", "panel": "#ffffff", "soft": "#f0f0f0", "accent": "#1979c3"}
+            ],
+            "accent": "#000000",
+            "parts": [
+                {"k": "item", "id": "black", "ds": {"c": "#000000", "bg": "#ffffff", "bgh": "#000000"}},
+                {"k": "item", "id": "sale", "hl": true, "ds": {"bgh": "#000000"}},
+                {"k": "item", "id": "white", "ds": {"bg": "#ffffff", "bgh": "#000000"}},
+                {"k": "item", "id": "auto", "ds": {"bgh": "#808080"}}
+            ],
+            "findings": [["accent", "sale"], ["own", "black"], ["own", "auto"]]
+        },
+        {
+            "rule": "The theme's accent is read when the menu chooses none, and of several highlighted titles the least legible is named",
+            "families": [
+                {"ink": "#333333", "bar": "#ffffff", "panel": "#ffffff", "soft": "#f0f0f0", "accent": "#777777"}
+            ],
+            "accent": "",
+            "parts": [
+                {"k": "item", "id": "sale", "hl": true},
+                {"k": "item", "id": "gifts", "hl": true, "ds": {"bg": "#999999"}}
+            ],
+            "findings": [["accent", "gifts"]]
+        },
+        {
+            "rule": "A colour that reads well in one theme and badly in another needs a look",
+            "families": [
+                {"ink": "#333333", "bar": "#ffffff", "panel": "#ffffff", "soft": "#f0f0f0", "accent": "#1979c3"},
+                {"ink": "#ffffff", "bar": "#111111", "panel": "#ffffff", "soft": "#222222", "accent": "#ffffff"}
+            ],
+            "accent": "",
+            "parts": [{"k": "item", "id": "bags", "ds": {"c": "#222222"}}],
+            "findings": [["own", "bags"]]
+        },
+        {
+            "rule": "Legible colours need no look, and a highlighted title with a colour of its own is judged by that colour",
+            "families": [
+                {"ink": "#333333", "bar": "#ffffff", "panel": "#ffffff", "soft": "#f0f0f0", "accent": "#ffff00"}
+            ],
+            "accent": "",
+            "parts": [{"k": "item", "id": "sale", "hl": true, "ds": {"c": "#000000", "ch": "#333333"}}],
+            "findings": []
+        }
+    ],
+    "rules": [
+        {
+            "rule": "A part no customer group sees on any day to come is never shown",
+            "cond": {"type": "mega_menu/combine", "aggregator": "all", "conditions": [
+                {"type": "customer_group", "operator": "==", "value": "1"},
+                {"type": "customer_group", "operator": "==", "value": "2"}
+            ]},
+            "shown": [[false, false], [false, false]],
+            "never": true
+        },
+        {
+            "rule": "One group on one later day is enough",
+            "cond": {"type": "mega_menu/combine", "aggregator": "all", "conditions": [
+                {"type": "date", "operator": ">=", "value": "2027-01-01"}
+            ]},
+            "shown": [[false, false], [false, true]],
+            "never": false
+        },
+        {
+            "rule": "A rule about the page can hold on a page nobody asked about",
+            "cond": {"type": "mega_menu/combine", "aggregator": "all", "conditions": [
+                {"type": "mega_menu/combine", "aggregator": "any", "conditions": [
+                    {"type": "page_type", "operator": "==", "value": "cart"}
+                ]}
+            ]},
+            "shown": [[false], [false]],
+            "never": false
+        },
+        {
+            "rule": "A condition about the page counts as one while it is still being filled in",
+            "cond": {"type": "mega_menu/combine", "aggregator": "all", "conditions": [
+                {"type": "customer_group", "operator": "==", "value": "1"},
+                {"type": "page_type", "operator": "", "value": ""}
+            ]},
+            "shown": [[false], [false]],
+            "never": false
+        },
+        {
+            "rule": "With no customer group to ask for, nothing is known",
+            "cond": {"type": "mega_menu/combine", "aggregator": "all", "conditions": [
+                {"type": "customer_group", "operator": "==", "value": "1"}
+            ]},
+            "shown": [],
+            "never": false
+        }
+    ]
+}

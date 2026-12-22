@@ -11,6 +11,7 @@
  * not word is a type error, not a blank. Names are joined the admin's locale's way.
  */
 import type { Translator } from '@hryvinskyi/admin-ui';
+import type { StartingCategories } from '../domain/model.ts';
 import type { NameFault, NameFaultCode, StoreNote, StoreNoteCode, StoresFault } from '../domain/new-menu.ts';
 import type { ActionResult, ActionResultCode, DeleteQuestion, DeleteQuestionCode } from '../domain/row-actions.ts';
 
@@ -21,6 +22,10 @@ const NAME_FAULTS: { readonly [C in NameFaultCode]: (fault: NameFault<C>, words:
 };
 
 const STORE_NOTES: { readonly [C in StoreNoteCode]: (note: StoreNote<C>, words: Translator) => string } = {
+    closed: (_note, words) => words.t('menus.create.store.closed'),
+    closedReassign: (note, words) => words.t('menus.create.store.closedReassign', note.menu),
+    disabled: (_note, words) => words.t('menus.create.store.disabled'),
+    reassign: (note, words) => words.t('menus.create.store.reassign', note.menu),
     takesPlace: (note, words) => words.t('menus.create.store.takesPlace', note.menu),
     shows: (note, words) => words.t('menus.create.store.shows', note.menu),
     own: (_note, words) => words.t('menus.create.store.own'),
@@ -29,6 +34,7 @@ const STORE_NOTES: { readonly [C in StoreNoteCode]: (note: StoreNote<C>, words: 
 };
 
 const DELETE_QUESTIONS: { readonly [C in DeleteQuestionCode]: (question: DeleteQuestion<C>, words: Translator) => string } = {
+    disabled: (question, words) => words.t('menus.delete.disabled', words.list(question.stores)),
     live: (question, words) => words.t('menus.delete.live', words.list(question.stores)),
     never: (_question, words) => words.t('menus.delete.never'),
     unplaced: (_question, words) => words.t('menus.delete.unplaced'),
@@ -36,6 +42,7 @@ const DELETE_QUESTIONS: { readonly [C in DeleteQuestionCode]: (question: DeleteQ
 
 const RESULTS: { readonly [C in ActionResultCode]: (result: ActionResult<C>, words: Translator) => string } = {
     created: (result, words) => words.t('menus.result.created', result.name),
+    queued: (result, words) => words.t('menus.result.queued', result.name),
     copied: (result, words) => words.t('menus.result.copied', result.name),
     copiedDraft: (result, words) => words.t('menus.result.copiedDraft', result.name),
     renamed: (result, words) => words.t('menus.result.renamed', result.name, result.identifier),
@@ -62,6 +69,17 @@ export const storesFaultLine = (_fault: StoresFault, words: Translator): string 
 /** What a store view says about its header beside its box; empty when there is nothing to say. */
 export const storeNoteLine = <C extends StoreNoteCode>(note: StoreNote<C>, words: Translator): string =>
     STORE_NOTES[note.code](note, words);
+
+/** What a menu that follows the catalogue starts with; it looks like the theme's own only when it leaves nothing out. */
+export function catalogueSeedLine(starts: StartingCategories | undefined, { t, tn }: Translator): string {
+    if (starts === undefined || starts.count === null || starts.leftOut === null) {
+        return t('menus.create.seed.catalogue');
+    }
+
+    return starts.leftOut === 0
+        ? tn('menus.create.categories', starts.count)
+        : `${tn('menus.create.following', starts.count)} ${tn('menus.create.leftOut', starts.leftOut)}`;
+}
 
 export const deleteLine = <C extends DeleteQuestionCode>(question: DeleteQuestion<C>, words: Translator): string =>
     DELETE_QUESTIONS[question.code](question, words);

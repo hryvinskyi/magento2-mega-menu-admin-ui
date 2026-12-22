@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenuAdminUi\Model\Config;
 
 use Magento\Framework\Exception\ValidatorException;
+use Magento\Framework\Phrase;
 
 /**
  * The wait before a hovered menu item opens: a whole number of milliseconds from 0 to 1000
@@ -31,9 +32,19 @@ class HoverDelayRule
     {
         $digits = trim($submitted);
         if (!ctype_digit($digits) || (int) $digits > self::HIGHEST) {
-            throw new ValidatorException(__('Enter a whole number of milliseconds from 0 to 1000.'));
+            throw new ValidatorException($this->refusal());
         }
 
         return (int) $digits;
+    }
+
+    /**
+     * What is said of a delay that is not one, on the page and by the server
+     *
+     * @return Phrase
+     */
+    public function refusal(): Phrase
+    {
+        return __('Enter a whole number of milliseconds from 0 to 1000.');
     }
 }

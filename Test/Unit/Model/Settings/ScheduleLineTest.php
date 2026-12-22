@@ -13,13 +13,12 @@ use Hryvinskyi\AdminUi\Api\Page\PluralPhrasesInterface;
 use Hryvinskyi\Clock\Api\UtcClockInterface;
 use Hryvinskyi\MegaMenuAdminUi\Model\Menus\AdminDates;
 use Hryvinskyi\MegaMenuAdminUi\Model\Menus\SwitchFacts;
+use Hryvinskyi\MegaMenuAdminUi\Model\Menus\VisibleSwitches;
 use Hryvinskyi\MegaMenuAdminUi\Model\Settings\ScheduleLine;
-use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\SwitchInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\VersionInterface;
-use Hryvinskyi\MegaMenuApi\Api\MenuRepositoryInterface;
-use Hryvinskyi\MegaMenuApi\Api\ScheduledWorkInterface;
 use Hryvinskyi\MegaMenuApi\Api\ScheduleInterface;
+use Hryvinskyi\MegaMenuApi\Api\ScheduledWorkInterface;
 use Magento\Framework\Phrase;
 use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -61,7 +60,7 @@ class ScheduleLineTest extends TestCase
     }
 
     /**
-     * @return array<string, array{string, bool, string, int|null, string}>
+     * @return array<string, array{0:string, 1:bool, 2:string, 3:int|null, 4:string, 5?:string}>
      */
     public static function nextSwitches(): array
     {
@@ -87,6 +86,14 @@ class ScheduleLineTest extends TestCase
                 4,
                 'Next switch: version 4 takes over in Main menu on Fri 27 Nov at 00:00.',
             ],
+            'a regular version changes while a campaign continues' => [
+                VersionInterface::KIND_REGULAR,
+                true,
+                '',
+                4,
+                'Next switch: version 4 starts in Main menu on Fri 27 Nov at 00:00. Winter continues.',
+                'Winter',
+            ],
         ];
     }
 
@@ -96,7 +103,8 @@ class ScheduleLineTest extends TestCase
         bool $start,
         string $name,
         ?int $number,
-        string $expected
+        string $expected,
+        ?string $campaign = null
     ): void {
         $version = $this->createStub(VersionInterface::class);
         $version->method('getKind')->willReturn($kind);
@@ -110,7 +118,7 @@ class ScheduleLineTest extends TestCase
 
         self::assertSame(
             ['Cron ran 40 seconds ago.', $expected],
-            $this->line('2026-11-18 09:41:20', $switch)->lines(null, null)
+            $this->line('2026-11-18 09:41:20', $switch, $campaign)->lines(null, null)
         );
     }
 
@@ -119,26 +127,24 @@ class ScheduleLineTest extends TestCase
      *
      * @param string|null $lastRunAt
      * @param SwitchInterface|null $next
+     * @param string|null $campaign
      * @return ScheduleLine
      */
-    private function line(?string $lastRunAt, ?SwitchInterface $next): ScheduleLine
+    private function line(?string $lastRunAt, ?SwitchInterface $next, ?string $campaign = null): ScheduleLine
     {
         $work = $this->createStub(ScheduledWorkInterface::class);
         $work->method('lastRunAt')->willReturn($lastRunAt);
 
         $schedule = $this->createStub(ScheduleInterface::class);
-        $schedule->method('upcoming')->willReturnCallback(
-            static fn (string $instant): array => $instant === self::NOW && $next !== null ? [$next] : []
-        );
-
-        $menu = $this->createStub(MenuInterface::class);
-        $menu->method('getName')->willReturn('Main menu');
-        $menus = $this->createStub(MenuRepositoryInterface::class);
-        $menus->method('get')->willReturnCallback(
-            static fn (int $menuId): MenuInterface => $menuId === self::MAIN_MENU
-                ? $menu
-                : throw new \OutOfBoundsException('No menu ' . $menuId)
-        );
+        if ($campaign !== null) {
+            $winner = $this->createStub(VersionInterface::class);
+            $winner->method('getKind')->willReturn(VersionInterface::KIND_CAMPAIGN);
+            $winner->method('getName')->willReturn($campaign);
+            $schedule->method('liveAt')->willReturnMap([[self::MAIN_MENU, '2026-11-26 23:00:00', $winner]]);
+        }
+        $coming = $this->createStub(VisibleSwitches::class);
+        $coming->method('next')->willReturnCallback(static fn (string $instant): ?array =>
+            $instant === self::NOW && $next !== null ? ['switch' => $next, 'menu' => 'Main menu'] : null);
 
         $clock = $this->createStub(UtcClockInterface::class);
         $clock->method('now')->willReturn(new \DateTimeImmutable(self::NOW, new \DateTimeZone('UTC')));
@@ -153,8 +159,8 @@ class ScheduleLineTest extends TestCase
         return new ScheduleLine(
             $work,
             $schedule,
-            $menus,
-            new SwitchFacts(new AdminDates($this->berlin())),
+            $coming,
+            new SwitchFacts(new AdminDates($this->berlin(), $clock)),
             $clock,
             $plurals
         );

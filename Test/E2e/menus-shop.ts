@@ -18,6 +18,7 @@ const SECTION_FIELDS = [
     'hryvinskyi_mega_menu/loading/hover_delay',
     'hryvinskyi_mega_menu/versions/keep',
     'hryvinskyi_mega_menu/developer/log',
+    'hryvinskyi_mega_menu/checks/addresses',
 ] as const;
 
 /**
@@ -29,7 +30,7 @@ export const FLOW_NAME = 'Admin flow';
 /** The identifier every menu of a flow starts with. */
 export const FLOW_IDENTIFIER = 'admin-flow';
 
-/** The six tables that hold the menus, with their versions, their placing and what the engine has yet to write. */
+/** The tables that hold the menus, their versions, placement, pending writes and address checks. */
 const MENU_TABLES = [
     'hryvinskyi_mega_menu',
     'hryvinskyi_mega_menu_store',
@@ -37,6 +38,7 @@ const MENU_TABLES = [
     'hryvinskyi_mega_menu_written',
     'hryvinskyi_mega_menu_stale',
     'hryvinskyi_mega_menu_version',
+    'hryvinskyi_mega_menu_address_check',
 ] as const;
 
 /** A menu the shop was given for a flow. */
@@ -267,7 +269,11 @@ export class MenusShop {
         await runInShop(this.magentoRoot, php([
             '$tree = $objects->get(\\Hryvinskyi\\MegaMenuApi\\Api\\TreeParserInterface::class)',
             `    ->parse(${phpString(JSON.stringify(tree))});`,
-            `$objects->get(\\Hryvinskyi\\MegaMenuApi\\Api\\Version\\VersionEditingInterface::class)->saveDraft(${String(menuId)}, $tree, 'another admin');`,
+            `$menuId = ${String(menuId)};`,
+            '$draft = $objects->get(\\Hryvinskyi\\MegaMenuApi\\Api\\Version\\MenuVersionsInterface::class)->draftOf($menuId);',
+            '$content = $objects->get(\\Hryvinskyi\\MegaMenuApi\\Api\\Version\\DraftContentFactoryInterface::class)',
+            '    ->create($tree, $draft->getDesign(), $draft->getPlacement());',
+            `$objects->get(\\Hryvinskyi\\MegaMenuApi\\Api\\Version\\VersionEditingInterface::class)->saveDraft($menuId, $content, 'another admin');`,
         ].join('\n')));
     }
 

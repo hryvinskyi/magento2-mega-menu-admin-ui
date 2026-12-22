@@ -13,12 +13,13 @@ use Hryvinskyi\MegaMenuApi\Api\Storefront\ThemeFamiliesInterface;
 use Hryvinskyi\MegaMenuApi\Api\Storefront\ThemeFamilyInterface;
 
 /**
- * The "Breakpoints" row: the breakpoints of each store view's theme family, by name and smallest width, and the one
- * from which the menu is a bar
+ * The "Breakpoints" row: the breakpoints of each store view's theme, by name and smallest width, and the one from
+ * which the menu is a bar
  *
- * The breakpoints are the ones the family registered with the engine. Store views of one family are named together,
- * in the order of the first of them; store views whose theme no family matches are named together too. When no
- * module registered a family, the row says only that.
+ * The names are the theme family's, and the widths the theme's own where it states them. Store views whose themes
+ * share a family and its widths are named together, in the order of the first of them, in a sentence of that family;
+ * store views whose theme no family matches are named together too. When no module registered a family, the row says
+ * only that.
  *
  * @phpstan-type FamilyGroup array{names: list<string>, family: ThemeFamilyInterface|null}
  */
@@ -51,7 +52,7 @@ class BreakpointsLine implements StatusLineInterface
         $groups = [];
         foreach ($this->storeViews->of($websiteId, $storeId) as $id => $name) {
             $family = $this->families->ofStore($id);
-            $key = '/' . ($family?->getCode() ?? '');
+            $key = ($family?->getCode() ?? '') . '/' . implode(',', $family?->getBreakpoints() ?? []);
             $groups[$key] ??= ['names' => [], 'family' => $family];
             $groups[$key]['names'][] = $name;
         }
@@ -65,7 +66,7 @@ class BreakpointsLine implements StatusLineInterface
     }
 
     /**
-     * The sentence for store views on one family, or on themes no family matches
+     * The sentence for store views on one family with the same widths, or on themes no family matches
      *
      * @param string $views
      * @param ThemeFamilyInterface|null $family
@@ -80,11 +81,6 @@ class BreakpointsLine implements StatusLineInterface
             );
         }
 
-        return (string) __(
-            '%1: %2; a bar from %3.',
-            $views,
-            $this->wording->breakpoints($family->getBreakpoints()),
-            $family->getBarFrom()
-        );
+        return $family->describeBreakpoints($views, $this->wording->breakpoints($family->getBreakpoints()));
     }
 }

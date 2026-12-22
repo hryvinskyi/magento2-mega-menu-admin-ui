@@ -99,6 +99,7 @@ class MenuTransferTest extends AbstractBackendController
                     'name' => 'Main menu',
                     'code' => 'mm-ui-menu',
                     'versions' => ['Regular menu', 'Black Friday'],
+                    'undated' => [],
                     'bar' => 3,
                     'withSubmenu' => 0,
                     'links' => 3,
@@ -109,15 +110,23 @@ class MenuTransferTest extends AbstractBackendController
                         'key' => 'cat:mm-ui-outlet',
                         'kind' => 'cat',
                         'label' => 'mm-ui-outlet',
-                        'usedIn' => ['Main menu › Outlet'],
+                        'usedIn' => ['Outlet'],
                         'address' => '/mm-ui-outlet.html',
+                        'suggested' => 'leave_out',
+                        'submenu' => false,
+                        'block' => false,
+                        'holders' => [],
                     ],
                     [
                         'key' => 'cms:mm-ui-lookbook',
                         'kind' => 'cms',
                         'label' => 'mm-ui-lookbook',
-                        'usedIn' => ['Main menu › Lookbook'],
+                        'usedIn' => ['Lookbook'],
                         'address' => '/lookbook-ss27',
+                        'suggested' => 'keep_address',
+                        'submenu' => false,
+                        'block' => false,
+                        'holders' => [],
                     ],
                 ],
                 'shop' => 'staging.example.com',
@@ -137,6 +146,20 @@ class MenuTransferTest extends AbstractBackendController
         );
 
         self::assertSame(['refused' => 'not_export', 'firstMember' => 'navigation'], $answer);
+    }
+
+    public function testAnExportWithAFaultIsRefusedWithWhatIsWrongAndWhereInTheFile(): void
+    {
+        $answer = $this->post(self::PREVIEW, ['file' => str_replace('"header"', '"footer"', $this->file())], 422);
+
+        self::assertSame(
+            [
+                'refused' => 'invalid',
+                'reason' => 'A menu in the file is placed neither in the header nor by hand.',
+                'path' => 'menus[0].place',
+            ],
+            $answer
+        );
     }
 
     public function testAnImportCreatesTheMenuAsADraftWithOneLinkLeftOutAndOneKeptAsAnAddress(): void

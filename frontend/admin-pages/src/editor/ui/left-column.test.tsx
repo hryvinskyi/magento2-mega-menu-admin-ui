@@ -39,7 +39,8 @@ function column(editor: DrawnEditor): Element {
     return first;
 }
 
-const back = (): HTMLElement => screen.getByRole('button', { name: worded('editor.pane.back') });
+/** The way back to the items of the menu, from a part's settings and from the pane that adds. */
+const backToItems = (): HTMLElement => screen.getByRole('button', { name: worded('editor.tabs.backToItems') });
 
 /** The editor open on a bar of two items. */
 async function openOnBar(): Promise<DrawnEditor> {
@@ -73,14 +74,14 @@ describe('choosing a part of the menu', () => {
         assert.equal(screen.queryAllByRole('treeitem').length, 0, 'the tree’s rows have left the column');
         assert.ok(column(editor).contains(screen.getByRole('heading', { name: 'Bags' })), 'the part’s pane is there');
         assert.ok(screen.getByLabelText('Badge'), 'with the fields its kind describes');
-        assert.ok(document.activeElement === back(), 'the keyboard is in the pane’s head, not on the page’s body');
+        assert.ok(document.activeElement === backToItems(), 'the keyboard is in the pane’s head, not on the page’s body');
     });
 
     it('is undone by the pane’s way back, which leaves the keyboard on the part’s own row', async () => {
         const editor = await openOnBar();
         fireEvent.click(screen.getByRole('treeitem', { name: /Bags/ }));
 
-        fireEvent.click(back());
+        fireEvent.click(backToItems());
 
         assert.ok(screen.getByRole('treeitem', { name: /Bags/ }), 'the tree stands in the column again');
         assert.ok(screen.queryByLabelText('Badge') === null, 'the part’s fields are gone');
@@ -107,7 +108,7 @@ describe('choosing what to add to the menu', () => {
         assert.ok(screen.queryByRole('dialog') === null, 'nothing stands over the page');
         assert.equal(screen.queryAllByRole('treeitem').length, 0, 'the tree has given the column over to it');
 
-        fireEvent.click(back());
+        fireEvent.click(backToItems());
 
         assert.ok(screen.getByRole('treeitem', { name: /Bags/ }), 'the way back shows the menu again');
         assert.ok(screen.queryByRole('searchbox') === null, 'and the search is gone');
@@ -136,7 +137,7 @@ describe('the head of a part’s pane', () => {
         fireEvent.click(screen.getByRole('treeitem', { name: /Totes/ }));
 
         assert.ok(screen.getByRole('heading', { name: 'Totes' }), 'the part’s own name is the pane’s title');
-        assert.ok(screen.getByText('Bags'), 'the trail names the parts it stands in, as the tree names them');
-        assert.ok(screen.getByText('An item'), 'and its kind stands beside them');
+        assert.ok(screen.getByText(`${worded('editor.form.bar')} › Bags`), 'the trail names the bar and its item');
+        assert.ok(screen.getByText(worded('editor.form.linkItem')), 'and what it is stands beside them');
     });
 });

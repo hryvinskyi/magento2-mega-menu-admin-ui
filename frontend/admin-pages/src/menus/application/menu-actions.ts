@@ -11,14 +11,14 @@
  *
  * - The drawer sends nothing while the form finds a fault; it says so instead.
  * - A refusal the page knows becomes the fault of the field it concerns; a refusal it does not know, and any failure,
- *   become the page's error strip. A refusal the page does not know is worded like a rejected request, with the
- *   refusal's code as the reason.
+ *   are told in the drawer they came from, or above the list. A refusal the page does not know is worded like a
+ *   rejected request, with the refusal's code as the reason.
  * - A rename to the name the menu has sends nothing and leaves the rename.
  * - A menu created while the page has an editor is opened there, unless the drawer was closed meanwhile.
- * - A row opens its menu in the editor when the page has one; otherwise it opens nothing.
+ * - A first draft AI Models failed to make is asked for again from its row, for the menu that was saved.
  */
 import { settle, type RequestFailure } from '@hryvinskyi/admin-ui';
-import { editorAddress } from '../domain/editor-address.ts';
+import { editorAddress, menuAddress } from '../domain/editor-address.ts';
 import type { MenuRow, MenusData } from '../domain/model.ts';
 import { checkNewMenu, hasFault, newMenuRequest, NO_FAULTS, type NameFault, type NewMenuFaults } from '../domain/new-menu.ts';
 import { copiedResult, deletedResult, renameCheck, type ActionResult, type RenameCheck, type RenameCheckCode } from '../domain/row-actions.ts';
@@ -56,6 +56,10 @@ const unknownRefusal = (refused: WriteRefused): RequestFailure => ({ kind: 'reje
 const nameOf = (data: MenusData, id: number, fallback: string): string =>
     data.menus.find((menu) => menu.id === id)?.name ?? fallback;
 
+/** AI Models was asked for a menu's first draft, which will wait at the menu's place in Suggestions. */
+const queuedResult = (data: MenusData, id: number, name: string): ActionResult =>
+    ({ code: 'queued', name, review: menuAddress(data.suggestions, id) });
+
 /**
  * Runs one write through the gate: nothing when another is on its way; otherwise the start, then what the answer
  * comes to — done, refused, or failed.
@@ -87,32 +91,64 @@ export async function submitNewMenu(deps: MenuActionDeps): Promise<void> {
     if (drawer === null || screen.sending) {
         return;
     }
-    const { serial, form } = drawer;
-    if (hasFault(checkNewMenu(form, menusOf(screen)))) {
+    const { serial, form, saved } = drawer;
+    if (saved === null && hasFault(checkNewMenu(form, menusOf(screen)))) {
         deps.dispatch({ type: 'submitTried', serial });
         return;
     }
-    await write(deps, (signal) => deps.client.create(newMenuRequest(form), signal), {
-        done: ({ data, id }) => {
-            const result: ActionResult = { code: 'created', name: nameOf(data, id, form.name.trim()) };
+    const request = saved === null ? newMenuRequest(form) : { retryId: saved.id };
+    await write(deps, (signal) => deps.client.create(request, signal), {
+        done: ({ data, id, queued }) => {
+            const name = nameOf(data, id, form.name.trim());
+            if (form.seed === 'ai' && queued !== true) {
+                deps.dispatch({ type: 'proposalFailed', serial, data, id, name });
+                return;
+            }
+            const result: ActionResult = queued ? queuedResult(data, id, name) : { code: 'created', name };
             const stillOpen = createDrawerOf(deps.current())?.serial === serial;
             deps.dispatch({ type: 'created', serial, data, result });
             const editor = editorAddress(data, id);
-            if (stillOpen && editor !== null) {
+            if (!queued && stillOpen && editor !== null) {
                 deps.open(editor);
             }
         },
         refused: (refused) => {
             const faults = FORM_REFUSALS.get(refused.refusal);
+            const failure = unknownRefusal(refused);
             deps.dispatch(faults === undefined
-                ? { type: 'createFailed', serial, failure: unknownRefusal(refused) }
-                : { type: 'createRefused', serial, faults: faults(refused) });
+                ? { type: 'createFailed', serial, failure }
+                : { type: 'createRefused', serial, faults: faults(refused), failure });
         },
         failed: (failure) => deps.dispatch({ type: 'createFailed', serial, failure }),
     });
 }
 
 const failedRow = (deps: MenuActionDeps) => (failure: RequestFailure): void => deps.dispatch({ type: 'rowFailed', failure });
+
+/** Create the first draft for the default header without publishing or claiming that header. */
+export async function startCatalogue(deps: MenuActionDeps, name: string): Promise<void> {
+    const { page, sending } = deps.current();
+    if (page.status !== 'ready' || sending || !page.data.may.change || page.data.menus.length !== 0) {
+        return;
+    }
+    const { defaultStoreId, headers, editor } = page.data;
+    if (editor === null || !headers.some((store) => store.id === defaultStoreId)) {
+        deps.dispatch({ type: 'drawerOpened', name });
+        return;
+    }
+    const request = newMenuRequest({ name, place: 'header', stores: [defaultStoreId], seed: 'catalogue', copyOf: null });
+    await write(deps, (signal) => deps.client.create(request, signal), {
+        done: ({ data, id }) => {
+            deps.dispatch({ type: 'rowDone', id, data, result: { code: 'created', name: nameOf(data, id, name) } });
+            const address = editorAddress(data, id);
+            if (address !== null) {
+                deps.open(address);
+            }
+        },
+        refused: refusedRow(deps),
+        failed: failedRow(deps),
+    });
+}
 
 const refusedRow = (deps: MenuActionDeps) => (refused: WriteRefused): void =>
     deps.dispatch({ type: 'rowFailed', failure: unknownRefusal(refused) });
@@ -177,11 +213,18 @@ export function deleteMenu(deps: MenuActionDeps, row: MenuRow): Promise<void> {
     });
 }
 
-/** Opens a menu in the editor; nothing when the page has none to open it in. */
-export function openEditor(deps: MenuActionDeps, row: MenuRow): void {
-    const screen = deps.current();
-    const editor = screen.page.status === 'ready' ? editorAddress(screen.page.data, row.id) : null;
-    if (editor !== null) {
-        deps.open(editor);
-    }
+/** Asks AI Models again for the first draft of a menu it failed to draft. */
+export function askAgain(deps: MenuActionDeps, row: MenuRow): Promise<void> {
+    return write(deps, (signal) => deps.client.create({ retryId: row.id }, signal), {
+        done: ({ data, id, queued }) => {
+            if (queued === true) {
+                deps.dispatch({ type: 'rowDone', id, data, result: queuedResult(data, id, nameOf(data, id, row.name)) });
+                return;
+            }
+            deps.dispatch({ type: 'loaded', data });
+            deps.dispatch({ type: 'rowFailed', failure: { kind: 'rejected', reason: null } });
+        },
+        refused: refusedRow(deps),
+        failed: failedRow(deps),
+    });
 }

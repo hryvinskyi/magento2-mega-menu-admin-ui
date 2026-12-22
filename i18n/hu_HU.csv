@@ -210,3 +210,6 @@
 "Developer","Fejlesztő"
 "Log Publishing and Switching","Közzététel és váltás naplózása"
 "Writes each publish and each scheduled switch to var/log/mega_menu.log, with the cache tags it cleared.","Minden közzétételt és minden ütemezett váltást a var/log/mega_menu.log fájlba ír, a törölt gyorsítótár-címkékkel együtt."
+"Checks","Ellenőrzések"
+"Check Addresses Outside the Shop","Az áruházon kívüli címek ellenőrzése"
+"Once a night, the server asks each address outside the shop that a menu links to whether it still answers, and the editor’s Checks show what it found. With No, no address is asked, and the Checks say the addresses are not checked.","Éjszakánként egyszer a szerver megkérdez minden áruházon kívüli címet, amelyre egy menü hivatkozik, hogy válaszol-e még, és a szerkesztő Ellenőrzései megmutatják, mit talált. Nem esetén egyetlen címet sem kérdez meg, és az Ellenőrzések jelzik, hogy a címek nincsenek ellenőrizve."

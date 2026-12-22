@@ -11,6 +11,7 @@ namespace Hryvinskyi\MegaMenuAdminUi\Model\Menus;
 
 use Hryvinskyi\AdminSetupWizard\Api\Exception\InvalidWizardRequestException;
 use Hryvinskyi\MegaMenuAdminUi\Model\Admin\SignedInAdmin;
+use Hryvinskyi\MegaMenuAdminUi\Model\Versions\DatedCampaignAccess;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Transfer\ArrivedMenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Transfer\ImportedMenuInterface;
@@ -29,19 +30,31 @@ use Magento\Framework\Exception\NoSuchEntityException;
  *
  * Holds no rule of a menu or of a file: the request is read (TransferRequest), the engine decides, and what it refuses
  * travels on as its exception for the endpoint to answer. An import reads the file's preview first, so a choice for a
- * link the file does not miss is refused before anything is created; nothing an import creates is live.
+ * link the file does not miss is refused before anything is created; nothing an import creates is live. A role that may
+ * not publish imports campaigns without their dates, and the preview names those campaigns.
  *
  * @phpstan-import-type DocumentShape from MenusDocument
  * @phpstan-type PreviewMenuShape array{
  *     name: string,
  *     code: string,
  *     versions: list<string>,
+ *     undated: list<string>,
  *     bar: int,
  *     withSubmenu: int,
  *     links: int,
  *     found: int
  * }
- * @phpstan-type MissingShape array{key: string, kind: string, label: string, usedIn: list<string>, address: string}
+ * @phpstan-type MissingShape array{
+ *     key: string,
+ *     kind: string,
+ *     label: string,
+ *     usedIn: list<string>,
+ *     address: string,
+ *     suggested: string,
+ *     submenu: bool,
+ *     block: bool,
+ *     holders: list<array{title: string, links: list<string>}>
+ * }
  * @phpstan-type PreviewShape array{
  *     menus: list<PreviewMenuShape>,
  *     missing: list<MissingShape>,
@@ -64,6 +77,7 @@ class MenuTransfers
      * @param MenusDocument $document
      * @param SignedInAdmin $admin
      * @param AdminDates $dates
+     * @param DatedCampaignAccess $access
      */
     public function __construct(
         private readonly TransferRequest $request,
@@ -72,7 +86,8 @@ class MenuTransfers
         private readonly MenuRepositoryInterface $menus,
         private readonly MenusDocument $document,
         private readonly SignedInAdmin $admin,
-        private readonly AdminDates $dates
+        private readonly AdminDates $dates,
+        private readonly DatedCampaignAccess $access
     ) {
     }
 
@@ -98,7 +113,8 @@ class MenuTransfers
      * Tell what a file holds and which of its links this shop does not have; writes nothing: `{"file"}`
      *
      * Where and when the file was exported come as the engine passed them on: the shop's host, and the day worded for
-     * the admin; '' for each the file does not say plainly.
+     * the admin; '' for each the file does not say plainly. `undated` names the campaigns that lose the dates the file
+     * gives them, because the admin's role may not publish.
      *
      * @param array<mixed> $body
      * @return PreviewShape
@@ -109,6 +125,7 @@ class MenuTransfers
     public function preview(array $body): array
     {
         $preview = $this->import->preview($this->request->file($body));
+        $withDates = $this->access->mayGiveDates();
 
         return [
             'menus' => array_map(
@@ -116,6 +133,7 @@ class MenuTransfers
                     'name' => $menu->getName(),
                     'code' => $menu->getCode(),
                     'versions' => $menu->getVersionNames(),
+                    'undated' => $withDates ? [] : $menu->getDatedCampaigns(),
                     'bar' => $menu->getBarItems(),
                     'withSubmenu' => $menu->getBarItemsWithSubmenu(),
                     'links' => $menu->getLinks(),
@@ -130,6 +148,10 @@ class MenuTransfers
                     'label' => $link->getLabel(),
                     'usedIn' => $link->getUsedIn(),
                     'address' => $link->getAddress(),
+                    'suggested' => $link->getSuggestedChoice()->value,
+                    'submenu' => $link->takesSubmenu(),
+                    'block' => $link->takesBlock(),
+                    'holders' => $link->getHolders(),
                 ],
                 $preview->getMissingLinks()
             ),
@@ -159,7 +181,12 @@ class MenuTransfers
             $body,
             array_map(static fn (MissingLinkInterface $link): string => $link->getKey(), $preview->getMissingLinks())
         );
-        $arrived = $this->import->import($file, $choices, $this->admin->userName());
+        $arrived = $this->import->import(
+            $file,
+            $choices,
+            $this->admin->userName(),
+            $this->access->mayGiveDates()
+        );
 
         return [
             'document' => $this->document->build(),

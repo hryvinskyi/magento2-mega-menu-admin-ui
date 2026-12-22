@@ -12,6 +12,8 @@ namespace Hryvinskyi\MegaMenuAdminUi\Model\Menus;
 use Hryvinskyi\AdminUi\Api\Page\AdminRoutesInterface;
 use Hryvinskyi\Clock\Api\UtcClockInterface;
 use Hryvinskyi\MegaMenuAdminUi\Controller\Adminhtml\Editor\Index as EditorPage;
+use Hryvinskyi\MegaMenuAdminUi\Controller\Adminhtml\Suggestions\Index as SuggestionsPage;
+use Hryvinskyi\MegaMenuAdminUi\Controller\Adminhtml\Versions\Index as VersionsPage;
 use Hryvinskyi\MegaMenuAdminUi\Model\Admin\AdminResources;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\SwitchInterface;
@@ -21,6 +23,7 @@ use Hryvinskyi\MegaMenuApi\Api\MenuSeedInterface;
 use Hryvinskyi\MegaMenuApi\Api\MenuSeedsInterface;
 use Hryvinskyi\MegaMenuApi\Api\ScheduleInterface;
 use Magento\Framework\AuthorizationInterface;
+use Magento\Framework\Exception\NoSuchEntityException;
 
 /**
  * Everything the Menus page shows, as one document: the page draws from it when it opens, and every action on a
@@ -28,29 +31,23 @@ use Magento\Framework\AuthorizationInterface;
  *
  * - `menus`: one row per menu, by name (MenuRows);
  * - `headers`: each store view with the menu its header shows (StoreHeaders);
- * - `upcoming`: the next switches across menus, soonest first, at most COMING_UP, each with its menu;
+ * - `upcoming`: the next switches across menus, soonest first, each with its menu (ComingUp);
  * - `seeds`: what a new menu can start from, in the order offered, the first recommended; a seed that copies takes
  *   any menu of `menus`;
  * - `may`: whether the admin may change menus;
  * - `editor`: the keyed address of the editor a row opens, to which the page appends the menu's `id`; null when the
- *   admin's role may not open the editor;
+ *   admin's role may not open the editor; `versions` and `suggestions` are those screens' addresses, likewise;
  * - `import`: the largest file an import reads, in bytes (`maxBytes`), so the page refuses a larger one before it
  *   reads or sends it.
  *
  * The engine answers each row on its own: what is live and the draft's distance from it per menu, the switches of
- * every menu in one call that also gives each row its next switch.
+ * every menu in one call that also gives each row its next switch. A menu removed while the list is read is left
+ * out of it.
  *
  * @phpstan-import-type RowShape from MenuRows
  * @phpstan-import-type HeaderShape from StoreHeaders
- * @phpstan-import-type SwitchShape from SwitchFacts
- * @phpstan-type UpcomingShape array{
- *     menu: array{id: int, name: string},
- *     code: string,
- *     name: string,
- *     number: int|null,
- *     day: string,
- *     time: string
- * }
+ * @phpstan-import-type StoreViewShape from StoreViews
+ * @phpstan-import-type UpcomingShape from ComingUp
  * @phpstan-type SeedShape array{code: string, label: string, recommended: bool}
  * @phpstan-type DocumentShape array{
  *     menus: list<RowShape>,
@@ -59,14 +56,17 @@ use Magento\Framework\AuthorizationInterface;
  *     seeds: list<SeedShape>,
  *     may: array{change: bool},
  *     editor: string|null,
+ *     versions: string|null,
+ *     suggestions: string|null,
+ *     defaultStoreId: int,
+ *     catalogue: list<array{id: int, count: int|null, leftOut: int|null}>,
+ *     ai: bool,
+ *     create: bool,
  *     import: array{maxBytes: int}
  * }
  */
 class MenusDocument
 {
-    /** The most switches the side column lists */
-    public const COMING_UP = 10;
-
     private const INSTANT = 'Y-m-d H:i:s';
 
     /**
@@ -75,11 +75,13 @@ class MenusDocument
      * @param MenuRows $rows
      * @param StoreHeaders $headers
      * @param MenuSeedsInterface $seeds
-     * @param SwitchFacts $switches
+     * @param ComingUp $comingUp
      * @param StoreViews $storeViews
      * @param AuthorizationInterface $authorization
      * @param AdminRoutesInterface $routes The screens the module's pages open, each with the permission that opens it
      * @param UtcClockInterface $clock
+     * @param StarterCatalogue $catalogue
+     * @param MenuStarter $starter
      */
     public function __construct(
         private readonly MenuRepositoryInterface $menus,
@@ -87,11 +89,13 @@ class MenusDocument
         private readonly MenuRows $rows,
         private readonly StoreHeaders $headers,
         private readonly MenuSeedsInterface $seeds,
-        private readonly SwitchFacts $switches,
+        private readonly ComingUp $comingUp,
         private readonly StoreViews $storeViews,
         private readonly AuthorizationInterface $authorization,
         private readonly AdminRoutesInterface $routes,
-        private readonly UtcClockInterface $clock
+        private readonly UtcClockInterface $clock,
+        private readonly StarterCatalogue $catalogue,
+        private readonly MenuStarter $starter
     ) {
     }
 
@@ -99,7 +103,6 @@ class MenusDocument
      * Build the document as the engine answers now
      *
      * @return DocumentShape
-     * @throws \Magento\Framework\Exception\NoSuchEntityException When a menu was removed while it was read
      * @throws \InvalidArgumentException When the editor's route is not one the module's pages list
      */
     public function build(): array
@@ -114,32 +117,67 @@ class MenusDocument
         foreach ($menus as $menu) {
             $names[$menu->getId()] = $menu->getName();
         }
-        $next = $this->nextOfEach($switches);
+        $headers = $this->headers->of($stores, $names);
+        $rows = $this->rows($menus, $switches, $stores, $headers, $defaultStoreId, $now, $mayChange);
 
         return [
-            'menus' => array_map(
-                fn (MenuInterface $menu): array => $this->rows->row(
+            'menus' => $rows,
+            'headers' => $headers,
+            'upcoming' => $this->comingUp->of($switches, $rows, $headers),
+            'seeds' => $this->seeds(),
+            'may' => ['change' => $mayChange],
+            'editor' => $this->routes->url(EditorPage::ROUTE),
+            'versions' => $this->routes->url(VersionsPage::ROUTE),
+            'suggestions' => $this->routes->url(SuggestionsPage::ROUTE),
+            'defaultStoreId' => $defaultStoreId,
+            'catalogue' => $mayChange ? $this->catalogue->counts(array_keys($stores)) : [],
+            'ai' => $mayChange && $this->starter->canAsk(),
+            'create' => false,
+            'import' => ['maxBytes' => MenuImportInterface::MAX_BYTES],
+        ];
+    }
+
+    /**
+     * The row of each menu, by name
+     *
+     * @param list<MenuInterface> $menus
+     * @param list<SwitchInterface> $switches Soonest first
+     * @param array<int,StoreViewShape> $stores
+     * @param list<HeaderShape> $headers
+     * @param int $defaultStoreId
+     * @param string $now
+     * @param bool $mayChange
+     * @return list<RowShape>
+     */
+    private function rows(
+        array $menus,
+        array $switches,
+        array $stores,
+        array $headers,
+        int $defaultStoreId,
+        string $now,
+        bool $mayChange
+    ): array {
+        $next = $this->nextOfEach($switches);
+        $byStore = array_column($headers, null, 'id');
+        $rows = [];
+        foreach ($menus as $menu) {
+            try {
+                $rows[] = $this->rows->row(
                     $menu,
                     $stores,
+                    $byStore,
                     $defaultStoreId,
                     $now,
                     $next[$menu->getId()] ?? null,
                     $mayChange
-                ),
-                $menus
-            ),
-            'headers' => $this->headers->of($stores, $names),
-            'upcoming' => array_map(
-                fn (SwitchInterface $switch): array => [
-                    'menu' => ['id' => $switch->getMenuId(), 'name' => $names[$switch->getMenuId()] ?? ''],
-                ] + $this->switches->of($switch),
-                array_slice($switches, 0, self::COMING_UP)
-            ),
-            'seeds' => $this->seeds(),
-            'may' => ['change' => $mayChange],
-            'editor' => $this->routes->url(EditorPage::ROUTE),
-            'import' => ['maxBytes' => MenuImportInterface::MAX_BYTES],
-        ];
+                );
+            } catch (NoSuchEntityException) {
+                continue;
+            }
+        }
+
+        return $rows;
     }
 
     /**

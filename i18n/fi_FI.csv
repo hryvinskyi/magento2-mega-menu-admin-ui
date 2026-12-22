@@ -210,3 +210,6 @@
 "Developer","Kehittäjä"
 "Log Publishing and Switching","Julkaisun ja vaihdon kirjaus"
 "Writes each publish and each scheduled switch to var/log/mega_menu.log, with the cache tags it cleared.","Kirjoittaa jokaisen julkaisun ja jokaisen ajastetun vaihdon tiedostoon var/log/mega_menu.log yhdessä tyhjennettyjen välimuistitunnisteiden kanssa."
+"Checks","Tarkistukset"
+"Check Addresses Outside the Shop","Tarkista kaupan ulkopuoliset osoitteet"
+"Once a night, the server asks each address outside the shop that a menu links to whether it still answers, and the editor’s Checks show what it found. With No, no address is asked, and the Checks say the addresses are not checked.","Kerran yössä palvelin kysyy jokaiselta kaupan ulkopuoliselta osoitteelta, johon valikko linkittää, vastaako se yhä, ja editorin Tarkistukset näyttävät, mitä se löysi. Valinnalla Ei mitään osoitetta ei kysytä, ja Tarkistukset kertovat, ettei osoitteita tarkisteta."

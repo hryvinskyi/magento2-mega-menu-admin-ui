@@ -22,6 +22,9 @@ import { rowOffers, type RowOffer } from './row-offers.ts';
 
 const descriptions = editorDescriptions();
 
+/** How a copy of a titled item is called. */
+const copied = (title: string): string => `${title} (copy)`;
+
 const item = (id: string, sub: string, kids?: readonly StoredValue[]): StoredValue =>
     (kids === undefined
         ? { id, k: 'item', link: { k: 'none' }, sub }
@@ -38,16 +41,16 @@ const tree = (): Tree => treeOf(storedTree([
 
 /** Every offer of a row, in the order it is made: what it does, and the kind it adds where it adds one. */
 const offered = (from: Tree, partId: string): readonly string[] =>
-    rowOffers(from, descriptions, partId)
+    rowOffers(from, descriptions, partId, copied)
         .map((offer) => (offer.adds === null ? offer.kind : `${offer.kind} ${offer.adds.code}`));
 
 /** The offers of a row that are made and cannot be taken. */
 const unavailable = (from: Tree, partId: string): readonly string[] =>
-    rowOffers(from, descriptions, partId).filter((offer) => offer.disabled).map((offer) => offer.kind);
+    rowOffers(from, descriptions, partId, copied).filter((offer) => offer.disabled).map((offer) => offer.kind);
 
 /** What the row offers to add, where it offers anything. */
 const toAdd = (from: Tree, partId: string): readonly RowOffer[] =>
-    rowOffers(from, descriptions, partId).filter((offer) => offer.kind === 'add');
+    rowOffers(from, descriptions, partId, copied).filter((offer) => offer.kind === 'add');
 
 /** The change each offer makes of the menu; nothing for an offer that opens a pane instead. */
 const changesOf = (offers: readonly RowOffer[]): readonly (TreeEdit | null)[] =>
@@ -73,13 +76,13 @@ describe('the menu of a row, wherever that row stands', () => {
 });
 
 describe('what a row offers to add', () => {
-    it('is the one kind that stands inside its part, added as the offer is taken', () => {
+    it('is the one kind that stands inside its part, added as the offer is taken with what it starts with there', () => {
         const made = tree();
 
         assert.deepEqual(offered(made, 'pan'), ['moveUp', 'moveDown', 'duplicate', 'add col', 'delete']);
         assert.deepEqual(
             changesOf(toAdd(made, 'pan')),
-            [{ kind: 'add', insertion: { kind: 'col', parentId: 'pan', index: 3, values: {} } }],
+            [{ kind: 'add', insertion: { kind: 'col', parentId: 'pan', index: 3, values: { w: 2 } } }],
             'a panel holds columns and nothing else, so there is nothing to choose'
         );
     });
@@ -97,11 +100,43 @@ describe('what a row offers to add', () => {
         assert.deepEqual(offered(made, 'plain'), ['moveUp', 'moveDown', 'duplicate', 'delete']);
         assert.deepEqual(toAdd(made, 'plain'), []);
     });
+
+    it('is nothing for a block of links, whose links are added in its own settings', () => {
+        const made = treeOf(storedTree([
+            item('pan', 'mega', [{ id: 'col', k: 'col', w: 12, kids: [{ id: 'care', k: 'links', kids: [] }] }]),
+        ]));
+
+        assert.deepEqual(offered(made, 'care'), ['moveUp', 'moveDown', 'duplicate', 'delete']);
+    });
+
+    it('is nothing for an item that opens tabs, which all show the columns it has', () => {
+        const made = treeOf(storedTree([
+            { id: 'tabs', k: 'item', link: { k: 'none' }, sub: 'tabs', src: { k: 'cat', id: 3 }, kids: [column('shared')] },
+        ]));
+
+        assert.deepEqual(offered(made, 'tabs'), ['moveUp', 'moveDown', 'duplicate', 'delete']);
+    });
+});
+
+describe('the words of what a row offers to add', () => {
+    const phraseOf = (partId: string): string | undefined => toAdd(tree(), partId)[0]?.phrase;
+
+    it('say a column is added to a panel', () => {
+        assert.equal(phraseOf('pan'), 'editor.tree.menu.addColumn');
+    });
+
+    it('say an item is added under a dropdown', () => {
+        assert.equal(phraseOf('drop'), 'editor.tree.menu.addItem');
+    });
+
+    it('say a block is added to a column', () => {
+        assert.equal(phraseOf('colA'), 'editor.tree.menu.addBlock');
+    });
 });
 
 describe('moving a part among its neighbours', () => {
     it('is one place earlier going up and one place later going down, as the model counts places', () => {
-        const moves = rowOffers(tree(), descriptions, 'colB')
+        const moves = rowOffers(tree(), descriptions, 'colB', copied)
             .filter((offer) => offer.kind === 'moveUp' || offer.kind === 'moveDown');
 
         assert.deepEqual(changesOf(moves), [
@@ -111,8 +146,30 @@ describe('moving a part among its neighbours', () => {
     });
 });
 
+describe('copying a part', () => {
+    const copyOf = (kids: readonly StoredValue[], partId: string): TreeEdit | null | undefined => changesOf(
+        rowOffers(treeOf(storedTree(kids)), descriptions, partId, copied).filter((offer) => offer.kind === 'duplicate')
+    )[0];
+
+    it('calls the copy of an item with a title of its own a copy, so the two can be told apart', () => {
+        const titled = { id: 'a', k: 'item', t: { '*': 'Bags', de: 'Taschen' }, link: { k: 'none' }, sub: 'none' };
+
+        assert.deepEqual(copyOf([titled], 'a'), { kind: 'duplicate', partId: 'a', title: 'Bags (copy)' });
+    });
+
+    it('leaves an item named by what it leads to, and the heading of a block, as they are', () => {
+        const kids = [
+            { id: 'a', k: 'item', link: { k: 'cat', id: 7 }, sub: 'none' },
+            item('pan', 'mega', [{ id: 'col', k: 'col', w: 12, kids: [{ id: 'care', k: 'links', t: { '*': 'Care' }, kids: [] }] }]),
+        ];
+
+        assert.deepEqual(copyOf(kids, 'a'), { kind: 'duplicate', partId: 'a', title: null });
+        assert.deepEqual(copyOf(kids, 'care'), { kind: 'duplicate', partId: 'care', title: null });
+    });
+});
+
 describe('a part the menu no longer has', () => {
     it('offers nothing at all, so a menu left open over it does nothing', () => {
-        assert.deepEqual(rowOffers(tree(), descriptions, 'nope'), []);
+        assert.deepEqual(rowOffers(tree(), descriptions, 'nope', copied), []);
     });
 });

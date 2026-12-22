@@ -17,10 +17,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The "Breakpoints" row: for each theme family of the scope's store views, those store views, the family's
- * breakpoints by name and smallest width, and the breakpoint from which the menu is a bar
+ * The "Breakpoints" row: for the themes of the scope's store views that share a family and its widths, those store
+ * views, the breakpoints by name and smallest width, and where the menu is a bar, in the family's own words
  *
- * `classic` and `utility` are the two families a row may give a store view; a store view left out has none.
+ * `classic` and `utility` are the two families a row may give a store view, and `classic_own` is a theme of the first
+ * with a width of its own; a store view left out has none.
  */
 class BreakpointsLineTest extends TestCase
 {
@@ -43,7 +44,7 @@ class BreakpointsLineTest extends TestCase
                 null,
                 true,
                 [
-                    'English, Deutsch, Polski: sm 640 · lg 1024 · xl 1280; a bar from lg.',
+                    'English, Deutsch, Polski: sm 640 · lg 1024 · xl 1280; the header is a bar at lg.',
                     'Trade: xs 480 · s 640 · m 768 · l 1024; a bar from m.',
                 ],
             ],
@@ -66,7 +67,16 @@ class BreakpointsLineTest extends TestCase
                 [1 => 'utility', 2 => 'utility', 3 => 'utility', 4 => 'classic'],
                 1,
                 true,
-                ['English, Deutsch, Polski: sm 640 · lg 1024 · xl 1280; a bar from lg.'],
+                ['English, Deutsch, Polski: sm 640 · lg 1024 · xl 1280; the header is a bar at lg.'],
+            ],
+            'one family, a store view\'s theme with a width of its own' => [
+                [1 => 'classic', 2 => 'classic_own', 3 => 'classic', 4 => 'classic_own'],
+                null,
+                true,
+                [
+                    'English, Polski: xs 480 · s 640 · m 768 · l 1024; a bar from m.',
+                    'Deutsch, Trade: xs 480 · s 640 · m 900 · l 1024; a bar from m.',
+                ],
             ],
         ];
     }
@@ -85,8 +95,21 @@ class BreakpointsLineTest extends TestCase
         array $expected
     ): void {
         $known = [
-            'classic' => $this->family('classic', ['xs' => 480, 's' => 640, 'm' => 768, 'l' => 1024], 'm'),
-            'utility' => $this->family('utility', ['sm' => 640, 'lg' => 1024, 'xl' => 1280], 'lg'),
+            'classic' => $this->family(
+                'classic',
+                ['xs' => 480, 's' => 640, 'm' => 768, 'l' => 1024],
+                '%s: %s; a bar from m.'
+            ),
+            'classic_own' => $this->family(
+                'classic',
+                ['xs' => 480, 's' => 640, 'm' => 900, 'l' => 1024],
+                '%s: %s; a bar from m.'
+            ),
+            'utility' => $this->family(
+                'utility',
+                ['sm' => 640, 'lg' => 1024, 'xl' => 1280],
+                '%s: %s; the header is a bar at lg.'
+            ),
         ];
         $families = $this->createStub(ThemeFamiliesInterface::class);
         $families->method('all')->willReturn($registered ? array_values($known) : []);
@@ -104,16 +127,18 @@ class BreakpointsLineTest extends TestCase
     /**
      * @param string $code
      * @param array<string, int> $breakpoints
-     * @param string $barFrom
+     * @param string $sentence the family's sentence about its breakpoints
      * @return ThemeFamilyInterface
      */
-    private function family(string $code, array $breakpoints, string $barFrom): ThemeFamilyInterface
+    private function family(string $code, array $breakpoints, string $sentence): ThemeFamilyInterface
     {
         $family = $this->createStub(ThemeFamilyInterface::class);
         $family->method('getCode')->willReturn($code);
         $family->method('getLabel')->willReturn(ucfirst($code));
         $family->method('getBreakpoints')->willReturn($breakpoints);
-        $family->method('getBarFrom')->willReturn($barFrom);
+        $family->method('describeBreakpoints')->willReturnCallback(
+            static fn (string $storeViews, string $listed): string => sprintf($sentence, $storeViews, $listed)
+        );
 
         return $family;
     }

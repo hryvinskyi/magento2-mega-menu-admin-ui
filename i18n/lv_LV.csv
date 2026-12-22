@@ -222,3 +222,6 @@
 "Developer","Izstrādātājs"
 "Log Publishing and Switching","Reģistrēt publicēšanu un pārslēgšanu"
 "Writes each publish and each scheduled switch to var/log/mega_menu.log, with the cache tags it cleared.","Ieraksta katru publicēšanu un katru ieplānoto pārslēgšanu failā var/log/mega_menu.log kopā ar notīrītajām kešatmiņas atzīmēm."
+"Checks","Pārbaudes"
+"Check Addresses Outside the Shop","Pārbaudīt adreses ārpus veikala"
+"Once a night, the server asks each address outside the shop that a menu links to whether it still answers, and the editor’s Checks show what it found. With No, no address is asked, and the Checks say the addresses are not checked.","Reizi naktī serveris jautā katrai adresei ārpus veikala, uz kuru ved izvēlne, vai tā joprojām atbild, un redaktora Pārbaudes parāda, ko tas atrada. Ar Nē neviena adrese netiek jautāta, un Pārbaudes norāda, ka adreses netiek pārbaudītas."

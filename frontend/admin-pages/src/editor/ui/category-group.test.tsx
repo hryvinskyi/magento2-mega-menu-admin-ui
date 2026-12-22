@@ -17,7 +17,7 @@ import { editorDescriptions, storedTree, treeOf } from '../../test/editor-fixtur
 import { drawInPage } from '../../test/editor-harness.tsx';
 import type { GroupConverting, GroupEntry, GroupViewing } from '../application/ports.ts';
 import type { TreeEdit } from '../application/tree-edits.ts';
-import type { NewPart } from '../domain/category-group.ts';
+import type { NewPart } from '../domain/part-shape.ts';
 import { locate, type Part, type Tree } from '../domain/tree.ts';
 import { CategoryGroupRegion } from './CategoryGroupRegion.tsx';
 
@@ -158,27 +158,12 @@ describe('the subcategories a group will print', () => {
 });
 
 describe('turning a group into links of its own', () => {
-    it('asks first, names the store view the list comes from, and changes nothing until it is answered', async () => {
+    it('puts the links the server worked out in the place of the group in one press', async () => {
         const drawn = draw();
         await waitFor(() => assert.ok(screen.getByText('Totes')));
 
         await act(async () => void fireEvent.click(
             screen.getByRole('button', { name: worded('editor.group.convert.open') })
-        ));
-
-        assert.ok(screen.getByText(worded('editor.group.convert.question', 2, STORE)));
-        assert.deepEqual(drawn.edits, []);
-    });
-
-    it('puts the links the server worked out in the place of the group once it is confirmed', async () => {
-        const drawn = draw();
-        await waitFor(() => assert.ok(screen.getByText('Totes')));
-        await act(async () => void fireEvent.click(
-            screen.getByRole('button', { name: worded('editor.group.convert.open') })
-        ));
-
-        await act(async () => void fireEvent.click(
-            screen.getByRole('button', { name: worded('editor.group.convert.confirm') })
         ));
 
         assert.deepEqual(drawn.edits, [{ kind: 'replace', partId: GROUP, part: links }]);

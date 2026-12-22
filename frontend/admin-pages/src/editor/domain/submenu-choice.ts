@@ -12,9 +12,7 @@
  * places a shape opens from and the fields it requires are its own description's.
  */
 import { opensIn, placeUnder } from './containment.ts';
-import { isComplete } from './field-values.ts';
 import {
-    fieldOf,
     submenuShape,
     type Descriptions,
     type FieldChoice,
@@ -22,8 +20,10 @@ import {
     type KindDescription,
     type Place,
 } from './kind-descriptions.ts';
-import { textOf, type StoredObject } from './stored-values.ts';
+import type { StoredObject } from './stored-values.ts';
 import { locate, type Part } from './tree.ts';
+
+export { heldShape } from '../../shared/domain/submenu.ts';
 
 /** Where an item stands: the place of what holds it, and how many parts stand above it. */
 export interface Standing {
@@ -40,13 +40,6 @@ export function standingOf(descriptions: Descriptions, parts: readonly Part[], p
     const under = placeUnder(descriptions, parts, located.parentId);
 
     return under.ok ? { place: under.place, depth: under.depth } : null;
-}
-
-/** The shape of submenu an item holds: its own field, else what a new item of its kind starts with; null when neither says. */
-export function heldShape(kind: KindDescription, values: StoredObject): string | null {
-    const field = kind.submenuField;
-
-    return field === null ? null : textOf(values, field) ?? textOf(kind.startingValues, field);
 }
 
 /**
@@ -68,25 +61,6 @@ export function offeredShapes(
 
         return shape !== null && opensIn(shape, standing.place, standing.depth);
     });
-}
-
-/** The fields a shape of submenu needs that the item does not hold whole yet. */
-export function missingFields(
-    descriptions: Descriptions,
-    kind: KindDescription,
-    values: StoredObject,
-    shape: string
-): readonly FieldDescription[] {
-    const needed = submenuShape(descriptions, shape)?.requiredFields ?? [];
-    const missing: FieldDescription[] = [];
-    for (const name of needed) {
-        const field = fieldOf(kind, name);
-        if (field !== null && !isComplete(descriptions, { ...field, required: true }, values[name])) {
-            missing.push(field);
-        }
-    }
-
-    return missing;
 }
 
 /**

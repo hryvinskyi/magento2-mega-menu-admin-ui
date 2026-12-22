@@ -14,9 +14,9 @@
  *   for the one before.
  * - The import goes through the page's one write gate, so a second press while it is on its way sends nothing, and
  *   nothing is repeated on its own. It sends every link this shop does not have with its choice, the untouched ones
- *   left out. Its answer puts the server's fresh menus in the list whatever else happened meanwhile; it closes the
- *   drawer and says what arrived only while that drawer is still open. A refusal or a failure keeps the drawer, the
- *   file and the choices, and says why.
+ *   the way the server suggested. Its answer puts the server's fresh menus in the list, closes the drawer if it is still
+ *   open, and says what arrived. A refusal or a failure keeps the drawer, the file and the choices, and says why; with
+ *   the drawer closed meanwhile, it is told above the list.
  * - An export goes through a gate of its own: a second press while one downloads saves nothing twice.
  */
 import { settle, type LatestRequest, type RequestFailure } from '@hryvinskyi/admin-ui';

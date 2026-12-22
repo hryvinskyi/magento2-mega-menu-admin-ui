@@ -24,14 +24,25 @@
  * It also holds where each row is, which is how focus is put back on a part that was carried and how the chosen
  * part is brought into view wherever it was chosen from.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { tabAfterKey, type MenuAction, type Translator } from '@hryvinskyi/admin-ui';
 import type { TreeEdit } from '../application/tree-edits.ts';
 import type { Descriptions } from '../domain/kind-descriptions.ts';
 import { locate, type Tree } from '../domain/tree.ts';
+import { useLinked } from './linked-naming.ts';
 import { rowOffers, type OfferDoers } from './row-offers.ts';
 import { carriedBy, IDLE, type Gesture } from './tree-gesture.ts';
-import { allowedSlots, layoutTree, partName, slotKey, type DropSlot, type TreeEntry } from './tree-layout.ts';
+import {
+    allowedSlots,
+    collapsedOnEntry,
+    layoutTree,
+    partName,
+    rowStandingFor,
+    slotKey,
+    type DropSlot,
+    type GroupLines,
+    type TreeEntry,
+} from './tree-layout.ts';
 import { PLACE_PHRASES } from './refusal-sentences.ts';
 
 /** What the tree's parts do when a person reaches them. */
@@ -54,11 +65,20 @@ export interface TreeActions {
     drop(event: DragEvent, slot: DropSlot): void;
 }
 
+/** Kept by the column while another pane occupies the tree's place. */
+export interface TreeMemory {
+    opened: string | null;
+    collapsed: ReadonlySet<string> | null;
+}
+
 export interface TreeGestureDeps {
+    readonly memory?: TreeMemory | undefined;
     readonly tree: Tree;
     readonly descriptions: Descriptions;
     readonly selected: string | null;
     readonly words: Translator;
+    /** What a group of subcategories is followed by; null while the catalogue is not known. */
+    readonly groupLines: GroupLines | null;
     readonly onSelect: (partId: string | null) => void;
     /** Changes the menu; null when the admin may not change it. */
     readonly onEdit: ((edit: TreeEdit) => void) | null;
@@ -83,23 +103,38 @@ export interface TreeGesture {
 const DRAWN_AFTER_MS = 0;
 
 export function useTreeGesture(deps: TreeGestureDeps): TreeGesture {
-    const { tree, descriptions, selected, words, onSelect, onEdit, onAddInto } = deps;
+    const { tree, descriptions, selected, groupLines, words, onSelect, onEdit, onAddInto } = deps;
+    const linked = useLinked();
     const [gesture, setGesture] = useState<Gesture>(IDLE);
     const [focused, setFocused] = useState<string | null>(null);
     const [said, setSaid] = useState('');
-    const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set<string>());
+    const { memory } = deps;
+    const [collapsed, setCollapsed] = useState(() =>
+        collapsedOnEntry(tree, descriptions, selected ?? memory?.opened ?? null, memory?.collapsed)
+    );
+    useLayoutEffect(() => {
+        if (memory) {
+            memory.collapsed = collapsed;
+        }
+    }, [memory, collapsed]);
     const elements = useRef(new Map<string, HTMLElement>());
     const refocus = useRef<string | null>(null);
     const drawing = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const entries = useMemo(
-        () => layoutTree(tree, descriptions, carriedBy(gesture), collapsed),
-        [tree, descriptions, gesture, collapsed]
+        () => layoutTree(tree, descriptions, carriedBy(gesture), collapsed, groupLines),
+        [tree, descriptions, gesture, collapsed, groupLines]
     );
     const rowIds = useMemo(
         () => entries.flatMap((entry) => (entry.type === 'row' ? [entry.part.id] : [])),
         [entries]
     );
+    // The pane that was open may have shown a part the tree draws no row for, as a link of a block is.
+    useLayoutEffect(() => {
+        if (memory && memory.opened !== null) {
+            memory.opened = rowStandingFor(tree.parts, rowIds, memory.opened);
+        }
+    }, [memory, tree, rowIds]);
     const candidates: readonly (string | null | undefined)[] = [focused, selected, rowIds[0]];
     const tabStop = candidates.find((id): id is string => id !== null && id !== undefined && rowIds.includes(id)) ?? null;
 
@@ -123,7 +158,7 @@ export function useTreeGesture(deps: TreeGestureDeps): TreeGesture {
     const nameOf = (partId: string): string => {
         const located = locate(tree.parts, partId);
 
-        return located === null ? partId : partName(descriptions, located.part);
+        return located === null ? partId : partName(descriptions, located.part, linked);
     };
     const whereIs = (parentId: string | null): string =>
         (parentId === null ? words.t(PLACE_PHRASES.top) : nameOf(parentId));
@@ -237,9 +272,9 @@ export function useTreeGesture(deps: TreeGestureDeps): TreeGesture {
         }
         const doers: OfferDoers<void> = { edit, addInto };
 
-        return rowOffers(tree, descriptions, partId).map((made) => ({
+        return rowOffers(tree, descriptions, partId, (title) => words.t('editor.tree.copyTitle', title)).map((made) => ({
             key: made.adds === null ? made.kind : `${made.kind}:${made.adds.code}`,
-            label: made.adds === null ? words.t(made.phrase) : words.t(made.phrase, made.adds.label),
+            label: words.t(made.phrase),
             icon: made.glyph,
             tone: made.destroys ? 'danger' : 'neutral',
             disabled: made.disabled,

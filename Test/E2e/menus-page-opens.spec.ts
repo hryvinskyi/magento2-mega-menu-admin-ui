@@ -5,7 +5,7 @@ import { SENTENCES } from './sentences';
 onTheMenusShop();
 
 test(
-    'Content › Elements › Mega Menu opens the Menus page under the tabs Menus and Settings, which says there is no menu yet',
+    'the Menus tab opens the list and offers a catalogue starter when the shop has no menu',
     { tag: ADMIN_TAG },
     async ({ menusPage, shop }) => {
         expect(await shop.identifiers(), 'the shop holds no menu of its own, which is what the empty page shows').toEqual([]);

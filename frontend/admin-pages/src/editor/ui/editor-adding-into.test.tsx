@@ -14,10 +14,12 @@
  */
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { cleanup, fireEvent, screen, within } from '@testing-library/preact';
+import { cleanup, fireEvent, screen } from '@testing-library/preact';
 import { editorData, editorWording } from '../../test/editor-document-fixtures.ts';
 import { treeOf } from '../../test/editor-fixtures.ts';
 import { drawEditor, type DrawnEditor } from '../../test/editor-harness.tsx';
+import { SEARCH_AFTER_MS } from '../application/adding.ts';
+import type { FoundThing } from '../application/ports.ts';
 
 afterEach(cleanup);
 
@@ -53,31 +55,48 @@ describe('the part a row’s menu adds inside', () => {
         const editor = await openOnDropdown();
 
         fireEvent.click(menuOf('Bags'));
-        fireEvent.click(screen.getByRole('menuitem', { name: /editor\.tree\.menu\.addInto/ }));
+        fireEvent.click(screen.getByRole('menuitem', { name: /editor\.tree\.menu\.addItem/ }));
 
         assert.ok(
             screen.getByRole('heading', { name: worded('editor.add.under', 'Bags') }),
             'the pane says which part of the menu it is adding into'
         );
 
-        const form = screen.getByRole('group', { name: worded('editor.add.own.title') });
-        fireEvent.input(within(form).getByLabelText('Title'), { target: { value: 'Boots' } });
-        fireEvent.change(within(form).getByLabelText('Links to'), { target: { value: 'none' } });
-        fireEvent.click(within(form).getByRole('button', { name: worded('editor.add.own.add') }));
-        fireEvent.click(screen.getByRole('button', { name: worded('editor.pane.back') }));
+        fireEvent.click(screen.getByRole('button', { name: new RegExp(worded('editor.add.row.address')) }));
+
+        assert.equal(screen.queryByRole('tree'), null, 'one press opens the settings of what was added, not the tree');
+        assert.ok(
+            screen.getByRole('heading', { name: worded('editor.add.row.address.start') }),
+            'the settings that open are the new part’s own'
+        );
+        fireEvent.click(screen.getByRole('button', { name: worded('editor.tabs.backToItems') }));
 
         assert.equal(
-            screen.getByRole('treeitem', { name: /Boots/ }).getAttribute('aria-level'),
+            screen.getByRole('treeitem', { name: new RegExp(worded('editor.add.row.address.start')) }).getAttribute('aria-level'),
             '2',
             'what was added stands inside the item the menu was opened on, one level in from the bar'
         );
         assert.equal(screen.getAllByRole('treeitem').length, 3, 'and the bar holds the one item it held');
-        assert.equal(
-            document.activeElement?.getAttribute('data-part-id'),
-            'i_bags',
-            'the way back leaves the keyboard on the row the pane was opened from'
-        );
         assert.deepEqual([...editor.missing], [], 'every phrase the pane asked for is one the page ships');
+        assert.deepEqual(editor.errors, []);
+    });
+});
+
+describe('a thing added from what the search found', () => {
+    it('is called in the tree by the name the search found, as the shop shows an item left untitled', async () => {
+        const handbags: FoundThing = { kind: 'cat', label: 'A category', reference: { k: 'cat', id: 12 }, name: 'Handbags', path: '' };
+        const editor = drawEditor(editorData(), {
+            searching: { find: () => Promise.resolve({ things: [handbags], more: false }) },
+        });
+        await editor.read(treeOf(dropdown()));
+
+        fireEvent.click(screen.getByRole('button', { name: worded('editor.add.open') }));
+        fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'hand' } });
+        editor.time.advance(SEARCH_AFTER_MS);
+        fireEvent.click(await screen.findByRole('button', { name: /Handbags/ }));
+        fireEvent.click(screen.getByRole('button', { name: worded('editor.tabs.backToItems') }));
+
+        assert.ok(screen.getByRole('treeitem', { name: /Handbags/ }));
         assert.deepEqual(editor.errors, []);
     });
 });

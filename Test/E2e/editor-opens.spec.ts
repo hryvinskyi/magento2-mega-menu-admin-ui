@@ -15,7 +15,7 @@ test(
         const editor = await EditorPage.openFromRow(menusPage, 'Admin flow editor');
 
         expect(menusPage.page.url(), 'the editor is the menu’s own').toContain(`id=${String(menu.id)}`);
-        await expect(editor.page.getByText('3 items in the bar')).toBeVisible();
+        await expect(editor.column.getByText('3 in the bar. 0 take their name from the catalogue.')).toBeVisible();
         expect(await editor.barNames(), 'the bar of the draft is in the tree, in its order').toEqual(['Alpha', 'Beta', 'Gamma']);
 
         await editor.previewReady();

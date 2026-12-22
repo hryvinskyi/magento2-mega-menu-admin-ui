@@ -8,23 +8,26 @@
  * The Menus card: its head with how many menus there are and how many are live, and under it one of three things —
  * grey rows while the list loads, the failure with Try again (unless trying again cannot help: the session ended or
  * the role forbids the reading, which the kit words), or the list: a row per menu, or "No menu yet" when the shop
- * has none, with two ways to start for an admin who may change menus — both open the drawer "New menu", from the seed
- * recommended. Each state has its own drawing in an exhaustive map.
+ * has none, with two ways to start for an admin who may change menus. The catalogue shortcut opens the first
+ * menu in the editor. Other ways to start open the creation drawer.
  */
 import type { JSX } from 'preact';
 import { Button, canRetry, CardFrame, CardState, failureText, useKit, usePage, type Translator } from '@hryvinskyi/admin-ui';
 import type { MenusScreen } from '../application/menus-screen.ts';
 import type { MenusPageState, MenusStatus } from '../application/menus-state.ts';
+import type { LaterFindings } from '../application/ports.ts';
 import type { MenusPageActions } from './use-menus-page.ts';
-import { editorAddress } from '../domain/editor-address.ts';
-import { countsOf } from '../domain/model.ts';
+import { editorAddress, menuAddress } from '../domain/editor-address.ts';
+import { countsOf, withMoreFound } from '../domain/model.ts';
 import { MenuRow } from './MenuRow.tsx';
 
-/** The widths of the grey rows' name, line and facts, as the design draws two of them. */
+/** The widths of the grey rows' name, line and facts, one set for each row. */
 const SKELETON = [['30%', '62%', '48%'], ['26%', '54%', '40%']] as const;
 
 export interface MenusCardProps {
     readonly screen: MenusScreen;
+    /** What needs a look besides what the menus were read with. */
+    readonly later: LaterFindings;
     /** Whether the admin may change menus: the ways to start and each row's menu are offered. */
     readonly canChange: boolean;
     readonly actions: MenusPageActions;
@@ -49,7 +52,7 @@ function subtitles(words: Translator): Views<string> {
     };
 }
 
-export function MenusCard({ screen, canChange, actions, onStart }: MenusCardProps): JSX.Element {
+export function MenusCard({ screen, later, canChange, actions, onStart }: MenusCardProps): JSX.Element {
     const state = screen.page;
     const { translator } = usePage();
     const kit = useKit().translator;
@@ -84,7 +87,9 @@ export function MenusCard({ screen, canChange, actions, onStart }: MenusCardProp
                 <CardState kind="empty" icon="menu_open" title={t('menus.empty.title')} text={t('menus.empty.text')} />
                 {canChange ? (
                     <div class="hui-actions mega-menu-menus__starts">
-                        <Button variant="primary" iconEnd="arrow_forward" onClick={onStart}>{t('menus.empty.catalogue')}</Button>
+                        <Button variant="primary" iconEnd="arrow_forward" busy={screen.sending} onClick={actions.startCatalogue}>
+                            {t('menus.empty.catalogue')}
+                        </Button>
                         <Button variant="secondary" onClick={onStart}>{t('menus.empty.other')}</Button>
                     </div>
                 ) : null}
@@ -94,11 +99,15 @@ export function MenusCard({ screen, canChange, actions, onStart }: MenusCardProp
                 {data.menus.map((row) => (
                     <MenuRow
                         key={row.id}
-                        row={row}
+                        row={withMoreFound(row, later.get(row.id)?.count ?? 0)}
+                        estimated={later.get(row.id)?.estimated ?? false}
                         headers={data.headers}
                         focus={screen.row !== null && screen.row.id === row.id ? screen.row : null}
                         canChange={canChange}
                         editor={editorAddress(data, row.id)}
+                        versions={menuAddress(data.versions, row.id)}
+                        suggestions={menuAddress(data.suggestions, row.id)}
+                        ai={data.ai}
                         sending={screen.sending}
                         actions={actions}
                     />

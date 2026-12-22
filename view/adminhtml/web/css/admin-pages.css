@@ -11,6 +11,56 @@
  */
 
 /* ------------------------------------------------------------------------------------------------------------
+ * What these pages draw a step apart from the kit
+ * ------------------------------------------------------------------------------------------------------------ */
+
+.mega-menu-page .hui-drawer__title {
+    font-size: 19px;
+}
+
+.mega-menu-page .hui-panel__body {
+    gap: 12px;
+}
+
+/* ------------------------------------------------------------------------------------------------------------
+ * The menu on a page of the shop, drawn to fit a card
+ * ------------------------------------------------------------------------------------------------------------ */
+
+.mega-menu-frame {
+    position: relative;
+    box-sizing: border-box;
+    overflow: hidden;
+    border-top: 1px solid var(--hui-line);
+    background: var(--hui-subtle);
+}
+
+.mega-menu-frame iframe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    max-width: none;
+    border: 0;
+    transform-origin: top left;
+}
+
+.mega-menu-frame > [role] {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: var(--hui-subtle);
+    color: var(--hui-muted);
+}
+
+/* Under a name of its own rather than in a card, with its line around the whole of the drawing. */
+.hui-field > .mega-menu-frame {
+    border: 1px solid var(--hui-line);
+    border-radius: var(--hui-radius-box);
+}
+
+/* ------------------------------------------------------------------------------------------------------------
  * Menus: the card of menus and its rows
  * ------------------------------------------------------------------------------------------------------------ */
 
@@ -20,19 +70,35 @@
     list-style: none;
 }
 
+/* What the row says, which opens the editor, and beside it the row's actions. */
 .mega-menu-menus__row {
-    display: grid;
-    grid-template-columns: 36px minmax(0, 1fr);
-    gap: 8px 14px;
-    align-items: start;
-    padding: 16px 22px;
+    display: flex;
+    align-items: stretch;
     background: var(--hui-surface);
     border-top: 1px solid var(--hui-line-faint);
 }
 
-.mega-menu-menus__item:last-child .mega-menu-menus__row {
+.mega-menu-menus__item:last-child > :last-child {
     border-bottom-left-radius: var(--hui-radius-card);
     border-bottom-right-radius: var(--hui-radius-card);
+}
+
+/* The name's link covers all of it, and a control inside it lies over the link. */
+.mega-menu-menus__lead {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    flex: 1;
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 8px 14px;
+    align-items: start;
+    min-width: 0;
+    padding: 16px 8px 16px 22px;
+    border-bottom-left-radius: inherit;
+}
+
+.mega-menu-menus__lead[data-openable='true']:hover {
+    background: var(--hui-accent-bg);
 }
 
 .mega-menu-menus__tile {
@@ -231,14 +297,12 @@
  * ------------------------------------------------------------------------------------------------------------ */
 
 /* A row's menu at its end; the row marked while something happens in it. */
-.mega-menu-menus__row {
-    grid-template-columns: 36px minmax(0, 1fr) auto;
-}
-
 .mega-menu-menus__actions {
     display: flex;
+    flex: none;
+    gap: 8px;
     align-items: center;
-    align-self: center;
+    padding: 0 10px 0 8px;
 }
 
 .mega-menu-menus__item[data-active='true'] .mega-menu-menus__row,
@@ -246,19 +310,45 @@
     background: var(--hui-accent-bg);
 }
 
-/* A row that opens its menu in the editor: the whole row is pressable, its name is the link. */
-.mega-menu-menus__row[data-openable='true'] {
-    cursor: pointer;
-}
-
-.mega-menu-menus__link {
+/* The name of a menu that opens in the editor: a link over everything the row says. */
+.mega-menu-menus__link,
+.mega-menu-menus__link:hover {
     color: var(--hui-ink);
     text-decoration: none;
 }
 
-.mega-menu-menus__row[data-openable='true']:hover .mega-menu-menus__link,
-.mega-menu-menus__link:focus-visible {
-    text-decoration: underline;
+.mega-menu-menus__link::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+}
+
+/* The keyboard's place is drawn around all the link covers, not around the name alone. */
+.mega-menu-menus__lead .mega-menu-menus__link:focus-visible {
+    outline: none;
+    box-shadow: none;
+}
+
+.mega-menu-menus__link:focus-visible::after {
+    outline: 2px solid var(--hui-focus);
+    outline-offset: -2px;
+}
+
+/* A first draft that waits, or that failed: a sentence and what to do about it. */
+.mega-menu-menus__proposal {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+    align-items: baseline;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--hui-ink-soft);
+}
+
+.mega-menu-menus__proposal .hui-button {
+    position: relative;
+    z-index: 1;
+    font-size: 13px;
 }
 
 /* Renaming and the question before a delete, under the row's words. */
@@ -505,6 +595,21 @@
  * The editor: the two columns of one menu's screen
  * ------------------------------------------------------------------------------------------------------------ */
 
+body.hryvinskyi_mega_menu-editor-index {
+    min-width: 0;
+}
+
+/* The editor needs the width more than a list does: it stands closer to the page's edges than the other pages. */
+.hryvinskyi_mega_menu-editor-index .hui-page__main {
+    padding: 22px 28px 36px;
+}
+
+@container hui-page (max-width: 900px) {
+    .hryvinskyi_mega_menu-editor-index .hui-page__main {
+        padding: 20px 24px 32px;
+    }
+}
+
 /*
  * The menu's column and the preview stand side by side: the column is as wide as the menu's rows and the fields of
  * one part need, and the preview takes everything else. On a narrow page they stand under each other, the preview
@@ -531,20 +636,98 @@
     align-content: start;
 }
 
+.mega-menu-editor__right {
+    display: grid;
+    gap: 20px;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.mega-menu-checks .hui-panel__head {
+    border-bottom: 0;
+}
+
+.mega-menu-checks__count {
+    margin-left: auto;
+    padding: 0 7px;
+    font-size: 12px;
+    line-height: 18px;
+    font-weight: 700;
+    border-radius: 9px;
+    color: var(--hui-warn-ink);
+    background: var(--hui-warn-bg);
+}
+
+.mega-menu-checks__count[data-tone="error"] {
+    color: var(--hui-error-ink);
+    background: var(--hui-error-bg);
+}
+
+.mega-menu-checks__rows {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-top: 1px solid var(--hui-line-faint);
+}
+
+@container hui-page (max-width: 900px) {
+    .mega-menu-checks__rows {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.mega-menu-checks [data-mm-check] {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    gap: 4px 10px;
+    padding: 12px 18px 14px;
+    border-bottom: 1px solid var(--hui-line-faint);
+    border-right: 1px solid var(--hui-line-faint);
+}
+
+.mega-menu-checks [data-mm-check] > div {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.mega-menu-checks [data-mm-check] strong {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.mega-menu-checks [data-tone="error"] > svg { color: var(--hui-error); }
+.mega-menu-checks [data-tone="warn"] > svg { color: var(--hui-warn); }
+.mega-menu-checks [data-tone="ok"] > svg { color: var(--hui-ok); }
+
+.mega-menu-checks [data-mm-check] strong + span,
+.mega-menu-checks__foot {
+    color: var(--hui-muted);
+    font-size: 12.5px;
+    line-height: 1.45;
+    text-wrap: pretty;
+}
+
+.mega-menu-checks .hui-button {
+    margin-top: 4px;
+    font-size: 13px;
+    white-space: normal;
+    text-align: left;
+}
+
+.mega-menu-checks__foot {
+    padding: 10px 18px 14px;
+    font-size: 12px;
+}
+
 .mega-menu-editor__preview {
-    padding: 16px 18px;
+    min-width: 0;
     background: var(--hui-surface);
     border: 1px solid var(--hui-line);
     border-radius: var(--hui-radius-card);
-}
-
-.mega-menu-editor__region-title {
-    margin: 0 0 10px;
-    font-size: 13px;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
-    color: var(--hui-muted);
 }
 
 /* A region with nothing in it yet: why, in the page's own words. */
@@ -568,54 +751,197 @@
     padding: 12px 20px 14px;
 }
 
-/* The sentence under the rows that says how a part is carried with the keyboard. */
+/* The button that adds an item starts with its glyph, which needs less room before it than a word does. */
+.mega-menu-editor__column .hui-card__aside > .hui-button--secondary {
+    padding-left: 10px;
+}
+
+/* The sentence under the rows that says how a part is carried. */
 .mega-menu-editor__tree-foot {
+    padding: 11px 20px 13px;
+    font-size: 12.5px;
+    line-height: 1.45;
     border-top: 1px solid var(--hui-line-faint);
 }
 
 /*
- * The box the frame stands in: as wide as the column, as tall as the scaled frame (its height is set by the island),
- * and clipping what the unscaled layout box of the frame would leave beyond it.
+ * The box the frames stand in: as wide as the column and as tall as the island sets it, whatever the frames inside
+ * hold, clipping what the unscaled layout box of a frame would leave beyond it.
  */
 .mega-menu-editor__stage {
+    position: relative;
     box-sizing: content-box;
     min-width: 0;
     overflow: hidden;
-    background: var(--hui-surface);
-    border: 1px solid var(--hui-line-faint);
-    border-radius: var(--hui-radius-box);
+    background: #f3eee6;
+    border-top: 1px solid var(--hui-line);
 }
 
-/* The storefront drawing the saved draft, framed: laid out at a desktop width and scaled from its top left corner. */
+.mega-menu-editor__stage[data-phone] {
+    background: var(--hui-canvas);
+}
+
+.mega-menu-editor__stage[data-phone] .mega-menu-editor__frame {
+    top: 27px;
+    border-radius: 30px;
+    box-shadow: 0 0 0 9px #1c1a18, 0 14px 30px rgb(0 0 0 / 20%);
+}
+
+/*
+ * The storefront drawing the draft, framed: laid out at a screen's width and scaled from its top left corner.
+ * The frames stand over one another; the one swapped in fades in over the one it replaces.
+ */
 .mega-menu-editor__frame {
+    position: absolute;
+    top: 0;
     display: block;
     max-width: none;
     border: 0;
     transform-origin: top left;
     background: var(--hui-surface);
+    transition: opacity 200ms ease-out;
 }
 
-/* The box and the frame are taken out of sight, not out of the page, when the storefront would not show it here. */
-.mega-menu-editor__stage[hidden],
-.mega-menu-editor__frame[hidden] {
+/* The page that was on the stage, under the one that replaced it while that fades in. */
+.mega-menu-editor__frame--leaving {
+    z-index: 1;
+}
+
+.mega-menu-editor__frame--shown {
+    z-index: 2;
+    opacity: 1;
+}
+
+/* The page loading out of sight: drawn at full size so it lays itself out, but invisible and out of the pointer's reach. */
+.mega-menu-editor__frame--next {
+    z-index: 3;
+    opacity: 0;
+    pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mega-menu-editor__frame {
+        transition: none;
+    }
+}
+
+/* That a new drawing is on its way, in the stage's top right corner; nothing at all while it is empty. */
+.mega-menu-editor__updating {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 4;
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--hui-ink-soft);
+}
+
+.mega-menu-editor__updating:not(:empty) {
+    padding: 4px 10px;
+    background: var(--hui-surface);
+    border: 1px solid var(--hui-line);
+    border-radius: var(--hui-radius-box);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+}
+
+/* The box is taken out of sight, not out of the page, when the storefront would not show it here. */
+.mega-menu-editor__stage[hidden] {
     display: none;
 }
 
-/* How the preview stands beside the screen, and why a page cannot be shown, above the frame. */
-.mega-menu-editor__preview-notes {
+.mega-menu-editor__preview-notes:not(:empty) {
     display: grid;
     gap: 8px;
-    margin-bottom: 10px;
+    margin: 0 16px 10px;
 }
 
 /* What the screen says about the saving, above the regions. */
 .mega-menu-editor__strips {
     display: grid;
     gap: 8px;
-    margin-bottom: 16px;
 }
 
-/* The drawer that asks before the menu is made live: what publishing does, then what it changes. */
+.mega-menu-schedule .hui-drawer {
+    --hui-drawer-width: 500px;
+    --hui-drawer-width-narrow: 500px;
+}
+
+.mega-menu-schedule .hui-drawer__body {
+    padding: 18px 24px 22px;
+}
+
+.mega-menu-schedule__dates {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 110px;
+    gap: 10px;
+    align-items: end;
+}
+
+.mega-menu-schedule__dates .hui-field {
+    min-width: 0;
+    margin: 0;
+}
+
+.mega-menu-schedule .hui-radios {
+    gap: 6px;
+}
+
+.mega-menu-schedule .hui-radio {
+    padding: 9px 12px;
+}
+
+.mega-menu-schedule .hui-notice {
+    align-items: flex-start;
+}
+
+.mega-menu-editor__publish > .hui-field__help {
+    margin-top: -10px;
+}
+
+.mega-menu-diff {
+    overflow: hidden;
+    border: 1px solid var(--hui-line);
+    border-radius: var(--hui-radius-box);
+}
+
+.mega-menu-diff__row {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    gap: 2px 10px;
+    padding: 9px 12px 10px;
+    font-size: 14px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.mega-menu-diff__row + .mega-menu-diff__row {
+    border-top: 1px solid var(--hui-line-faint);
+}
+
+.mega-menu-diff__row strong {
+    font-weight: 600;
+}
+
+.mega-menu-diff__row small {
+    display: block;
+    margin-top: 1px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--hui-muted);
+}
+
+.mega-menu-diff__row[data-kind="added"] .hui-icon { color: var(--hui-ok); }
+.mega-menu-diff__row[data-kind="removed"] .hui-icon { color: var(--hui-error); }
+.mega-menu-diff__row[data-kind="moved"] .hui-icon { color: var(--hui-ink-soft); }
+.mega-menu-diff__row[data-kind="changed"] .hui-icon { color: var(--hui-accent); }
+
+.mega-menu-diff__empty {
+    padding: 12px;
+    font-size: 13px;
+    color: var(--hui-muted);
+}
+
 .mega-menu-editor__publish {
     display: flex;
     flex-direction: column;
@@ -646,10 +972,271 @@
     list-style: none;
 }
 
-.mega-menu-editor__loading {
+/*
+ * The row under the editor's header: the version and the store view, each named by a label with its glyph, and the
+ * line about what is live taking the room between them, so the store view stands at the row's end.
+ */
+.mega-menu-version__label {
+    display: flex;
+    gap: 6px;
+    align-items: center;
     margin: 0;
-    font-size: 14px;
+    font-weight: 600;
+    color: var(--hui-ink-soft);
+}
+
+/* The store view's label stays beside its list where the row wraps. */
+.mega-menu-version__store {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.mega-menu-version__line {
+    flex: 1;
+    min-width: 220px;
+    line-height: 1.45;
     color: var(--hui-muted);
+}
+
+/* The tabs of the menu's column, at its top and aligned left; the open tab's pane under them. */
+.mega-menu-editor__tabs {
+    display: flex;
+    min-width: 0;
+}
+
+.mega-menu-editor__tabs .hui-segmented__option {
+    padding: 6px 14px;
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.mega-menu-editor__tabs .hui-segmented__option .hui-icon {
+    width: 18px;
+    height: 18px;
+}
+
+.mega-menu-editor__column > .mega-menu-editor__pane {
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+}
+
+.mega-menu-preview-tools,
+.mega-menu-preview-screens,
+.mega-menu-preview-choices {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.mega-menu-preview-tools,
+.mega-menu-preview-screens {
+    padding: 10px 12px 10px 16px;
+}
+
+.mega-menu-preview-screens {
+    padding-top: 0;
+    row-gap: 6px;
+}
+
+.mega-menu-preview-choices {
+    gap: 0;
+    padding: 2px;
+    border-radius: var(--hui-radius-box);
+    background: var(--hui-neutral);
+}
+
+.mega-menu-preview-tools .mega-menu-preview-choices {
+    margin-left: auto;
+}
+
+.mega-menu-preview-choices button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    font: 600 13px/1 var(--hui-font);
+    color: var(--hui-muted);
+    cursor: pointer;
+}
+
+.mega-menu-preview-choices button:hover {
+    color: var(--hui-ink);
+}
+
+.mega-menu-preview-choices button[aria-pressed="true"] {
+    background: var(--hui-surface);
+    color: var(--hui-ink);
+    box-shadow: var(--hui-shadow-segment);
+}
+
+.mega-menu-preview-choices small {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--hui-ink-soft);
+}
+
+.mega-menu-preview-screens__note {
+    flex: 1 1 160px;
+    font-size: 12.5px;
+    line-height: 1.4;
+    text-wrap: pretty;
+    color: var(--hui-muted);
+}
+
+.mega-menu-view-as {
+    display: contents;
+}
+
+.mega-menu-view-as__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 78px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--hui-ink);
+}
+
+.mega-menu-view-as__label .hui-icon {
+    color: var(--hui-muted);
+}
+
+/*
+ * The two lists give way first: each is 158 px where the row has room for it and narrower before anything of the row
+ * goes to a second line.
+ */
+.mega-menu-view-as .hui-select {
+    flex: 1 1 92px;
+    width: auto;
+    min-width: 0;
+    max-width: 158px;
+}
+
+.mega-menu-view-as .hui-button--link {
+    font-size: 13px;
+}
+
+.mega-menu-view-as .hui-select__control {
+    width: 100%;
+    height: 28px;
+    padding: 0 28px 0 9px;
+    font-size: 13px;
+}
+
+.mega-menu-view-as .hui-select__chevron {
+    top: 5px;
+    right: 7px;
+    width: 18px;
+    height: 18px;
+}
+
+.mega-menu-view-as .mega-menu-view-as__day {
+    width: 132px;
+    height: 28px;
+    padding: 0 8px;
+    font-size: 13px;
+}
+
+/* Under the stage: what a click in the preview does, and on the right how wide the storefront is drawn and at what scale. */
+.mega-menu-editor__stage-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 16px;
+    padding: 9px 18px 10px;
+    border-top: 1px solid var(--hui-line-faint);
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--hui-muted);
+}
+
+.mega-menu-editor__stage-note {
+    flex: 1;
+    min-width: 220px;
+    margin: 0;
+    text-wrap: pretty;
+}
+
+.mega-menu-editor__stage-size {
+    margin-left: auto;
+    white-space: nowrap;
+}
+
+/* The accents a person picks from: round swatches, the chosen one ringed, then the box a hex value is typed in. */
+.mega-menu-editor__swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
+.mega-menu-editor__swatches > .hui-input-row {
+    width: 104px;
+    margin-inline-start: 4px;
+}
+
+.mega-menu-editor__swatches .mega-menu-editor__swatch {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 2px solid var(--hui-surface);
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px var(--hui-line-mid);
+    cursor: pointer;
+}
+
+.mega-menu-editor__swatches .mega-menu-editor__swatch[aria-pressed='true'] {
+    box-shadow: 0 0 0 2px var(--hui-accent);
+}
+
+.mega-menu-editor__swatch:focus-visible {
+    outline: 2px solid var(--hui-focus);
+    outline-offset: 3px;
+}
+
+.mega-menu-editor__swatch:disabled {
+    cursor: default;
+}
+
+/* The Placement tab: the way back to a picked part above the card. */
+.mega-menu-editor__placement {
+    display: grid;
+    gap: 10px;
+    justify-items: start;
+    min-width: 0;
+}
+
+.mega-menu-editor__placement > .hui-card {
+    justify-self: stretch;
+}
+
+/* A value the card states and nobody types: the widget that places the menu by hand. */
+.mega-menu-editor__read {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 10px;
+    font-size: 13.5px;
+    color: var(--hui-ink);
+    background: var(--hui-canvas);
+    border: 1px solid var(--hui-line-faint);
+    border-radius: var(--hui-radius-box);
+}
+
+/* A closing remark of a card, read last. */
+.mega-menu-editor__note {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--hui-muted);
+    text-wrap: pretty;
 }
 
 /* ------------------------------------------------------------------------------------------------------------
@@ -670,7 +1257,7 @@
     display: flex;
     gap: 2px;
     align-items: center;
-    min-height: 38px;
+    min-height: 39px;
     padding-right: 6px;
     cursor: pointer;
     background: var(--hui-surface);
@@ -700,8 +1287,7 @@
     display: flex;
     flex: none;
     align-items: center;
-    margin-right: 2px;
-    color: var(--hui-muted);
+    color: var(--hui-faint);
     cursor: grab;
 }
 
@@ -737,11 +1323,16 @@
     flex: none;
     align-items: center;
     width: 18px;
+    margin-left: 4px;
     color: var(--hui-ink-soft);
 }
 
+.mega-menu-tree__row[aria-level='1'] .mega-menu-tree__name {
+    font-weight: 600;
+}
+
 .mega-menu-tree__name {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     min-width: 0;
     margin-left: 6px;
     overflow: hidden;
@@ -751,17 +1342,81 @@
     white-space: nowrap;
 }
 
-/* What kind of part it is, beside the title somebody wrote for it: read second, so it is drawn quieter. */
-.mega-menu-tree__suffix {
+/* Keep the badge beside the name and the marks at the end of the row. */
+.mega-menu-tree__name:not(:has(+ .mega-menu-tree__sub)),
+.mega-menu-tree__sub {
+    margin-inline-end: auto;
+}
+
+/* What the screen says about a part, after its name: a fault, a warning, or a fact of the part. */
+.mega-menu-tree__mark {
+    display: inline-flex;
     flex: none;
+    margin-left: 4px;
+    color: var(--hui-accent);
+}
+
+.mega-menu-tree__mark[data-tone='error'] {
+    color: var(--hui-error);
+}
+
+.mega-menu-tree__mark[data-tone='warning'] {
+    color: var(--hui-warn);
+}
+
+/* A part the preview leaves out for the visit looked at: its title is read quieter. */
+.mega-menu-tree__row[data-muted='true'] .mega-menu-tree__name {
+    color: var(--hui-muted);
+}
+
+/* A category a group brings: the catalogue fills it in, so it is grey, quieter than a part, and nothing picks it up. */
+.mega-menu-tree__row--auto,
+.mega-menu-tree__row--auto:hover {
+    cursor: default;
+    background: var(--hui-subtle);
+}
+
+.mega-menu-tree__row--auto .mega-menu-tree__noexpand {
+    margin-inline-start: 20px;
+}
+
+.mega-menu-tree__row--auto .mega-menu-tree__name {
+    color: var(--hui-muted);
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.mega-menu-tree__row--auto .mega-menu-tree__glyph {
+    color: var(--hui-faint);
+}
+
+/* What the name leaves unsaid — what an item opens, a column's width, a titled block's kind — read second, so quieter. */
+.mega-menu-tree__sub {
+    flex: none;
+    margin-left: 6px;
     font-size: 12.5px;
     color: var(--hui-muted);
     white-space: nowrap;
 }
 
+/* A glyph of a part the shop fills in by itself is drawn in the accent, so it reads apart from one somebody typed. */
+.mega-menu-tree__glyph[data-accent='true'] {
+    color: var(--hui-accent);
+}
+
 .mega-menu-tree__more {
     flex: none;
-    margin-left: 4px;
+    margin-left: 2px;
+}
+
+.mega-menu-tree__more .hui-menu__button {
+    width: 28px;
+    height: 28px;
+}
+
+.mega-menu-tree__more .hui-menu__button svg {
+    width: 18px;
+    height: 18px;
 }
 
 /* The row whose menu stands open is held apart, so it is clear which part the open menu belongs to. */
@@ -823,13 +1478,6 @@
     gap: 8px;
 }
 
-.mega-menu-editor__titles-add {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-}
-
 /* A field with fields of its own: a record, an entry of a list, the fields of a kind of reference. */
 .mega-menu-editor__nested {
     display: grid;
@@ -879,18 +1527,6 @@
     padding: 8px 10px;
     border: 1px dashed var(--hui-line);
     border-radius: var(--hui-radius-box);
-}
-
-/* The blocks of a panel under the chosen part's form: a list of columns, a list of blocks in each, and what the chosen part offers. */
-.mega-menu-blocks {
-    display: grid;
-    gap: 14px;
-    margin-top: 16px;
-}
-
-.mega-menu-blocks__list {
-    display: grid;
-    gap: 8px;
 }
 
 /* What a list inside the editor looks like: a bordered box, one padded row each, a line between rows and none at the top or bottom. */
@@ -964,99 +1600,1232 @@
     gap: 8px;
 }
 
-/* The blocks a column holds, listed inside the row of the column. */
-.mega-menu-list__item > .mega-menu-blocks__list {
-    padding: 0 12px 12px;
-}
-
-.mega-menu-blocks__controls {
-    display: grid;
-    gap: 10px;
-    justify-items: start;
-    padding-top: 12px;
-    border-top: 1px solid var(--hui-line-faint);
-}
-
-/* The pane that adds to the menu: the search, its results, and the form for what no search can find. */
+/* The pane that adds to the menu: the search, then rows under headed groups. */
 .mega-menu-editor__add {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 14px;
 }
 
-/* What this shop can be searched for, said once above the search. */
-.mega-menu-editor__add-text {
+.mega-menu-add-search {
+    padding-inline: 20px;
+}
+
+/* The groups of things to add scroll inside the pane, so the pane keeps its place in the column. */
+.mega-menu-add-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    max-height: 560px;
+    overflow: auto;
+    min-width: 0;
+}
+
+/* What the list says when it is not rows: that nothing is found, that the shop is being read, that it failed. */
+.mega-menu-add-list > .mega-menu-editor__nothing {
+    padding: 18px 20px 22px;
+    border-top: 1px solid var(--hui-line-faint);
+    font-size: 14px;
+}
+
+.mega-menu-add-list > :not(.mega-menu-add-group, .mega-menu-editor__nothing) {
+    justify-self: start;
+    margin: 4px 20px 14px;
+}
+
+/* A group of rows: its heading stays at the top of the list while its rows scroll under it. */
+/*
+ * The way back from a change stays in sight wherever in the menu the change was made. The page clips its corners
+ * without becoming a box that scrolls, which nothing inside could stick out of.
+ */
+.mega-menu-page > .hui-page {
+    overflow: clip;
+}
+
+.mega-menu-undo {
+    position: sticky;
+    top: 12px;
+    z-index: 5;
+}
+
+.mega-menu-add-group {
+    display: grid;
+    min-width: 0;
+}
+
+.hui .mega-menu-add-group__head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
     margin: 0;
+    padding: 9px 20px 6px;
+    border-top: 1px solid var(--hui-line-faint);
+    background: var(--hui-surface);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
     color: var(--hui-muted);
-    font-size: 13px;
-    line-height: 1.5;
+}
+
+.mega-menu-add-group__rows {
+    display: grid;
+    min-width: 0;
+}
+
+/* One thing to add: a glyph in a tile, what it is with a line about it, and a word at the end. */
+.mega-menu-add-row {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: center;
+    width: 100%;
+    padding: 5px 14px 5px 20px;
+    border: 0;
+    background: none;
+    font-family: var(--hui-font);
+    font-weight: 400;
+    text-align: left;
+    color: var(--hui-ink);
+    cursor: pointer;
+}
+
+.mega-menu-add-row:hover:not(:disabled) {
+    background: var(--hui-canvas);
+}
+
+.mega-menu-add-row:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+
+.mega-menu-add-row__glyph {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: var(--hui-radius-box);
+    background: var(--hui-canvas);
+    color: var(--hui-ink-soft);
+}
+
+.mega-menu-add-row__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.mega-menu-add-row__label {
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mega-menu-add-row__about {
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--hui-muted);
     text-wrap: pretty;
 }
 
-.mega-menu-editor__add-results {
-    display: grid;
-    gap: 10px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
+.mega-menu-add-row__tag {
+    font-size: 12px;
+    color: var(--hui-muted);
+    white-space: nowrap;
 }
 
-.mega-menu-editor__add-result {
+/* The rule drawer is as wide as the expression builder needs. */
+.mega-menu-rule-drawer .hui-drawer {
+    --hui-drawer-width: 960px;
+    --hui-drawer-width-narrow: 860px;
+}
+
+.mega-menu-rule-drawer__body {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+}
+
+.mega-menu-rule-drawer__loading {
+    margin: 0;
+    color: var(--hui-muted);
+    font-size: 13px;
+}
+
+/* "Who sees it": the page chosen, the table of customer groups by stretch of days, and the sentences under it. */
+.mega-menu-rule-drawer .hui-panel__head {
+    flex-wrap: wrap;
+}
+
+.mega-menu-rule-drawer .hui-panel__head .hui-select {
+    margin-left: auto;
+    max-width: 100%;
+}
+
+.mega-menu-who__results {
+    overflow-x: auto;
+}
+
+.mega-menu-who {
+    width: 100%;
+    min-width: calc(190px + 96px * var(--days));
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.mega-menu-who th,
+.mega-menu-who td {
+    box-sizing: border-box;
+    height: 38px;
+    padding: 0 8px;
+    text-align: center;
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+}
+
+.mega-menu-who th:first-child {
+    width: calc(130% / (1.3 + var(--days)));
+    min-width: 190px;
+    padding: 0 18px;
+    text-align: left;
+}
+
+.mega-menu-who thead th {
+    height: 34px;
+    color: var(--hui-muted);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.mega-menu-who tbody tr {
+    border-top: 1px solid var(--hui-line-faint);
+}
+
+.mega-menu-who tbody th {
+    font-weight: 400;
+}
+
+.mega-menu-who .mega-menu-who__today {
+    background: var(--hui-subtle);
+    color: var(--hui-ink);
+}
+
+.mega-menu-who__shown {
+    color: var(--hui-ok);
+}
+
+.mega-menu-who__hidden {
+    color: var(--hui-faint);
+}
+
+.mega-menu-who__note,
+.mega-menu-who__foot {
+    margin: 0;
+    padding: 10px 18px 14px;
+    color: var(--hui-muted);
+    font-size: 12.5px;
+    line-height: 1.45;
+    text-wrap: pretty;
+}
+
+.mega-menu-who + .mega-menu-who__foot {
+    border-top: 1px solid var(--hui-line-faint);
+}
+
+/* A part's own design: a colour is a picker, its hex box and the way back; icons are a grid; records stand in groups. */
+.mega-menu-design {
+    container-type: inline-size;
+}
+
+.mega-menu-design__colours {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+@container (max-width: 353px) {
+    .mega-menu-design__colours {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.mega-menu-design__colours .hui-field__label {
+    overflow-wrap: anywhere;
+}
+
+.mega-menu-design__colour {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.mega-menu-design__colour .hui-input-row {
+    flex: 1;
+    min-width: 0;
+}
+
+.mega-menu-design__colour .hui-input {
+    min-width: 0;
+    padding-inline: 8px;
+    font-size: 13px;
+}
+
+.mega-menu-design__picker {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    padding: 2px;
+    border: 1px solid var(--hui-line-mid);
+    border-radius: var(--hui-radius-control);
+    background: var(--hui-surface);
+    cursor: pointer;
+}
+
+.mega-menu-design__picker:disabled {
+    cursor: default;
+}
+
+.mega-menu-design__clear {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--hui-radius-box);
+    background: transparent;
+    color: var(--hui-ink-soft);
+    cursor: pointer;
+}
+
+.mega-menu-design__clear:hover {
+    background: var(--hui-canvas);
+    color: var(--hui-ink);
+}
+
+.mega-menu-design__clear:focus-visible,
+.mega-menu-design__picker:focus-visible,
+.mega-menu-design__icon:focus-visible {
+    outline: 2px solid var(--hui-focus);
+    outline-offset: 2px;
+}
+
+.mega-menu-design__icons {
+    display: grid;
+    grid-template-columns: repeat(8, 34px);
+    gap: 6px;
+}
+
+.mega-menu-design__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 1px solid var(--hui-line);
+    border-radius: 8px;
+    background: var(--hui-surface);
+    color: var(--hui-ink-soft);
+    cursor: pointer;
+}
+
+.mega-menu-design__icon[aria-pressed='true'] {
+    border-color: var(--hui-accent);
+    background: var(--hui-accent-bg);
+    color: var(--hui-accent);
+}
+
+.mega-menu-design__icon:disabled {
+    cursor: default;
+}
+
+/* The icons of a part: the one chosen from a set with its name and its set's, the menu's own, and the way to all. */
+.mega-menu-design__icon-choices {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.mega-menu-design__set-icon {
+    display: flex;
+    align-items: center;
     gap: 8px;
-    padding: 10px;
-    border: 1px solid var(--hui-line-faint);
+    max-width: 100%;
+    font-size: 13px;
+}
+
+.mega-menu-design__set-icon-name {
+    min-width: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.mega-menu-design__set-icon-set {
+    color: var(--hui-muted);
+}
+
+/* The drawer "Choose an icon": the search, the sets as tabs, and the icons found, each in a tile. */
+.mega-menu-page .mega-menu-icons .hui-drawer {
+    --hui-drawer-width: 580px;
+    --hui-drawer-width-narrow: 460px;
+}
+
+.mega-menu-icons__sets {
+    display: inline-flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-self: flex-start;
+    padding: 2px;
+    border-radius: var(--hui-radius-box);
+    background: var(--hui-neutral);
+}
+
+.mega-menu-icons__sets button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border: 0;
+    border-radius: var(--hui-radius-control);
+    background: transparent;
+    color: var(--hui-muted);
+    font-family: var(--hui-font);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+    cursor: pointer;
+}
+
+.mega-menu-icons__sets button:hover {
+    color: var(--hui-ink);
+}
+
+.mega-menu-icons__sets button[aria-selected='true'] {
+    background: var(--hui-surface);
+    color: var(--hui-ink);
+    box-shadow: var(--hui-shadow-segment);
+}
+
+.mega-menu-icons__sets span {
+    font-weight: 400;
+}
+
+.mega-menu-icons__found {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.mega-menu-icons__count {
+    margin: 0;
+    color: var(--hui-muted);
+    font-size: 13px;
+}
+
+.mega-menu-icons__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+    gap: 6px;
+}
+
+.mega-menu-icons__found[aria-busy='true'] .mega-menu-icons__grid {
+    opacity: .6;
+}
+
+.mega-menu-icons__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--hui-line);
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.mega-menu-icons__icon,
+.mega-menu-icons__icon:is(:focus, :active) {
+    background: var(--hui-surface);
+    color: var(--hui-ink-soft);
+}
+
+.mega-menu-icons__icon:hover {
+    background: var(--hui-canvas);
+    color: var(--hui-ink);
+}
+
+.mega-menu-icons__icon[aria-selected='true'] {
+    border-color: var(--hui-accent);
+    background: var(--hui-accent-bg);
+    color: var(--hui-accent);
+}
+
+.mega-menu-icons__sets button:focus-visible,
+.mega-menu-icons__icon:focus-visible {
+    outline: 2px solid var(--hui-focus);
+    outline-offset: 2px;
+}
+
+.mega-menu-icons__more {
+    align-self: center;
+}
+
+.mega-menu-design__picture {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.mega-menu-design__file {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--hui-ink-soft);
+    font-family: var(--hui-mono);
+    font-size: 12.5px;
+}
+
+.mega-menu-design__record {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.mega-menu-editor__pane .hui-card--flush > .hui-card__head {
+    padding-bottom: 14px;
+}
+
+.mega-menu-editor__pane .hui-card--flush:has(> .hui-card__body > .mega-menu-form__section) :is(.hui-card__title, .mega-menu-form__heading, .hui-field__label),
+.mega-menu-design :is(.mega-menu-form__heading, .hui-field__label) {
+    line-height: 1.4;
+}
+
+.mega-menu-editor__pane .hui-card--flush > .hui-card__body > .mega-menu-form__section .hui-switch,
+.mega-menu-design .hui-switch {
+    margin-top: 1px;
+}
+
+.mega-menu-editor__pane .hui-card--flush > .hui-card__body:has(> .mega-menu-form__section) {
+    gap: 0;
+}
+
+.mega-menu-editor__pane .mega-menu-form__section .hui-notice {
+    align-items: flex-start;
+}
+
+.mega-menu-inspector > .hui-card__body {
+    padding: 0;
+    gap: 0;
+}
+
+.mega-menu-inspector > .hui-card__body > .hui-notice {
+    margin: 0 20px 14px;
+    align-items: flex-start;
+    overflow-wrap: anywhere;
+}
+
+.mega-menu-inspector > .hui-card__body > .hui-notice .hui-button--link {
+    display: inline;
+    font-size: inherit;
+    white-space: normal;
+}
+
+.mega-menu-inspector .mega-menu-editor__fields {
+    gap: 0;
+}
+
+.mega-menu-inspector .mega-menu-form__section,
+.mega-menu-editor__pane .hui-card--flush > .hui-card__body > .mega-menu-form__section {
+    display: flex;
+    flex-direction: column;
+    padding: 16px 20px 18px;
+    border-top: 1px solid var(--hui-line-faint);
+}
+
+.mega-menu-inspector .mega-menu-editor__fields > p {
+    margin: 10px 20px;
+}
+
+.mega-menu-form__submenu {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.mega-menu-form__section .hui-button {
+    align-self: flex-start;
+}
+
+.mega-menu-form__section .hui-segmented {
+    flex-wrap: wrap;
+}
+
+.mega-menu-form__section .hui-segmented__option {
+    padding: 6px 12px;
+    font-size: 13.5px;
+}
+
+.mega-menu-form__section > .hui-button--secondary,
+.mega-menu-form__submenu > .hui-button--secondary {
+    min-height: 38px;
+}
+
+.mega-menu-form__section .hui-radios--cards {
+    gap: 6px;
+}
+
+.mega-menu-form__section .hui-radios--cards .hui-radio {
+    padding: 9px 12px;
+}
+
+.mega-menu-block-list > li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 38px;
+    padding: 3px 6px 3px 12px;
+    box-sizing: border-box;
+}
+
+.mega-menu-block-list > li > .hui-icon {
+    flex: none;
+    color: var(--hui-muted);
+}
+
+.mega-menu-block-list .mega-menu-list__main {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+}
+
+.mega-menu-block-list .mega-menu-list__main input {
+    width: 100%;
+    height: 30px;
+}
+
+.mega-menu-group .mega-menu-form__heading .hui-badge {
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+.mega-menu-block-list small {
+    color: var(--hui-muted);
+    font-size: 12.5px;
+    overflow-wrap: anywhere;
+}
+
+.mega-menu-block-list button:not(.hui-button) {
+    border: 0;
+    background: none;
+    color: var(--hui-ink-soft);
+    padding: 0;
+    cursor: pointer;
+}
+
+.mega-menu-block-list > li > button {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
     border-radius: var(--hui-radius-box);
 }
 
-.mega-menu-editor__add-words {
+.mega-menu-block-list .mega-menu-list__main button:not(.hui-button) {
+    text-align: left;
+    color: var(--hui-ink);
+    font: 400 14px/1.4 var(--hui-font);
+    overflow-wrap: anywhere;
+}
+
+.mega-menu-block-list button[data-keep]:not(.hui-button) {
+    color: var(--hui-ok);
+}
+
+.mega-menu-block-list > li > button:enabled:hover {
+    background: var(--hui-canvas);
+}
+
+.mega-menu-block-list .mega-menu-list__main button:not(.hui-button):enabled:hover {
+    color: var(--hui-accent);
+}
+
+.mega-menu-block-list button:disabled {
+    cursor: default;
+    opacity: .5;
+}
+
+.mega-menu-block-list [data-inactive] .mega-menu-list__main button:not(.hui-button) {
+    color: var(--hui-error);
+}
+
+.mega-menu-group .mega-menu-form__heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.mega-menu-editor__picture {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.mega-menu-picture-size {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.mega-menu-form__read {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 38px;
+    padding: 7px 12px;
+    box-sizing: border-box;
+    border: 1px solid var(--hui-line);
+    border-radius: var(--hui-radius-control);
+    background: var(--hui-subtle);
+    font-size: 14px;
+    color: var(--hui-ink);
+}
+
+.mega-menu-form__read > span:not(.hui-icon) {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.mega-menu-form__read .hui-icon {
+    color: var(--hui-muted);
+}
+
+.mega-menu-form__read .hui-button {
+    align-self: center;
+}
+
+/* A setting as an admin who may only look reads it. */
+.mega-menu-form__value {
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--hui-ink);
+    overflow-wrap: anywhere;
+}
+
+/* The settings an inspector keeps closed at its end. */
+.mega-menu-form__more {
+    border-top: 1px solid var(--hui-line-faint);
+}
+
+.mega-menu-form__more > .hui-disclosure__summary {
+    display: flex;
+    padding: 14px 20px;
+    font-size: 14px;
+    color: var(--hui-ink);
+}
+
+.mega-menu-inspector .mega-menu-form__more > .mega-menu-form__section {
+    padding-top: 2px;
+    border-top: 0;
+}
+
+.mega-menu-form__toggle {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--hui-ink);
+}
+
+.mega-menu-form__toggle .hui-switch__text,
+.mega-menu-form__screens .hui-switch__text {
+    display: none;
+}
+
+.mega-menu-form__screens .hui-switch {
+    margin-inline: auto;
+}
+
+.mega-menu-form__section .mega-menu-editor__reference {
+    gap: 14px;
+}
+
+.mega-menu-form__section .mega-menu-editor__reference > .hui-field__help {
+    margin: -10px 0 0;
+}
+
+.mega-menu-form__toggle > span {
     display: grid;
     gap: 2px;
 }
 
-.mega-menu-editor__add-what,
-.mega-menu-editor__add-path {
-    color: var(--hui-muted);
-    font-size: 13px;
+.mega-menu-form__toggle label {
+    margin: 0;
+    font: inherit;
 }
 
-.mega-menu-editor__add-held {
-    justify-self: start;
-    padding: 1px 6px;
-    border-radius: var(--hui-radius-pill);
-    background: var(--hui-subtle);
-    color: var(--hui-muted);
-    font-size: 13px;
+.mega-menu-form__toggle .hui-field__help {
+    margin: 0;
+    font-size: 12.5px;
+    font-weight: 400;
 }
 
-.mega-menu-editor__add-ways {
+.mega-menu-form__chips {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
+    gap: 6px;
 }
 
-.mega-menu-editor__add-nowhere {
+.mega-menu-form__chips button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 10px 0 8px;
+    border: 1px solid var(--hui-line-mid);
+    border-radius: 15px;
+    background: var(--hui-surface);
+    color: var(--hui-muted);
+    font: 600 13px var(--hui-font);
+    cursor: pointer;
+}
+
+.mega-menu-form__chips button[aria-pressed='true'] {
+    border-color: var(--hui-accent);
+    background: var(--hui-accent-bg);
+    color: var(--hui-accent-ink);
+}
+
+.mega-menu-form__chips button > span:not(.hui-icon) {
+    font-size: 12px;
+    font-weight: 400;
+}
+
+.mega-menu-form__grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-auto-rows: 34px;
+    gap: 3px;
+}
+
+.mega-menu-form__grid span {
+    display: grid;
+    place-items: center;
+    border-radius: 3px;
+    background: var(--hui-neutral);
+    color: var(--hui-ink-soft);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.mega-menu-form__grid [data-selected='true'] {
+    background: var(--hui-accent);
+    color: var(--hui-on-accent);
+}
+
+.mega-menu-form__screens,
+.mega-menu-form__blocks {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid var(--hui-line);
+    border-radius: var(--hui-radius-box);
+    overflow: hidden;
     color: var(--hui-muted);
     font-size: 13px;
+    line-height: 1.3;
 }
 
-.mega-menu-editor__add-kinds,
-.mega-menu-editor__add-own {
-    display: grid;
-    gap: 10px;
-    justify-items: start;
-    padding-top: 12px;
+.mega-menu-form__screens {
+    table-layout: fixed;
+    border-spacing: 0;
+    border-collapse: separate;
+}
+
+.mega-menu-form__screens :is(th, td) {
+    text-align: left;
+    box-sizing: border-box;
+    vertical-align: middle;
+    padding: 4px 6px;
+}
+
+.mega-menu-form__screens th:first-child {
+    padding-left: 10px;
+}
+
+.mega-menu-form__screens thead th {
+    padding-block: 7px;
+    background: var(--hui-subtle);
+    font-weight: 700;
+    font-size: 12px;
+}
+
+.mega-menu-form__screens th:nth-child(2) {
+    width: 132px;
+}
+
+.mega-menu-form__screens tr > :nth-child(3) {
+    width: 56px;
+    text-align: center;
+}
+
+.mega-menu-form__screens tbody :is(th, td) {
+    height: 42px;
     border-top: 1px solid var(--hui-line-faint);
 }
 
-.mega-menu-editor__add-kinds-title,
-.mega-menu-editor__add-own-title {
-    margin: 0;
+.mega-menu-form__screens tbody th {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--hui-ink);
+}
+
+.mega-menu-form__screens th span {
+    margin-left: 3px;
+    white-space: nowrap;
+    font-size: 12.5px;
+    font-weight: 400;
+    color: var(--hui-muted);
+}
+
+.mega-menu-form__screens [aria-current='true'] {
+    background: var(--hui-accent-bg);
+}
+
+.mega-menu-form__screens [aria-current='true'] th {
+    box-shadow: inset 3px 0 0 var(--hui-accent);
+}
+
+.mega-menu-form__screens .hui-select__control {
+    height: 28px;
+    padding: 0 28px 0 9px;
+    font-size: 13px;
+}
+
+.mega-menu-form__screens .hui-select__chevron {
+    color: var(--hui-ink);
+    top: 5px;
+    right: 7px;
+    width: 18px;
+    height: 18px;
+}
+
+.mega-menu-form__blocks > div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 38px;
+    padding: 3px 6px 3px 12px;
+    box-sizing: border-box;
+}
+
+.mega-menu-form__blocks > div + div {
+    border-top: 1px solid var(--hui-line-faint);
+}
+
+.mega-menu-form__blocks > span {
+    display: block;
+    padding: 12px;
+}
+
+.mega-menu-form__blocks > div > span:not(.hui-icon) {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--hui-ink);
     font-size: 14px;
 }
 
-.mega-menu-editor__add-own-text {
+.mega-menu-form__blocks small {
+    flex: none;
+    font-size: 12.5px;
+}
+
+.mega-menu-form__blocks button {
+    flex: none;
+    padding: 0;
+    margin-left: auto;
+    display: grid;
+    place-items: center;
+    height: 28px;
+    width: 28px;
+    border: 0;
+    background: none;
+    color: var(--hui-ink-soft);
+    cursor: pointer;
+}
+
+/* Versions */
+body.hryvinskyi_mega_menu-versions-index {
+    min-width: 0;
+}
+
+.mm-versions-bar { display: contents; }
+.mm-versions-bar :is(label, .mm-versions-bar__menu) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     margin: 0;
+    font-weight: 600;
+    color: var(--hui-ink-soft);
+}
+.mm-versions-bar .hui-select { max-width: min(320px, 100%); }
+.mm-versions-bar__line {
+    flex: 1 1 240px;
     color: var(--hui-muted);
+    line-height: 1.45;
+}
+
+.mm-history, .mm-versions-bar > span, .mm-compare { overflow-wrap: anywhere; }
+.mm-history .hui-card { overflow: visible; }
+.mm-history .hui-card__body { gap: 0; }
+.mm-loading__aside { height: 182px; }
+.mm-loading__head { padding: 22px; }
+.mm-loading__plot {
+    height: 230px;
+    margin: 0 22px 22px;
+    background: var(--hui-subtle);
+    border-radius: 6px;
+}
+.mm-loading__row {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 18px 22px;
+    border-top: 1px solid var(--hui-line-faint);
+}
+.mm-loading__row span, .mm-loading__head span {
+    display: block;
+    height: 13px;
+    background: var(--hui-line);
+    border-radius: 6px;
+}
+.mm-loading__head span { height: 14px; border-radius: 7px; }
+.mm-loading__row span + span { height: 11px; background: var(--hui-line-faint); }
+.mm-day, .mm-explanation {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: var(--hui-ink-soft);
     font-size: 13px;
+    line-height: 1.5;
+    text-wrap: pretty;
+}
+.mm-day strong { font-size: 17px; color: var(--hui-ink); line-height: 1.3; }
+.mm-day small { font-size: 12px; line-height: normal; color: var(--hui-muted); }
+.mm-day small:last-child { margin-top: 8px; font-size: 12.5px; line-height: 1.45; }
+.mm-explanation { gap: 2px; }
+.mm-explanation strong { font-size: 13.5px; font-weight: 600; line-height: 1.4; color: var(--hui-ink); }
+
+.mm-versions__filters { padding: 0 22px 16px; gap: 8px; }
+.mm-versions__filters button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 12px;
+    border: 1px solid var(--hui-line-mid);
+    border-radius: var(--hui-radius-pill);
+    background: var(--hui-surface);
+    color: var(--hui-ink-soft);
+    font: 600 13px var(--hui-font);
+    cursor: pointer;
+}
+.mm-versions__filters button[aria-pressed=true] {
+    border-color: var(--hui-accent);
+    background: var(--hui-accent-bg);
+    color: var(--hui-accent-ink);
+}
+.mm-versions__filters span { font-weight: 400; }
+.mm-versions__row {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    gap: 8px 14px;
+    align-items: start;
+    padding: 14px 22px 15px;
+    border-top: 1px solid var(--hui-line-faint);
+    background: var(--hui-surface);
+}
+.mm-versions__row:last-child { border-radius: 0 0 var(--hui-radius-card) var(--hui-radius-card); }
+.mm-versions__row[data-group=past] { background: var(--hui-subtle); }
+.mm-versions__row[data-confirm] { background: var(--hui-accent-bg); }
+.mm-versions__tile {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--hui-radius-card);
+    background: var(--hui-canvas);
+    color: var(--hui-ink-soft);
+    display: grid;
+    place-items: center;
+}
+.mm-versions__tile[data-live=yes] { background: var(--hui-ok-bg); color: var(--hui-ok-ink); }
+.mm-versions__words {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    font-size: 13px;
+    color: var(--hui-ink-soft);
+    line-height: 1.45;
+    text-wrap: pretty;
+}
+.mm-versions__words > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mm-versions__words strong { font-size: 15px; font-weight: 600; line-height: normal; color: var(--hui-ink); }
+.mm-versions__row[data-group=past] strong { color: var(--hui-ink-soft); }
+.mm-versions__words small, .mm-compare small { font-size: 12.5px; color: var(--hui-muted); }
+.mm-versions__buttons { gap: 6px 8px; justify-content: flex-end; max-width: 400px; }
+.mm-versions__buttons .hui-button { font-size: 13px; }
+.mm-versions__confirm { grid-column: 2 / -1; flex-wrap: wrap; align-items: flex-start; margin: 7px 0 1px; }
+.mm-versions__confirm .hui-notice__text { flex: 1 1 320px; }
+.mm-versions__confirm .hui-button--link { font-size: 13px; }
+.mm-versions__empty { padding: 22px; color: var(--hui-muted); border-top: 1px solid var(--hui-line-faint); }
+
+.mm-chart {
+    --regular: #6b6b6b;
+    --past: #c9c9c9;
+    --campaign: #3b63fb;
+    --ended: #8fa6fd;
+    --caption: 138px;
+}
+.mm-chart .hui-card__head { padding-bottom: 6px; }
+.mm-chart__plot {
+    display: grid;
+    grid-template-columns: var(--caption) minmax(0, 1fr);
+    column-gap: 12px;
+    padding: 8px 22px 4px;
+    font-size: 11.5px;
+}
+.mm-chart__today, .mm-chart__ticks { position: relative; grid-column: 2; height: 26px; }
+.mm-chart__today span, .mm-chart__ticks span {
+    position: absolute;
+    transform: translateX(-50%);
+    white-space: nowrap;
+}
+.mm-chart__today span {
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: var(--hui-ink);
+    color: #fff;
+    line-height: 1.5;
+    font-weight: 600;
+}
+.mm-chart__ticks { height: 24px; border-top: 1px solid var(--hui-line-strong); }
+.mm-chart__ticks span { top: 5px; font-variant-numeric: tabular-nums; color: var(--hui-muted); }
+.mm-chart__lane { display: contents; }
+.mm-chart__lane > * { min-height: 34px; border-top: 1px solid var(--hui-line-faint); }
+.mm-chart__lane > span {
+    display: flex;
+    align-items: center;
+    padding-right: 4px;
+    font-size: 13px;
+    line-height: 1.25;
+    color: var(--hui-ink-soft);
+}
+.mm-chart__lane[data-top=yes] > * { min-height: 44px; border: 0; font-weight: 700; color: var(--hui-ink); }
+.mm-chart__track { position: relative; }
+.mm-chart__track i, .mm-chart__track b {
+    position: absolute;
+    inset-block: 0;
+    width: 1px;
+    background: var(--hui-line-faint);
+    pointer-events: none;
+}
+.mm-chart__track b { width: 2px; margin-left: -1px; inset-block: -1px; background: var(--hui-ink); }
+.mm-chart__segment {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    height: 14px;
+    border-radius: 4px;
+    background: var(--regular);
+    color: #fff;
+    font-weight: 600;
+    line-height: 1;
+    cursor: default;
+}
+.mm-chart__lane[data-top=yes] .mm-chart__segment { height: 22px; }
+.mm-chart__segment[data-kind=campaign] { background: var(--campaign); }
+.mm-chart__segment[data-over=yes] { background: var(--past); color: var(--hui-ink); }
+.mm-chart__segment[data-over=yes][data-kind=campaign] { background: var(--ended); }
+.mm-chart__label {
+    display: flex;
+    flex-wrap: wrap;
+    height: 100%;
+    align-items: center;
+    overflow: hidden;
+    white-space: nowrap;
+}
+.mm-chart__label::before { content: ""; height: 100%; }
+.mm-chart__label span { padding-left: 7px; height: 100%; display: flex; align-items: center; }
+.mm-chart__tip {
+    display: none;
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    min-width: 170px;
+    max-width: 240px;
+    gap: 2px;
+    padding: 8px 11px 9px;
+    border-radius: var(--hui-radius-box);
+    background: var(--hui-ink);
+    color: #fff;
+    font-size: 12.5px;
+    font-weight: 400;
+    line-height: 1.4;
+    pointer-events: none;
+    box-shadow: 0 6px 18px rgba(0,0,0,.2);
+}
+.mm-chart__tip[data-align=right] { left: auto; right: 0; transform: none; }
+.mm-chart__tip[data-align=left] { left: 0; transform: none; }
+.mm-chart__tip strong { font-size: 13px; }
+.mm-chart__tip span { opacity: .75; }
+.mm-chart__segment:is(:focus, :hover) { z-index: 3; }
+.mm-chart__segment:is(:focus, :hover) .mm-chart__tip { display: grid; }
+.mm-chart__legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 18px;
+    padding: 10px 22px 16px;
+    font-size: 12.5px;
+    color: var(--hui-ink-soft);
+}
+.mm-chart__legend span { display: inline-flex; gap: 6px; align-items: center; }
+.mm-chart__legend span::before { content: ""; width: 14px; height: 10px; border-radius: 2px; background: var(--campaign); }
+.mm-chart__legend span:nth-child(2)::before { background: var(--regular); }
+.mm-chart__legend span:nth-child(3)::before { background: linear-gradient(90deg, var(--ended) 50%, var(--past) 50%); }
+.mm-chart__legend small { flex: 1 1 200px; color: var(--hui-muted); text-align: right; text-wrap: pretty; font-size: inherit; }
+
+.mm-compare .hui-drawer { --hui-drawer-width: 580px; --hui-drawer-width-narrow: 460px; }
+.mm-compare .hui-drawer__body { gap: 18px; }
+.mm-compare .hui-drawer__body > * { flex: none; }
+.mm-compare .hui-drawer__foot { justify-content: flex-end; }
+
+@container hui-page (max-width: 1050px) {
+    .mm-history .hui-columns { grid-template-columns: minmax(0, 1fr); }
+    .mm-chart { --caption: 120px; }
+}
+@container hui-page (max-width: 730px) {
+    .mm-versions__row { grid-template-columns: 36px minmax(0, 1fr); }
+    .mm-versions__buttons { grid-column: 2; justify-content: flex-start; }
+    .mm-chart__ticks span:nth-child(even) { display: none; }
 }

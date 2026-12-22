@@ -12,3 +12,5 @@ parameters:
     scanDirectories:
         - ../../../../generated/code
         - ../../../../dev/tests/integration/framework
+    scanFiles:
+        - Test/phpstan/generated/FileFactory.stub

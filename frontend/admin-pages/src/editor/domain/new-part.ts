@@ -15,37 +15,38 @@
  * A part is created, never placed: where it may stand is `containment.ts`, and putting it there is `tree-moves.ts`.
  */
 import { placeInside, submenuUnder } from './containment.ts';
-import { fieldOf, partKind, type Descriptions, type KindDescription } from './kind-descriptions.ts';
-import { mintedId } from './part-ids.ts';
+import { fieldShows } from './design-fields.ts';
+import { fieldOf, partKind, type Descriptions, type KindDescription, type Place } from './kind-descriptions.ts';
+import { following, mintedId, type NextId } from './part-ids.ts';
+import { buildParts } from './part-shape.ts';
 import type { StoredObject } from './stored-values.ts';
+import { startOf } from './submenu-start.ts';
 import type { Refusal } from './tree-changes.ts';
 import type { Part } from './tree.ts';
 
-/** A part, with the counter the next identifier is minted from; or why it was not created. */
+/** A part, with what the next identifier is minted from; or why it was not created. */
 export type Created =
-    | { readonly ok: true; readonly part: Part; readonly nextId: number }
+    | { readonly ok: true; readonly part: Part; readonly nextId: NextId }
     | { readonly ok: false; readonly refusal: Refusal };
 
-/** The kinds a new part of this kind starts out holding: its own, and the submenu's when a field names one. */
-function startingChildren(
-    descriptions: Descriptions,
-    kind: KindDescription,
-    values: StoredObject
-): readonly string[] {
-    const submenu = submenuUnder(descriptions, kind, values);
+/** What a new part of a kind starts with where it is put: a field that does not show there starts with nothing. */
+const startingValuesIn = (kind: KindDescription, place: Place | null): StoredObject =>
+    Object.fromEntries(Object.entries(kind.startingValues).filter(([name]) => {
+        const field = fieldOf(kind, name);
 
-    return submenu === null ? kind.startingChildren : [...kind.startingChildren, ...submenu.startingChildren];
-}
+        return field === null || fieldShows(field, { place, valueOf: (beside) => kind.startingValues[beside] });
+    }));
 
 /**
- * A new part of the kind `code`, with `values` beside the fields that kind starts with, holding whatever it starts
- * out holding; `nextId` is the counter its identifier is minted from.
+ * A new part of the kind `code` to stand in `place`, with `values` beside the fields that kind starts with there,
+ * holding whatever it starts out holding; `nextId` is what its identifier is minted from.
  */
 export function createPart(
     descriptions: Descriptions,
     code: string,
     values: StoredObject,
-    nextId: number
+    nextId: NextId,
+    place: Place | null
 ): Created {
     const kind = partKind(descriptions, code);
     if (kind === null) {
@@ -56,17 +57,20 @@ export function createPart(
             return { ok: false, refusal: { code: 'field-not-described', kind: code, field } };
         }
     }
-    const own: StoredObject = { ...kind.startingValues, ...values };
+    const own: StoredObject = { ...startingValuesIn(kind, place), ...values };
+    const inside = placeInside(descriptions, code, own);
     const children: Part[] = [];
-    let counter = nextId + 1;
-    for (const childCode of startingChildren(descriptions, kind, own)) {
-        const child = createPart(descriptions, childCode, {}, counter);
+    let next = following(nextId);
+    for (const childCode of kind.startingChildren) {
+        const child = createPart(descriptions, childCode, {}, next, inside);
         if (!child.ok) {
             return child;
         }
         children.push(child.part);
-        counter = child.nextId;
+        next = child.nextId;
     }
+    const submenu = submenuUnder(descriptions, kind, own);
+    const started = buildParts(descriptions, submenu === null ? [] : startOf(descriptions, null, code, own, submenu), next);
 
     return {
         ok: true,
@@ -74,9 +78,9 @@ export function createPart(
             id: mintedId(nextId),
             kind: code,
             values: own,
-            children,
-            listsChildren: placeInside(descriptions, code, own) !== null,
+            children: [...children, ...started.parts],
+            listsChildren: inside !== null,
         },
-        nextId: counter,
+        nextId: started.nextId,
     };
 }

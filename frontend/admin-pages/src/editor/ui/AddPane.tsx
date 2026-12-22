@@ -5,55 +5,75 @@
  */
 
 /**
- * The pane "Add to the menu": a search over what this shop has to link to, and under it one form for whatever no
- * search can find — an address of one's own, or a title that leads nowhere.
+ * The pane "Add to the bar": what the shop has to link to, listed before anything is typed, and a search once words
+ * are. One press on a row adds it and takes the person back to the tree.
  *
- * It takes the menu's place in the column rather than standing over the page, so the storefront beside it stays
- * readable while a person looks for what to add, and its head carries the way back to the menu.
+ * It takes the tree's place in the column rather than standing over the page, so the storefront beside it stays
+ * readable while a person looks for what to add, and its head carries the way back.
  *
- * Everything the pane adds goes into one part of the menu, which its head names, or at the end of the bar when it
- * is adding into no part. What it offers is therefore what may stand there and nothing else: a thing no kind of
- * that place accepts is offered nothing at all rather than a place elsewhere, since a person reads the head and
- * expects what they add where they asked for it.
+ * Everything the pane adds goes into one part of the menu, which its head names, or at the end of the bar when it is
+ * adding into no part. A row is pressed through the first way the menu's own model accepts it — an item of the bar, a
+ * link inside a block, a group of a category's subcategories — so nothing offered here is turned down; a thing no
+ * kind of that place accepts is shown as a row nobody can press and says so.
  *
- * Each result says what it is, its own name in the store view being looked at, what tells it from another of that
- * name, and whether the menu already leads to it. Beside it stands one button for each way the menu's own model
- * accepts it: an item of the bar, a link inside a block, a group of a category's subcategories. A way the model
- * would refuse is not drawn at all, so nothing offered here can be turned down.
- *
- * What no search of a shop can find is under the results: the kinds that stand there and that nothing of the shop
- * leads to, each added by its own name, and the one form for an address of one's own or a title that leads nowhere.
- *
- * Nothing in this file knows what a category or a page is: the ways come from what the kinds say about themselves,
- * and the form below is the field a kind of part leads by, drawn by the same control the part's own form uses.
+ * Under no words the pane lists, in groups, what a menu can have of its own that no search of the shop finds — an
+ * address, a title that leads nowhere, a group of subcategories — then the shop's categories, each named by the way
+ * down to it, and its pages. Typed words leave those lists in place and narrow them to the rows whose name holds the
+ * words. Nothing in this file knows what a category or a page is: the ways come from what the
+ * kinds say about themselves.
  */
 import type { JSX } from 'preact';
-import { useState } from 'preact/hooks';
-import {
-    Button,
-    MessageStrip,
-    Notice,
-    PaneHead,
-    TextInput,
-    usePage,
-    type Logger,
-} from '@hryvinskyi/admin-ui';
+import { Button, Notice, PaneHead, TextInput, usePage, type Logger } from '@hryvinskyi/admin-ui';
 import { hasMoreThings, shownThings, type AddingState } from '../application/adding.ts';
 import type { Timers } from '../application/autosave.ts';
 import type { FoundThing, ThingSearching } from '../application/ports.ts';
 import type { TreeEdit } from '../application/tree-edits.ts';
-import { additionOf, byHandKind, kindsInside, ledInMenu, waysFor } from '../domain/additions.ts';
-import { DEFAULT_STORE_VIEW, isComplete, titleOf } from '../domain/field-values.ts';
-import type { Descriptions } from '../domain/kind-descriptions.ts';
-import type { StoredObject, StoredValue } from '../domain/stored-values.ts';
+import { addingWith, groupWay, ledInBar, waysFor, type AddingWay } from '../domain/additions.ts';
+import { catalogueRows, rowsMatching, type Catalogue, type CatalogueRows } from '../domain/catalogue-rows.ts';
+import { CATEGORY_GROUP_KIND } from '../domain/category-group.ts';
+import { glyphOf, partKind, type Descriptions } from '../domain/kind-descriptions.ts';
+import { ADDRESS_START } from '../domain/link-choice.ts';
+import { referenceGlyph } from '../domain/part-glyph.ts';
+import {
+    ADDRESS_FIELD,
+    ADDRESS_REFERENCE_KIND,
+    CATEGORY_REFERENCE_KIND,
+    NO_REFERENCE_KIND,
+    PAGE_REFERENCE_KIND,
+} from '../domain/reference-kinds.ts';
+import { REFERENCE_KIND_FIELD, type StoredObject } from '../domain/stored-values.ts';
+import { referenceKey } from '../domain/linked-things.ts';
 import { locate, type Tree } from '../domain/tree.ts';
-import { FieldControl } from './PartFormControls.tsx';
+import { AddGroup, AddRow } from './AddRows.tsx';
+import { useLearnName, useLinked } from './linked-naming.ts';
+import { useTitleView } from './title-view.ts';
 import { partName } from './tree-layout.ts';
 import { useAdding } from './use-adding.ts';
+import { listedCatalogue, useCatalogueStanding } from './catalogue-standing.ts';
+import type { CatalogueStanding } from './use-catalogue.ts';
 
 const SEARCH = 'mega-menu-editor-add-search';
-const OWN_KINDS = 'mega-menu-editor-add-kinds';
-const BY_HAND = 'mega-menu-editor-add-own';
+const GROUP_OWN = 'mega-menu-editor-add-own';
+const GROUP_CATEGORIES = 'mega-menu-editor-add-categories';
+const GROUP_PAGES = 'mega-menu-editor-add-pages';
+
+const CATEGORIES = 'editor.add.group.categories';
+const PAGES = 'editor.add.group.pages';
+
+/** The kinds of things the shop lists whole, each with the heading of its list. */
+const LISTED_KINDS: ReadonlyMap<string, string> = new Map([
+    [CATEGORY_REFERENCE_KIND, CATEGORIES],
+    [PAGE_REFERENCE_KIND, PAGES],
+]);
+
+/** The address a new address of one's own starts as, which stays marked until it is a whole one. */
+const NEW_ADDRESS: StoredObject = { [REFERENCE_KIND_FIELD]: ADDRESS_REFERENCE_KIND, [ADDRESS_FIELD]: ADDRESS_START };
+
+/** The reference a new title that leads nowhere starts with. */
+const LEADS_NOWHERE: StoredObject = { [REFERENCE_KIND_FIELD]: NO_REFERENCE_KIND };
+
+/** The submenu a new title that leads nowhere opens, so it has something to open. */
+const OPENS = 'drop';
 
 export interface AddPaneProps {
     readonly tree: Tree;
@@ -61,7 +81,7 @@ export interface AddPaneProps {
     readonly descriptions: Descriptions;
     /** The part what is added stands inside; null for the end of the bar. */
     readonly into: string | null;
-    /** The store view the shop is searched in; null when there is none to search in. */
+    /** The store view the shop is searched and listed in; null when there is none. */
     readonly storeId: number | null;
     readonly searching: ThingSearching;
     readonly timers: Timers;
@@ -72,209 +92,287 @@ export interface AddPaneProps {
     readonly logger: Logger;
 }
 
-interface Adding {
+/** What a row needs to add what it stands for. */
+interface Adder {
     readonly tree: Tree;
     readonly descriptions: Descriptions;
     /** The part what is added stands inside; null for the end of the bar. */
     readonly into: string | null;
-    /** Adds a part of a kind holding these fields, and says what was added. */
-    readonly add: (kind: string, values: StoredObject, name: string) => void;
+    /** Adds the way the model accepted, and leaves the pane; the name is kept so the tree can call it by it. */
+    readonly add: (way: AddingWay, learned?: { readonly reference: StoredObject; readonly name: string }) => void;
 }
 
-/** One thing the search found, with every way the menu accepts it. */
-function Result({ thing, adding }: { readonly thing: FoundThing; readonly adding: Adding }): JSX.Element {
+/** One thing of the shop, pressed to add it by the first way the menu accepts it. */
+function ThingRow(props: {
+    readonly adder: Adder;
+    readonly reference: StoredObject;
+    readonly name: string;
+    readonly glyph: string;
+    readonly label: string;
+    readonly about: readonly string[];
+    /** What the end of the row says when nothing else does. */
+    readonly tag: string | null;
+    readonly off: boolean;
+}): JSX.Element {
     const { t } = usePage().translator;
-    const { tree, descriptions, into, add } = adding;
-    const ways = waysFor(descriptions, tree, into, thing.reference);
+    const { adder, reference } = props;
+    const way = waysFor(adder.descriptions, adder.tree, adder.into, reference)[0] ?? null;
+    const tag = way === null
+        ? t('editor.add.nowhere')
+        : adder.into === null && ledInBar(adder.descriptions, adder.tree, reference)
+            ? t('editor.add.tag.inBar')
+            : props.off ? t('editor.add.tag.off') : props.tag;
 
     return (
-        <li class="mega-menu-editor__add-result">
-            <span class="mega-menu-editor__add-words">
-                <strong class="mega-menu-editor__add-name">{thing.name}</strong>
-                <span class="mega-menu-editor__add-what">{thing.label}</span>
-                {thing.path === '' ? null : <span class="mega-menu-editor__add-path">{thing.path}</span>}
-                {ledInMenu(descriptions, tree, thing.reference)
-                    ? <span class="mega-menu-editor__add-held">{t('editor.add.inMenu')}</span>
-                    : null}
-            </span>
-            <span class="mega-menu-editor__add-ways">
-                {ways.map((way) => (
-                    <Button
-                        key={way.kind}
-                        variant="quiet"
-                        onClick={() => add(way.kind, way.insertion.values, thing.name)}
-                    >
-                        {t('editor.add.way', way.label)}
-                    </Button>
-                ))}
-                {ways.length === 0 ? <span class="mega-menu-editor__add-nowhere">{t('editor.add.nowhere')}</span> : null}
-            </span>
-        </li>
+        <AddRow
+            glyph={props.glyph}
+            label={props.label}
+            about={props.about}
+            tag={tag}
+            disabled={way === null}
+            onPress={() => {
+                if (way !== null) {
+                    adder.add(way, { reference, name: props.name });
+                }
+            }}
+        />
     );
 }
 
-/** What the search has to say: a prompt, that it is looking, what it found, that it found nothing, or that it failed. */
-function Found({ state, adding }: { readonly state: AddingState; readonly adding: Adding }): JSX.Element {
+/** The things of its own a menu can have that nothing of the shop leads to. */
+function OwnRows({ adder }: { readonly adder: Adder }): JSX.Element | null {
     const { t } = usePage().translator;
-    const things = shownThings(state);
-    if (state.standing.kind === 'failed') {
-        return <Notice tone="error">{t('editor.add.search.failed')}</Notice>;
-    }
-    if (state.words.trim() === '') {
-        return <p class="mega-menu-editor__nothing">{t('editor.add.search.prompt')}</p>;
-    }
-    if (things.length === 0) {
-        return (
-            <p class="mega-menu-editor__nothing" role="status">
-                {t(state.standing.kind === 'searching' ? 'editor.add.search.searching' : 'editor.add.search.none')}
-            </p>
-        );
+    const { tree, descriptions, into, add } = adder;
+    const address = addingWith(descriptions, tree, into, NEW_ADDRESS, { title: t('editor.add.row.address.start') });
+    // A title that leads nowhere is an item of the bar that opens a submenu; under another part it would open nothing.
+    const title = into === null
+        ? addingWith(descriptions, tree, into, LEADS_NOWHERE, { title: t('editor.add.row.title.start'), submenu: OPENS })
+        : null;
+    const group = groupWay(descriptions, tree, into);
+    const groupKind = partKind(descriptions, CATEGORY_GROUP_KIND);
+    if (address === null && title === null && group === null) {
+        return null;
     }
 
     return (
-        <ul class="mega-menu-editor__add-results">
+        <AddGroup id={GROUP_OWN} title={t('editor.add.group.own')}>
+            {address === null ? null : (
+                <AddRow
+                    glyph={referenceGlyph(ADDRESS_REFERENCE_KIND)}
+                    label={t('editor.add.row.address')}
+                    about={[t('editor.add.row.address.about')]}
+                    onPress={() => add(address)}
+                />
+            )}
+            {title === null ? null : (
+                <AddRow
+                    glyph={referenceGlyph(NO_REFERENCE_KIND)}
+                    label={t('editor.add.row.title')}
+                    about={[t('editor.add.row.title.about')]}
+                    onPress={() => add(title)}
+                />
+            )}
+            {group === null ? null : (
+                <AddRow
+                    glyph={groupKind === null ? '' : glyphOf(groupKind)}
+                    label={t('editor.add.row.group')}
+                    about={[t('editor.add.row.group.about')]}
+                    onPress={() => add(group)}
+                />
+            )}
+        </AddGroup>
+    );
+}
+
+/** The categories and the pages of the shop's lists, each under its heading; a list that has none draws none. */
+function ListedGroups({ rows, adder }: { readonly rows: CatalogueRows; readonly adder: Adder }): JSX.Element {
+    const { t, tn } = usePage().translator;
+
+    return (
+        <>
+            {rows.categories.length === 0 ? null : (
+                <AddGroup id={GROUP_CATEGORIES} title={t(CATEGORIES)}>
+                    {rows.categories.map((row) => (
+                        <ThingRow
+                            key={referenceKey(row.reference)}
+                            adder={adder}
+                            reference={row.reference}
+                            name={row.name}
+                            glyph={referenceGlyph(CATEGORY_REFERENCE_KIND)}
+                            label={row.label}
+                            about={[]}
+                            tag={tn('editor.form.reference.products', row.products)}
+                            off={!row.active}
+                        />
+                    ))}
+                </AddGroup>
+            )}
+            {rows.pages.length === 0 ? null : (
+                <AddGroup id={GROUP_PAGES} title={t(PAGES)}>
+                    {rows.pages.map((row) => (
+                        <ThingRow
+                            key={row.identifier}
+                            adder={adder}
+                            reference={row.reference}
+                            name={row.label}
+                            glyph={referenceGlyph(PAGE_REFERENCE_KIND)}
+                            label={row.label}
+                            about={[]}
+                            tag={`/${row.identifier}`}
+                            off={!row.active}
+                        />
+                    ))}
+                </AddGroup>
+            )}
+        </>
+    );
+}
+
+/** The shop's categories and pages, or why they are not there yet. */
+function CatalogueGroups({ standing, adder }: { readonly standing: CatalogueStanding; readonly adder: Adder }): JSX.Element | null {
+    const { t } = usePage().translator;
+    if (standing.kind === 'none') {
+        return null;
+    }
+    if (standing.kind === 'loading') {
+        return <p class="mega-menu-editor__nothing" role="status">{t('editor.add.catalogue.loading')}</p>;
+    }
+    if (standing.kind === 'failed') {
+        return <Notice tone="error">{t('editor.add.catalogue.failed')}</Notice>;
+    }
+
+    return <ListedGroups rows={catalogueRows(standing.catalogue)} adder={adder} />;
+}
+
+/** The things of one kind the shop found, under the heading its list has, or under the name of the kind. */
+function FoundGroup({ kind, things, adder }: {
+    readonly kind: string;
+    readonly things: readonly FoundThing[];
+    readonly adder: Adder;
+}): JSX.Element {
+    const { t } = usePage().translator;
+    const listed = LISTED_KINDS.get(kind);
+
+    return (
+        <AddGroup id={`mega-menu-editor-add-${kind}`} title={listed === undefined ? things[0]?.label ?? kind : t(listed)}>
             {things.map((thing) => (
-                <Result key={`${thing.kind}:${thing.name}:${thing.path}`} thing={thing} adding={adding} />
+                <ThingRow
+                    key={`${thing.name}:${thing.path}`}
+                    adder={adder}
+                    reference={thing.reference}
+                    name={thing.name}
+                    glyph={referenceGlyph(thing.kind)}
+                    label={thing.name}
+                    about={thing.path === '' ? [] : [thing.path]}
+                    tag={null}
+                    off={false}
+                />
             ))}
-        </ul>
+        </AddGroup>
     );
 }
 
 /**
- * The kinds of part that stand where this pane adds and that nothing of the shop leads to — a block of links, a
- * panel's column, a slot of products. There is nothing to search for and nothing to choose, so each is a button
- * that adds one at once, and whatever that part then wants is said in its own settings.
+ * What the typed words find. The shop's own lists are searched as they stand on the screen, so their answer waits for
+ * nothing; what the shop finds beside them, a thing of a kind that no list holds, joins them when it comes.
  */
-function OwnKinds({ adding }: { readonly adding: Adding }): JSX.Element | null {
+function Found({ state, catalogue, adder, onMore }: {
+    readonly state: AddingState;
+    /** The shop's lists; null where the shop has not listed them, and then the shop finds everything. */
+    readonly catalogue: Catalogue | null;
+    readonly adder: Adder;
+    readonly onMore: () => void;
+}): JSX.Element {
     const { t } = usePage().translator;
-    const { tree, descriptions, into, add } = adding;
-    const own = kindsInside(descriptions, tree, into).filter((one) => one.leadsNowhere);
-    if (own.length === 0) {
-        return null;
+    const rows = catalogue === null ? null : rowsMatching(catalogueRows(catalogue), state.words);
+    const kinds = new Map<string, FoundThing[]>();
+    for (const thing of shownThings(state)) {
+        if (rows === null || !LISTED_KINDS.has(thing.kind)) {
+            kinds.set(thing.kind, [...kinds.get(thing.kind) ?? [], thing]);
+        }
     }
+    const nothing = kinds.size === 0 && (rows === null || rows.categories.length + rows.pages.length === 0);
 
     return (
-        <section class="mega-menu-editor__add-kinds" role="group" aria-labelledby={OWN_KINDS}>
-            <h3 class="mega-menu-editor__add-kinds-title" id={OWN_KINDS}>{t('editor.add.kinds.title')}</h3>
-            <span class="mega-menu-editor__add-ways">
-                {own.map((one) => (
-                    <Button
-                        key={one.kind.code}
-                        variant="quiet"
-                        onClick={() => add(one.kind.code, {}, one.kind.label)}
-                    >
-                        {t('editor.add.kinds.add', one.kind.label)}
-                    </Button>
-                ))}
-            </span>
-        </section>
-    );
-}
-
-/** The form for what no search can find: a title, the reference a part of that kind leads by, and one way to add it. */
-function ByHandForm({ adding }: { readonly adding: Adding }): JSX.Element | null {
-    const { t } = usePage().translator;
-    const { tree, descriptions, into, add } = adding;
-    const [values, setValues] = useState<StoredObject>({});
-    const hand = byHandKind(descriptions, tree, into);
-    if (hand === null) {
-        return null;
-    }
-    const { kind, field } = hand;
-    const title = kind.fields.find((one) => one.type === 'titles') ?? null;
-    // A title is needed here though the kind does not demand one: nothing of the shop is named, so an empty title
-    // would leave a part with nothing to read.
-    const named = title === null || titleOf(values[title.name], DEFAULT_STORE_VIEW) !== '';
-    const whole = named && isComplete(descriptions, field, values[field.name]);
-    const set = (name: string, value: StoredValue): void => setValues((held) => ({ ...held, [name]: value }));
-
-    return (
-        <section class="mega-menu-editor__add-own" role="group" aria-labelledby={BY_HAND}>
-            <h3 class="mega-menu-editor__add-own-title" id={BY_HAND}>{t('editor.add.own.title')}</h3>
-            <p class="mega-menu-editor__add-own-text">{t('editor.add.own.text')}</p>
-            {title === null ? null : (
-                <FieldControl
-                    id={`${BY_HAND}-${title.name}`}
-                    field={title}
-                    value={values[title.name]}
-                    descriptions={descriptions}
-                    readOnly={false}
-                    needed
-                    onChange={(value) => set(title.name, value)}
-                />
-            )}
-            <FieldControl
-                id={`${BY_HAND}-${field.name}`}
-                field={field}
-                value={values[field.name]}
-                descriptions={descriptions}
-                readOnly={false}
-                onChange={(value) => set(field.name, value)}
-            />
-            <Button
-                variant="primary"
-                disabled={!whole}
-                onClick={() => {
-                    add(kind.code, values, title === null ? kind.label : titleOf(values[title.name], DEFAULT_STORE_VIEW));
-                    setValues({});
-                }}
-            >
-                {t('editor.add.own.add')}
-            </Button>
-        </section>
+        <>
+            {rows === null ? null : <ListedGroups rows={rows} adder={adder} />}
+            {[...kinds].map(([kind, things]) => <FoundGroup key={kind} kind={kind} things={things} adder={adder} />)}
+            {state.standing.kind === 'failed' ? <Notice tone="error">{t('editor.add.search.failed')}</Notice> : null}
+            {nothing && state.standing.kind !== 'failed' ? (
+                <p class="mega-menu-editor__nothing" role="status">
+                    {state.standing.kind === 'found'
+                        ? t('editor.add.none', state.words.trim())
+                        : t('editor.add.search.searching')}
+                </p>
+            ) : null}
+            {kinds.size > 0 && hasMoreThings(state) ? (
+                <Button variant="quiet" onClick={onMore}>{t('editor.add.search.more')}</Button>
+            ) : null}
+        </>
     );
 }
 
 export function AddPane(props: AddPaneProps): JSX.Element {
-    const { tree, descriptions, into, storeId, searching, timers, onAdd, logger } = props;
+    const { tree, descriptions, into, storeId, searching, timers, onAdd, onBack, logger } = props;
     const { t } = usePage().translator;
+    const linked = useLinked();
+    const view = useTitleView().code;
+    const learn = useLearnName();
     const { state, actions } = useAdding({ searching, timers, storeId }, logger);
+    const standing = useCatalogueStanding();
     const held = into === null ? null : locate(tree.parts, into);
-    const adding: Adding = {
+    const adder: Adder = {
         tree,
         descriptions,
         into,
-        add: (kind: string, values: StoredObject, name: string): void => {
-            const insertion = additionOf(descriptions, tree, into, kind, values);
-            if (insertion === null) {
-                return;
+        add: (way, learned) => {
+            if (learned !== undefined) {
+                learn(learned.reference, learned.name);
             }
-            onAdd({ kind: 'add', insertion });
-            actions.added(name);
+            onAdd({ kind: 'add', insertion: way.insertion });
+            onBack();
         },
     };
+    const searched = state.words.trim() !== '';
 
     return (
-        <section class="hui-card">
+        <section class="hui-card hui-card--flush">
             <div data-pane-head>
                 <PaneHead
-                    onBack={props.onBack}
-                    backLabel={t('editor.pane.back')}
+                    onBack={onBack}
+                    backLabel={t('editor.tabs.backToItems')}
                     path={t('editor.tree.title')}
-                    title={held === null ? t('editor.add.title') : t('editor.add.under', partName(descriptions, held.part))}
+                    title={held === null ? t('editor.add.title') : t('editor.add.under', partName(descriptions, held.part, linked, view))}
                 />
             </div>
             <div class="hui-card__body">
                 <div class="mega-menu-editor__add">
-                    {state.added === null ? null : (
-                        <MessageStrip tone="success">{t('editor.add.added', state.added)}</MessageStrip>
-                    )}
-                    <p class="mega-menu-editor__add-text">{t('editor.add.text')}</p>
-                    <TextInput
-                        id={SEARCH}
-                        type="search"
-                        label={t('editor.add.search.label')}
-                        placeholder={t('editor.add.search.placeholder')}
-                        value={state.words}
-                        disabled={storeId === null}
-                        onInput={actions.type}
-                    />
-                    <Found state={state} adding={adding} />
-                    {hasMoreThings(state) ? (
-                        <Button variant="quiet" onClick={actions.more}>{t('editor.add.search.more')}</Button>
-                    ) : null}
-                    <OwnKinds adding={adding} />
-                    <ByHandForm adding={adding} />
+                    <div class="mega-menu-add-search">
+                        <TextInput
+                            id={SEARCH}
+                            type="search"
+                            label={t('editor.add.search.label')}
+                            placeholder={t('editor.add.search.label')}
+                            value={state.words}
+                            disabled={storeId === null}
+                            onInput={actions.type}
+                        />
+                    </div>
+                    <div class="mega-menu-add-list">
+                        {searched ? (
+                            <Found
+                                state={state}
+                                catalogue={listedCatalogue(standing)}
+                                adder={adder}
+                                onMore={actions.more}
+                            />
+                        ) : (
+                            <>
+                                <OwnRows adder={adder} />
+                                <CatalogueGroups standing={standing} adder={adder} />
+                            </>
+                        )}
+                    </div>
                 </div>
             </div>
         </section>

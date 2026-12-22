@@ -12,9 +12,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { menusTranslator } from '../../test/menus-harness.tsx';
+import type { StartingCategories } from '../domain/model.ts';
 import type { NameFault, StoreNote } from '../domain/new-menu.ts';
 import type { ActionResult, DeleteQuestion } from '../domain/row-actions.ts';
-import { deleteLine, nameFaultLine, resultLine, storeNoteLine, storesFaultLine } from './menu-sentences.ts';
+import { catalogueSeedLine, deleteLine, nameFaultLine, resultLine, storeNoteLine, storesFaultLine } from './menu-sentences.ts';
 
 const words = menusTranslator();
 
@@ -46,6 +47,20 @@ describe('what a store view says about its header', () => {
     for (const [note, sentence] of rows) {
         it(`says ${note.code} as "${sentence}"`, () => {
             assert.equal(storeNoteLine(note, words), sentence);
+        });
+    }
+});
+
+describe('what a menu that follows the catalogue starts with', () => {
+    const rows: readonly (readonly [StartingCategories | undefined, string])[] = [
+        [{ id: 1, count: 6, leftOut: 0 }, words.tn('menus.create.categories', 6)],
+        [{ id: 1, count: 1, leftOut: 6 }, `${words.tn('menus.create.following', 1)} ${words.tn('menus.create.leftOut', 6)}`],
+        [{ id: 1, count: null, leftOut: null }, 'menus.create.seed.catalogue %1 %2 %3'],
+        [undefined, 'menus.create.seed.catalogue %1 %2 %3'],
+    ];
+    for (const [starts, sentence] of rows) {
+        it(`says "${sentence}"`, () => {
+            assert.equal(catalogueSeedLine(starts, words), sentence);
         });
     }
 });
