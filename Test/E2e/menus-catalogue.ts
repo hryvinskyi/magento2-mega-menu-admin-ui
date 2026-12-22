@@ -90,25 +90,30 @@ export class MenusCatalogue {
                 '$factory = $objects->get(\\Magento\\Catalog\\Api\\Data\\CategoryInterfaceFactory::class);',
                 '$repository = $objects->get(\\Magento\\Catalog\\Api\\CategoryRepositoryInterface::class);',
                 '$connection = $objects->get(\\Magento\\Framework\\App\\ResourceConnection::class)->getConnection();',
-                '$make = function (string $name, int $parent, bool $buyable) use ($factory, $repository, $connection, $store) {',
+                '$figures = [];',
+                '$make = function (string $name, int $parent, bool $buyable) use ($factory, $repository, $store, &$figures) {',
                 '    $category = $factory->create();',
                 '    $category->setName($name)->setParentId($parent)->setIsActive(true)->setIncludeInMenu(true);',
                 '    $category->setCustomAttribute(\'is_anchor\', 1);',
                 '    $saved = $repository->save($category);',
                 '    if ($buyable) {',
-                '        $connection->insertOnDuplicate($connection->getTableName(\'hryvinskyi_category_availability\'), [[',
+                '        $figures[] = [',
                 '            \'store_id\' => (int) $store->getId(),',
                 '            \'category_id\' => (int) $saved->getId(),',
                 '            \'listed_count\' => 4,',
                 '            \'in_stock_count\' => 4,',
                 '            \'branch_has_stock\' => 1,',
-                '        ]]);',
+                '        ];',
                 '    }',
                 '    return [\'id\' => (int) $saved->getId(), \'name\' => $name];',
                 '};',
                 `$parent = $make(${JSON.stringify(spec.name)}, $root, true);`,
                 '$children = [];',
                 ...spec.children.map(child => `$children[] = $make(${JSON.stringify(child.name)}, $parent['id'], ${child.buyable ? 'true' : 'false'});`),
+                '// The categories hold no products. The recount their saving asked for runs here, before the figures are',
+                '// written, or the shop\'s cron would run it later and put them back to nothing.',
+                '$objects->get(\\Hryvinskyi\\CategoryAvailability\\Api\\AvailabilityRefreshInterface::class)->refreshAll();',
+                '$connection->insertOnDuplicate($connection->getTableName(\'hryvinskyi_category_availability\'), $figures);',
                 'echo json_encode([\'parent\' => $parent, \'children\' => $children]);',
             ].join('\n')),
             CLEAN_CACHES,
@@ -191,6 +196,32 @@ export class MenusCatalogue {
         }
 
         return { categoryId: parsed['id'], attribute: parsed['attribute'] };
+    }
+
+    /** The first active category of the store view that has at least so many products to buy, by its identifier. */
+    async findSelling(atLeast: number): Promise<number> {
+        const printed = await runInShop(this.magentoRoot, php([
+            '$store = $objects->get(\\Magento\\Store\\Model\\StoreManagerInterface::class)->getDefaultStoreView();',
+            '$storeId = (int) $store->getId();',
+            '$connection = $objects->get(\\Magento\\Framework\\App\\ResourceConnection::class)->getConnection();',
+            '$selling = array_map(\'intval\', $connection->fetchCol($connection->select()',
+            '    ->from($connection->getTableName(\'hryvinskyi_category_availability\'), \'category_id\')',
+            `    ->where('store_id = ?', $storeId)->where('in_stock_count >= ?', ${String(Math.trunc(atLeast))})));`,
+            '$catalogue = $objects->get(\\Hryvinskyi\\MegaMenuApi\\Api\\Reference\\CatalogueListInterface::class)->of($storeId);',
+            'foreach ($catalogue->getCategories() as $category) {',
+            '    if ($category->isActive() && in_array($category->getId(), $selling, true)) {',
+            '        echo $category->getId();',
+            '        return;',
+            '    }',
+            '}',
+        ].join('\n')));
+        const found = Number(printed.trim());
+
+        if (!Number.isInteger(found) || found < 1) {
+            throw new Error(`No category of this shop has ${String(atLeast)} products to buy: a block of products has nothing to print here.`);
+        }
+
+        return found;
     }
 
     /** Deletes every category and every static block of the flows, whoever made it, with the counts and the queue entries the engine kept for it. */

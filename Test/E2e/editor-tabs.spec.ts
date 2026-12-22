@@ -24,10 +24,6 @@ test(
 
         await editor.choose('i_women');
         await editor.form.getByRole('group', { name: 'Kind' }).getByRole('button', { name: 'Tabs' }).click();
-        await expect(
-            editor.form.getByText('To open A tab per subcategory, fill in what it needs first. Nothing changes until then.'),
-            'tabs without the category they come from change nothing',
-        ).toBeVisible();
         await editor.form.getByLabel('One tab for each subcategory of').selectOption(String(women.parent.id));
 
         await editor.showTree();

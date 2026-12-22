@@ -9,7 +9,7 @@ onTheMenusShop();
 const HOLDER = 'Admin flow publish holder';
 
 test(
-    'the editor’s header publishes the menu: while the draft on the screen differs from the stored one the publishing is refused and the header says there is something unsaved; once it is stored the offer is live, says which store views will show this menu and which menu loses a header before it acts, publishes nothing when it is left, and when it is taken the screen says which version went live and the storefront of that store view shows this menu',
+    'the editor’s header publishes the menu: while the shop refuses the draft on the screen the header says there is something unsaved, and asking to publish offers nothing and says what has to come first; once it is stored the offer says which store views will show this menu and which menu loses a header before it acts, publishes nothing when it is left, and when it is taken the screen says where the menu is live and the storefront of that store view shows this menu',
     { tag: ADMIN_TAG },
     async ({ menusPage, shop, storefront, catalogue }) => {
         test.setTimeout(300_000);
@@ -35,7 +35,12 @@ test(
         await editor.addRefusedCmsBlock('c_beta', block);
 
         await expect(unsaved, 'the header says the draft holds something the shop has not got').toBeVisible();
-        await expect(publish, 'and publishing is refused while it does').toBeDisabled();
+
+        await publish.click();
+
+        await expect(editor.strips.filter({ hasText: 'The draft has to be saved first.' }), 'asking to publish says what has to come first')
+            .toHaveCount(1);
+        await expect(editor.page.getByRole('dialog', { name: 'Publish this menu' }), 'and offers nothing to publish').toHaveCount(0);
 
         await editor.form.getByLabel('Heading').fill('Admin flow publish heading');
         await editor.expectSaved();
@@ -68,7 +73,7 @@ test(
         await editor.page.getByRole('dialog', { name: 'Publish this menu' })
             .getByRole('button', { name: 'Publish now', exact: true }).click();
 
-        await expect(editor.strips, 'the screen says which version went live').toContainText(/Published as version \d+ at /);
+        await expect(editor.strips, 'the screen says where the menu is live').toContainText('Published. The regular menu is live in ');
 
         await storefront.open('');
         await expect(

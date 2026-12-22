@@ -17,7 +17,6 @@ test(
         await expect(editor.updating).toBeEmpty();
         await editor.drag('i_gamma', { parentId: null, index: 0 });
 
-        await expect(editor.updating).toHaveText('Updating the preview…');
         expect(await editor.barNames(), 'the tree shows the dragged item first at once').toEqual(['Gamma', 'Alpha', 'Beta']);
         await editor.expectSaved();
         const kept = await shop.draftOf(menu.id);

@@ -72,5 +72,11 @@ export function php(body: string): string {
     ].join('\n');
 }
 
-/** Cleans the caches a change of a menu or a setting leaves stale. */
-export const CLEAN_CACHES = 'bin/magento cache:clean config block_html full_page < /dev/null > /dev/null';
+/** Cleans the caches of what the shop prints, which a change of a menu or a setting leaves stale. */
+export const CLEAN_CACHES = 'bin/magento cache:clean block_html full_page < /dev/null > /dev/null';
+
+/**
+ * The line of a PHP script that makes the shop read its settings again. It takes the settings out of the configuration
+ * cache and leaves the rest of it, which every following call would otherwise build anew.
+ */
+export const READ_SETTINGS_AGAIN = '$objects->get(\\Magento\\Framework\\App\\Config\\ReinitableConfigInterface::class)->reinit();';

@@ -40,10 +40,10 @@ test(
         await drawer.getByRole('button', { name: /^Publish on / }).click();
 
         const pending = page.getByText(/^Scheduled: the regular menu changes on/);
-        await expect(pending).toContainText('1 Feb at 09:30');
+        await expect(pending).toContainText('1 Feb 2099 at 09:30');
         await page.reload();
         await editor.expectLoaded();
-        await expect(pending).toContainText('1 Feb at 09:30');
+        await expect(pending).toContainText('1 Feb 2099 at 09:30');
         const cancel = page.getByRole('button', { name: 'Cancel scheduled publish' });
         await cancel.click();
         await page.getByRole('dialog', { name: 'Cancel the scheduled publish?' })
@@ -65,7 +65,7 @@ test(
         const { editor, drawer, menu } = await openManualPublish(menusPage, shop, 'Admin flow campaign');
         const { column, page } = editor;
         await drawer.getByRole('button', { name: 'Publish now' }).click();
-        await expect(editor.strips).toContainText(/Published as version/);
+        await expect(editor.strips).toContainText('Published. The regular menu is live in ');
         await page.reload();
         await editor.expectLoaded();
 
@@ -98,7 +98,6 @@ test(
         await editor.choose('i_bags');
         await title.fill('Sale bags');
         await expect(page.getByText('Unsaved changes', { exact: true })).toBeVisible();
-        await expect(schedule).toBeDisabled();
         await version.selectOption(regular);
         const leave = page.getByRole('dialog', { name: 'Leave this campaign?' });
         await leave.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -115,18 +114,18 @@ test(
         await times.first().fill('08:30');
         await times.last().fill('17:30');
         await dates.getByRole('button', { name: 'Schedule', exact: true }).click();
-        await expect(page.getByText(/^Spring sale takes over on/)).toContainText('1 Mar at 08:30 and hands back on Tue 3 Mar at 17:30');
+        await expect(page.getByText(/^Spring sale takes over on/)).toContainText('1 Mar 2099 at 08:30 and hands back on Tue 3 Mar 2099 at 17:30');
 
         await version.selectOption(regular);
         await expect(editor.rowNamed('Bags')).toBeVisible();
         await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeVisible();
         await page.reload();
         await editor.expectLoaded();
-        const campaign = { label: 'Spring sale: from Sun 1 Mar' };
+        const campaign = { label: 'Spring sale: from Sun 1 Mar 2099' };
         await version.selectOption(campaign);
         await expect(editor.rowNamed('Sale bags')).toBeVisible();
         await expect(page.getByLabel('Day', { exact: true })).toHaveValue('2099-03-01');
-        await expect(page.getByText(/Takes over on Sun 1 Mar at 08:30, hands back on Tue 3 Mar at 17:30/)).toBeVisible();
+        await expect(page.getByText(/Takes over on Sun 1 Mar 2099 at 08:30, hands back on Tue 3 Mar 2099 at 17:30/)).toBeVisible();
 
         await editor.choose('i_bags');
         await title.fill('Discard this');

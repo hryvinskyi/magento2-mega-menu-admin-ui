@@ -31,7 +31,8 @@ test(
         await expect(row.locator('.hui-badge', { hasText: 'admin-flow-created' }), 'the identifier worked out from the name').toBeVisible();
         await expect(row.getByText('Draft', { exact: true })).toBeVisible();
         await expect(row.locator('.mega-menu-menus__where')).toContainText(`Header · ${storeView}`);
-        await expect(menusPage.card).toContainText(SENTENCES.cardCount(1, 0));
+        const listed = await menusPage.listed();
+        await expect(menusPage.card).toContainText(SENTENCES.cardCount(listed.menus, listed.live));
     },
 );
 

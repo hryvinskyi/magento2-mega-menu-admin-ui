@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { CLEAN_CACHES, php, runInShop, shellWord } from './shop-shell';
+import { freeing, givingBack, headersIn, shopHeaders } from './shop-headers';
+import type { ShopHeaders } from './shop-headers';
+import { CLEAN_CACHES, READ_SETTINGS_AGAIN, php, runInShop, shellWord } from './shop-shell';
 
 /**
  * Every field of the module's section that is stored. Saving the section in the admin writes all of them, whichever
@@ -79,6 +81,8 @@ interface Changes {
     owner?: string;
     /** The rows of each menu table before the flows ran. */
     tables?: Record<string, number>;
+    /** The menus the shop's headers showed before the run, which it gives back. */
+    headers?: ShopHeaders;
 }
 
 const OWNER = 'admin-flows';
@@ -157,6 +161,7 @@ function readChanges(): Changes | null {
         customers: [],
         ...(typeof owner === 'string' ? { owner } : {}),
         ...(tables === undefined ? {} : { tables }),
+        headers: headersIn(parsed['headers']),
     };
 }
 
@@ -169,6 +174,7 @@ function restoring(settings: Readonly<Record<string, string | null>>): string {
     return lines.length === 0 ? '' : php([
         '$writer = $objects->get(\\Magento\\Framework\\App\\Config\\Storage\\WriterInterface::class);',
         ...lines,
+        READ_SETTINGS_AGAIN,
     ].join('\n'));
 }
 
@@ -189,7 +195,10 @@ export class MenusShop {
         this.magentoRoot = magentoRoot;
     }
 
-    /** Waits until no other run holds the shop, then notes what the flows will change and clears what an earlier run left. */
+    /**
+     * Waits until no other run holds the shop, then notes what the flows will change and clears what an earlier run left.
+     * The shop's own menus leave the headers for as long as the flows run, so a flow starts from the theme's own menu.
+     */
     async open(): Promise<void> {
         await this.lock();
         await this.removeMade();
@@ -198,7 +207,9 @@ export class MenusShop {
         held.tables = await this.tableRows();
         this.settingRows = await this.storedSettings();
         Object.assign(held.settings, await this.storedValues(SECTION_FIELDS));
+        held.headers = await shopHeaders(this.magentoRoot);
         this.save();
+        await runInShop(this.magentoRoot, [freeing(held.headers), CLEAN_CACHES].join('\n'));
     }
 
     /** Undoes every change of this run, proves the menu tables are as they were, and lets the next run in. */
@@ -407,6 +418,7 @@ export class MenusShop {
     private async undo(changes: Changes): Promise<void> {
         await runInShop(this.magentoRoot, [restoring(changes.settings), CLEAN_CACHES].join('\n'));
         await this.removeMade();
+        await runInShop(this.magentoRoot, [givingBack(changes.headers ?? {}), CLEAN_CACHES].join('\n'));
     }
 
     private async tableRows(): Promise<Record<string, number>> {

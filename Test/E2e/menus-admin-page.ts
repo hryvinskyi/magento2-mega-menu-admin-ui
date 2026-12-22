@@ -123,6 +123,14 @@ export class MenusAdminPage {
         return this.card.locator('.mega-menu-menus__name').allInnerTexts();
     }
 
+    /** How many menus the list shows and how many of them it marks as live, whoever made them. */
+    async listed(): Promise<{ readonly menus: number; readonly live: number }> {
+        return {
+            menus: await this.card.locator('li.mega-menu-menus__item').count(),
+            live: await this.card.locator('li.mega-menu-menus__item').getByText('Live', { exact: true }).count(),
+        };
+    }
+
     /** The button that opens a row's menu. */
     moreButton(name: string): Locator {
         return this.row(name).getByRole('button', { name: `More for ${name}` });

@@ -5,16 +5,24 @@ import { SENTENCES } from './sentences';
 onTheMenusShop();
 
 test(
-    'the Menus tab opens the list and offers a catalogue starter when the shop has no menu',
+    'the Menus tab opens the list and is marked as the page the admin is on',
     { tag: ADMIN_TAG },
-    async ({ menusPage, shop }) => {
-        expect(await shop.identifiers(), 'the shop holds no menu of its own, which is what the empty page shows').toEqual([]);
-
+    async ({ menusPage }) => {
         await menusPage.openFromMenu();
 
         await expect(menusPage.title).toBeVisible();
         await expect(menusPage.tabs.getByRole('link', { name: 'Menus', exact: true })).toHaveAttribute('aria-current', 'page');
         await expect(menusPage.tabs.getByRole('link', { name: 'Settings', exact: true })).not.toHaveAttribute('aria-current', 'page');
+    },
+);
+
+test(
+    'a shop with no menu is told that the storefront shows the theme’s own and is offered a start from the catalogue',
+    { tag: ADMIN_TAG },
+    async ({ menusPage, shop }) => {
+        test.skip((await shop.identifiers()).length > 0, 'This shop has menus of its own, and the flows do not remove them.');
+
+        await menusPage.openFromMenu();
 
         await expect(menusPage.card.getByText(SENTENCES.emptyTitle, { exact: true })).toBeVisible();
         await expect(menusPage.card.getByText(SENTENCES.cardWithoutMenus, { exact: true })).toBeVisible();

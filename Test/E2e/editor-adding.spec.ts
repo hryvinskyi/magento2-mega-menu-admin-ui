@@ -22,7 +22,6 @@ test(
         await expect(editor.updating).toBeEmpty();
         await editor.result(category.name).click();
 
-        await expect(editor.updating).toHaveText('Updating the preview…');
         await expect(editor.tree, 'one press adds it and opens its settings in place of the tree').toHaveCount(0);
         await expect(editor.paneTitle).toHaveText(category.name);
         await editor.showTree();

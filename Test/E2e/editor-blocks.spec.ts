@@ -31,9 +31,13 @@ test(
     { tag: ADMIN_TAG },
     async ({ menusPage, shop, catalogue, galleryPicture }) => {
         test.setTimeout(240_000);
-        const target = await catalogue.makeCategory('Admin flow Block target');
+        const { parent: target } = await catalogue.makeGroup({
+            name: 'Admin flow Block target',
+            children: [{ name: 'Admin flow Block child', buyable: true }],
+        });
         const staticBlock = await catalogue.makeStaticBlock('admin-flow-block', 'Admin flow block words');
         const filterable = await catalogue.findFilterable();
+        const selling = await catalogue.findSelling(3);
         const menu = await shop.makeMenu({ name: 'Admin flow blocks', place: 'header', seed: 'empty', live: false });
         await shop.setDraft(menu.id, {
             v: 1,
@@ -51,18 +55,15 @@ test(
         const categories = await editor.addBlock('c_panel', BLOCK_KINDS.categories);
 
         await form.getByLabel('Heading').fill('Admin flow categories heading');
-        await form.getByLabel('Subcategories of', { exact: true }).selectOption('root');
+        await form.getByLabel('Subcategories of', { exact: true }).selectOption(String(target.id));
 
         const links = await editor.addBlock('c_panel', BLOCK_KINDS.links);
 
         await form.getByLabel('Heading').fill('Admin flow links heading');
-        // A block of links holds one kind of part, so its row's menu adds a link straight away; the link is then
-        // pointed at the category in its own settings.
-        const link = await editor.idAdded(async () => editor.takeOffer(links, 'Add inside it'));
-
-        await editor.choose(link);
-        await form.getByLabel('Leads to').selectOption({ label: 'A category' });
-        await form.getByLabel('Category', { exact: true }).selectOption(String(target.id));
+        // The block's own settings list its links, and it stays open while they are added.
+        await form.getByLabel('Add a link to').selectOption(`cat:${String(target.id)}`);
+        await expect(form.getByRole('button', { name: target.name, exact: true })).toBeVisible();
+        await expect(editor.paneKind).toHaveText(BLOCK_KINDS.links);
 
         const filter = await editor.addBlock('c_panel', BLOCK_KINDS.filter);
 
@@ -82,6 +83,7 @@ test(
             await expect(gallery).toBeHidden();
         });
 
+        await editor.openMore();
         await form.getByLabel('Width', { exact: true }).fill('300');
         await form.getByLabel('Height', { exact: true }).fill('200');
 
@@ -89,7 +91,7 @@ test(
 
         await form.getByLabel('Heading').fill('Admin flow products heading');
         await form.getByRole('radio', { name: /^Newest first/ }).check();
-        await form.getByLabel('From the category').selectOption('root');
+        await form.getByLabel('From the category').selectOption(String(selling));
         await form.getByRole('group', { name: 'How many' }).getByRole('button', { name: '3' }).click();
 
         await editor.expectSaved();

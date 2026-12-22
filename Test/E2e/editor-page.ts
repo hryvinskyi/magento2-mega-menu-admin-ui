@@ -64,7 +64,7 @@ export class EditorPage {
 
     /** The tree of the menu: its bar and everything that stands under it. */
     get tree(): Locator {
-        return this.page.getByRole('tree', { name: 'The parts of the menu' });
+        return this.page.getByRole('tree', { name: 'Items of the menu' });
     }
 
     /** What the screen says about the saving, above its regions. */
@@ -189,10 +189,19 @@ export class EditorPage {
         return added;
     }
 
+    /** Opens the settings an inspector keeps closed; leaves them open when they already are. */
+    async openMore(): Promise<void> {
+        const more = this.form.locator('details.mega-menu-form__more');
+        if (await more.getAttribute('open') === null) {
+            await more.locator('summary').click();
+        }
+    }
+
     /** A heading one character beyond the shop's limit keeps the block on screen but prevents saving. */
     async addRefusedCmsBlock(holderId: string, identifier: string): Promise<string> {
         const id = await this.addBlock(holderId, BLOCK_KINDS.page);
         await this.form.getByRole('combobox', { name: 'Block', exact: true }).selectOption(identifier);
+        await this.openMore();
         const heading = 'Too long '.padEnd(256, 'x');
         await this.form.getByRole('textbox', { name: 'Heading', exact: true }).fill(heading);
         await expect(this.strips).toContainText(

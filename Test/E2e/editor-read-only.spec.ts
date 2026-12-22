@@ -36,6 +36,7 @@ test(
 
             await viewing.admin.open();
             await viewing.admin.follow(page.locator('[data-ui-id="menu-hryvinskyi-megamenuadminui-mega-menu"] > a'));
+            await viewing.admin.follow(viewing.tabs.getByRole('link', { name: 'Menus', exact: true }));
             // A role that may not change menus has no New menu button, so the list is waited for by the row.
             await expect(viewing.row('Admin flow viewed')).toBeVisible();
             const editor = await EditorPage.pressRow(viewing, 'Admin flow viewed');
@@ -54,10 +55,11 @@ test(
             await expect(editor.row('i_alpha')).toHaveAttribute('draggable', 'false');
             await expect(page.getByText('Space picks a part up')).toHaveCount(0);
 
-            // A part is read in its form, every field of which is shut, and the lists that add to a panel are not drawn.
+            // A part is read in its form: each field says what it holds and has nothing to type in, and the lists that
+            // add to a panel are not drawn.
             await editor.choose('i_beta');
-            await expect(editor.form.getByLabel('Title', { exact: true }).first()).toBeDisabled();
-            await expect(editor.form.getByRole('group', { name: 'Kind' }).getByRole('button', { name: 'Panel', pressed: true })).toBeDisabled();
+            await expect(editor.form.getByRole('group', { name: 'Title', exact: true })).toHaveText('Beta');
+            await expect(editor.form.getByRole('group', { name: 'Kind', exact: true })).toHaveText('Panel');
             await expect(editor.form.locator('input:enabled:not([readonly]), select:enabled, textarea:enabled:not([readonly])')).toHaveCount(0);
             await expect(editor.form.locator('button:enabled'), 'only the link to the part’s design remains available').toHaveText(['Design']);
             await expect(editor.form.getByRole('button', { name: 'Add a column' })).toHaveCount(0);

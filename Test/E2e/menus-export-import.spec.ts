@@ -64,7 +64,7 @@ test(
         const download = await menusPage.exportAll();
 
         expect(download.suggestedFilename()).toBe(fileName);
-        await expect(menusPage.strip).toHaveText(SENTENCES.result.exportedAll(2, fileName));
+        await expect(menusPage.strip).toHaveText(SENTENCES.result.exportedAll((await shop.identifiers()).length, fileName));
     },
 );
 
@@ -105,6 +105,7 @@ test(
     async ({ menusPage, shop }, testInfo) => {
         const notExport = testInfo.outputPath('not-an-export.json');
 
+        const before = await shop.identifiers();
         fs.writeFileSync(notExport, '{"hello": "world"}');
         await menusPage.openFromMenu();
         await menusPage.importDrawer.open(menusPage.importButton);
@@ -114,6 +115,6 @@ test(
         await expect(menusPage.importDrawer.refusal).toContainText(SENTENCES.import.notAMenuExportTitle);
         await expect(menusPage.importDrawer.refusal).toContainText(SENTENCES.import.notAMenuExportText('hello'));
         await expect(menusPage.importDrawer.run).toBeDisabled();
-        expect(await shop.identifiers(), 'nothing was imported').toEqual([]);
+        expect(await shop.identifiers(), 'nothing was imported').toEqual(before);
     },
 );

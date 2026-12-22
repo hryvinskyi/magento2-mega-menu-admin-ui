@@ -18,7 +18,8 @@ test(
         const live = menusPage.row('Admin flow live');
         const draft = menusPage.row('Admin flow draft');
 
-        await expect(menusPage.card).toContainText(SENTENCES.cardCount(2, 1));
+        const listed = await menusPage.listed();
+        await expect(menusPage.card).toContainText(SENTENCES.cardCount(listed.menus, listed.live));
         await expect(live.getByText('Live', { exact: true })).toBeVisible();
         await expect(live.locator('.mega-menu-menus__where')).toHaveText(/^Header · .+ · .+ theme$/);
         await expect(live.locator('.mega-menu-menus__bar'), 'a menu started from the catalogue has items in its bar').not.toHaveText('Empty');
@@ -66,6 +67,7 @@ test(
     'the menu of the last row opens whole, every action of it within reach; deleting asks first, in words that fit the menu: live in a header, live without one, never published; Keep it removes nothing and Delete removes the row',
     { tag: ADMIN_TAG },
     async ({ menusPage, shop }) => {
+        const others = await shop.identifiers();
         await shop.makeMenu({ name: 'Admin flow header', place: 'header', seed: 'catalogue', live: true });
         await shop.makeMenu({ name: 'Admin flow by hand', place: 'manual', seed: 'catalogue', live: true });
         await shop.makeMenu({ name: 'Admin flow draft', place: 'manual', seed: 'empty', live: false });
@@ -129,6 +131,7 @@ test(
             'the side column gives the header back to the theme',
         ).toContainText('The theme’s own menu');
 
-        expect(await shop.identifiers(), 'the shop deleted exactly the two menus asked for').toEqual(['admin-flow-draft']);
+        expect((await shop.identifiers()).sort(), 'the shop deleted exactly the two menus asked for')
+            .toEqual([...others, 'admin-flow-draft'].sort());
     },
 );

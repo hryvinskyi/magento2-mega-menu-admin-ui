@@ -68,8 +68,14 @@ test(
         // Leaving one out takes it from the preview, and the group goes on following the catalogue for the rest.
         await rows.getByRole('button', { name: `Leave out ${pants.name}`, exact: true }).click();
 
-        await expect(rows.filter({ hasText: pants.name })).toContainText('Left out: you left it out of this group.');
-        await expect(editor.form.locator('.mega-menu-group__summary')).toHaveText('The menu leaves 2 of them out.');
+        await expect(
+            rows.filter({ hasText: pants.name }).getByRole('button', { name: `Show ${pants.name}`, exact: true }),
+            'its row offers the way back',
+        ).toBeVisible();
+        await expect(
+            editor.form.locator('.mega-menu-group__summary'),
+            'the count is of what the menu leaves out by itself, not of what a person did',
+        ).toHaveText('The menu leaves 1 of them out.');
         await editor.expectSaved();
         await expect(printed, 'the preview no longer prints it').toHaveText(['Admin flow Tops', 'Admin flow Coats']);
 

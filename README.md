@@ -183,4 +183,4 @@ Run from the Magento root.
 
 ## Translations
 
-English, Ukrainian and German cover the current screens. The other dictionaries include earlier interface text and fall back to English for missing phrases. Review the wording in each target locale before deployment.
+The wording ships in `en_US` and 25 more locales: the official languages of the European Union, Norwegian Bokmål and Ukrainian. Every dictionary covers every phrase. The translations are machine-made and no native speaker has read them. Override a phrase in a theme or a language pack.

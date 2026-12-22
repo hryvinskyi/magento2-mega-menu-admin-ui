@@ -44,7 +44,7 @@ test(
         await editor.takeOffer('c_beta', 'Add a block');
 
         await expect(editor.paneTitle, 'the adding opens for the part whose row asked for it').toHaveText('Add a block');
-        await expect(editor.paneTrail).toHaveText('Beta › Column 1');
+        await expect(editor.paneTrail).toHaveText('Beta › column 1');
         await expect(editor.tree, 'in the column, in place of the menu').toHaveCount(0);
     },
 );
@@ -68,7 +68,7 @@ test(
 
         const copy = await editor.idAdded(async () => editor.takeOffer('i_gamma', 'Duplicate'));
 
-        expect(await editor.barNames(), 'duplicating puts a copy of the part beside it').toEqual(['Alpha', 'Beta', 'Gamma', 'Gamma']);
+        expect(await editor.barNames(), 'duplicating puts a copy of the part beside it, named as one').toEqual(['Alpha', 'Beta', 'Gamma', 'Gamma (copy)']);
         await expect.poll(async () => (await shop.draftOf(menu.id)).kids.map(part => part['id']), {
             message: 'the draft the engine holds is what the menu did, the copy under an identifier of its own',
         }).toEqual(['i_alpha', 'i_beta', 'i_gamma', copy]);

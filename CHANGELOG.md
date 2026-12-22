@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Every phrase in the dictionaries of all 26 locales. The new rows are machine-translated.
 - Open Mega Menu on Overview and show publication state, written bar and scheduled changes in Menus.
 - Overview shows the menu visitors get now in a frame that answers the pointer, says what comes next and when the regular
   menu is back, and lists what needs a look: a bar that wraps now or will wrap on the day a campaign takes over, a page or

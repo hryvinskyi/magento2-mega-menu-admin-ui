@@ -140,7 +140,7 @@ test(
         await expect(
             editor.form.locator('.mega-menu-form__heading'),
             'an item’s fields stand in the groups its kind names, in its own order',
-        ).toHaveText(['Title and link', 'Submenu', 'Emphasis', 'Display', 'Submenu', 'Design']);
+        ).toHaveText(['Title and link', 'Submenu', 'Emphasis', 'Display', 'Design']);
     },
 );
 
@@ -156,31 +156,30 @@ test(
         });
         const editor = await EditorPage.openFromRow(menusPage, 'Admin flow rows');
 
-        await editor.expand('i_beta', 'c_beta', 'b_help');
+        await editor.expand('i_beta', 'c_beta');
         const glyphs = await glyphsOf(editor);
 
-        expect(Object.keys(glyphs).sort(), 'the tree draws a row for every part of the draft').toEqual(
-            ['b_help', 'c_beta', 'i_alpha', 'i_beta', 'i_gamma', 'l_contact'],
+        expect(Object.keys(glyphs).sort(), 'the tree draws a row for every part but the links of a block, which its settings list').toEqual(
+            ['b_help', 'c_beta', 'i_alpha', 'i_beta', 'i_gamma'],
         );
         expect(
             Object.entries(glyphs).filter(([, glyph]) => glyph === '').map(([id]) => id),
             'every row draws a glyph',
         ).toEqual([]);
         expect(glyphs['i_alpha'], 'two items leading to addresses use the same glyph').toBe(glyphs['i_gamma']);
-        expect(glyphs['i_alpha'], 'an address uses the link glyph').toBe(glyphs['l_contact']);
         expect(
-            new Set([glyphs['i_beta'], glyphs['c_beta'], glyphs['b_help'], glyphs['l_contact']]).size,
-            'a panel opener, a column, a block of links and a link each draw a glyph of their own',
+            new Set([glyphs['i_alpha'], glyphs['i_beta'], glyphs['c_beta'], glyphs['b_help']]).size,
+            'an address, a panel opener, a column and a block of links each draw a glyph of their own',
         ).toBe(4);
 
-        await editor.row('i_beta').getByRole('button', { name: 'Hide what is inside Beta' }).click();
+        await editor.row('i_beta').getByRole('button', { name: 'Collapse Beta' }).click();
 
         expect(await editor.partIds(), 'what the item holds is no longer drawn').toEqual(['i_alpha', 'i_beta', 'i_gamma']);
 
-        await editor.row('i_beta').getByRole('button', { name: 'Show what is inside Beta' }).click();
+        await editor.row('i_beta').getByRole('button', { name: 'Expand Beta' }).click();
 
         expect(await editor.partIds(), 'and is drawn again').toEqual(
-            ['i_alpha', 'i_beta', 'c_beta', 'b_help', 'l_contact', 'i_gamma'],
+            ['i_alpha', 'i_beta', 'c_beta', 'b_help', 'i_gamma'],
         );
     },
 );

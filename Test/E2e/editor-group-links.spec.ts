@@ -35,18 +35,14 @@ test(
         });
         const editor = await EditorPage.openFromRow(menusPage, 'Admin flow group links');
 
-        await editor.expand('i_shop', 'c_one');
-        await editor.choose('b_groups');
-        await editor.form.getByLabel('Move to the end of').selectOption('c_two');
+        await editor.expand('i_shop', 'c_one', 'c_two');
+        await editor.drag('b_groups', { parentId: 'c_two', index: 0 });
 
         expect(await editor.treeIds(), 'the block stands in the second column now').toEqual(['i_shop', 'c_one', 'c_two', 'b_groups']);
         await editor.expectSaved();
 
-        // Reading the tree showed the menu again, so the group's own screen is opened for what comes next.
         await editor.choose('b_groups');
         await editor.form.getByRole('button', { name: 'Turn into links of my own' }).click();
-        await expect(editor.form.getByText(/— 2 of them — become links of their own/)).toBeVisible();
-        await editor.form.getByRole('button', { name: 'Turn into links', exact: true }).click();
 
         // What takes the group's place keeps its identifier, so the pane stays open and says what it now is.
         await expect(editor.paneKind, 'a block of links stands where the group stood').toHaveText('Links');
