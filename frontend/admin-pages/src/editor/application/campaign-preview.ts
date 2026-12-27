@@ -4,7 +4,8 @@
  * GitHub: https://github.com/hryvinskyi
  */
 
-import type { DraftLoading, LoadedDraft } from './ports.ts';
+import type { DraftKeeping } from 'Hryvinskyi_StorefrontPreviewAdminUi/preview-editor';
+import type { DraftContent, DraftLoading, LoadedDraft } from './ports.ts';
 
 interface CampaignSource {
     readonly version: number;
@@ -23,3 +24,18 @@ export function replacementToken(source: CampaignSource, loaded: LoadedDraft): s
         && loaded.revision === source.revision && loaded.version.revision === source.revision
         && loaded.baseKey === source.baseKey ? loaded.previewToken ?? null : null;
 }
+
+/**
+ * Keeps nothing new: a campaign nobody may change is read again, and the copy the shop made of it then is drawn. It
+ * fails when the campaign, or the regular menu under it, is not the one on the screen any more.
+ */
+export const rereadCampaign = (source: CampaignPreview): DraftKeeping<DraftContent> => ({
+    async keep(_content, _replacing, signal) {
+        const token = replacementToken(source, await source.loading.read(signal, source.version));
+        if (token === null) {
+            throw new Error('The campaign on the screen is not the one the shop has now.');
+        }
+
+        return { token };
+    },
+});

@@ -22,7 +22,6 @@ import { createLatestRequest, type Logger } from '@hryvinskyi/admin-ui';
 import type { FromThePreview } from 'Hryvinskyi_MegaMenuApi/preview-protocol';
 import { pagesIn, type EditorFacts, type PreviewPage } from '../adapters/editor-document.ts';
 import { viewedAddress, type PreviewAddressing, type Viewed } from '../application/view-as.ts';
-import { originOf } from '../application/preview-messages.ts';
 import {
     dayLooked,
     differsFromStart,
@@ -106,7 +105,7 @@ export function useViewAs(
             page: view.page,
         }).then((viewed) => {
             if (!current) return;
-            if (viewed && originOf(viewed.address)) {
+            if (viewed && URL.canParse(viewed.address)) {
                 setAnswered(viewed);
             } else {
                 setUnsigned(key);

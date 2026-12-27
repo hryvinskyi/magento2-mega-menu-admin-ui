@@ -10,6 +10,11 @@
                 "../../../AdminUi/frontend/admin-ui/types/pure.d.ts",
                 "../../../magento2-admin-ui/frontend/admin-ui/types/pure.d.ts",
                 "../../../../../../vendor/hryvinskyi/magento2-admin-ui/frontend/admin-ui/types/pure.d.ts"
+            ],
+            "Hryvinskyi_StorefrontPreviewAdminUi/fit-frame": [
+                "../../../StorefrontPreviewAdminUi/frontend/preview-editor/src/domain/fit-frame.ts",
+                "../../../magento2-storefront-preview-admin-ui/frontend/preview-editor/src/domain/fit-frame.ts",
+                "../../../../../../vendor/hryvinskyi/magento2-storefront-preview-admin-ui/frontend/preview-editor/src/domain/fit-frame.ts"
             ]
         }
     },

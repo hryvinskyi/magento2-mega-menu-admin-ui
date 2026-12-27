@@ -26,6 +26,8 @@
             <module name="Hryvinskyi_Icons"/>
             <module name="Hryvinskyi_MegaMenu"/>
             <module name="Hryvinskyi_MegaMenuApi"/>
+            <module name="Hryvinskyi_StorefrontPreview"/>
+            <module name="Hryvinskyi_StorefrontPreviewAdminUi"/>
             <module name="Hryvinskyi_UiFormElements"/>
         </sequence>
     </module>

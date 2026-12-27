@@ -6,18 +6,15 @@
 
 import type { ComponentChildren, JSX, Ref } from 'preact';
 import { usePage } from '@hryvinskyi/admin-ui';
+import { fitFrame, useMeasuredWidth, type PreviewFrames } from 'Hryvinskyi_StorefrontPreviewAdminUi/preview-editor';
 import type { Timers } from '../application/autosave.ts';
 import type { DraftOnScreen } from '../application/editor-state.ts';
-import type { PreviewFrames } from '../application/ports.ts';
-import type { LiveControls } from './use-live-preview.ts';
 import type { StorePreview } from '../application/preview.ts';
 import type { Viewed } from '../application/view-as.ts';
-import { DESKTOP_HEIGHT, fitFrame, fitPhone } from '../domain/preview-frame.ts';
+import { DESKTOP_HEIGHT, fitPhone } from '../domain/preview-frame.ts';
 import { PreviewStage } from './PreviewStage.tsx';
 import { PreviewStrips } from './PreviewStrips.tsx';
-import { useMeasuredWidth } from './use-measured-width.ts';
-import { usePreview } from './use-preview.ts';
-import type { PreviewListening } from './use-preview-messages.ts';
+import { usePreview, type LiveControls, type PreviewListening } from './use-preview.ts';
 
 export interface PreviewRegionProps {
     readonly panel?: Ref<HTMLDivElement>;

@@ -12,25 +12,26 @@ namespace Hryvinskyi\MegaMenuAdminUi\Model\Editor;
 use Hryvinskyi\AdminSetupWizard\Api\Exception\InvalidWizardRequestException;
 use Hryvinskyi\AdminSetupWizard\Api\Http\JsonBodyInterface;
 use Hryvinskyi\MegaMenuAdminUi\Model\Editor\Refusal\TooLargeBodyException;
-use Magento\Framework\App\PlainTextRequestInterface;
+use Hryvinskyi\StorefrontPreviewAdminUi\Api\DraftBodyInterface;
+use Hryvinskyi\StorefrontPreviewAdminUi\Api\Exception\DraftBodyTooLargeException;
 use Magento\Framework\App\RequestInterface;
 
 /**
  * Reads the JSON body that carries a draft on the editor's screen to the preview, measured before it is decoded
  *
- * The screen sends its draft after every pause in the typing, and every draft accepted is held in the shop's cache
- * for a while, so a body is bounded: one larger than 512 KB is refused as too large and is never decoded.
+ * The screen sends its draft as the person edits, and every draft accepted is held in the shop's cache for a while,
+ * so a body is bounded: one larger than a draft may be is refused as too large and is never decoded.
  */
 class PreviewDraftBody
 {
-    /** The largest body read, in bytes */
-    public const MAX_BODY_BYTES = 512 * 1024;
-
     /**
-     * @param JsonBodyInterface $jsonBody
+     * @param DraftBodyInterface $body Measures the body
+     * @param JsonBodyInterface $jsonBody Decodes it
      */
-    public function __construct(private readonly JsonBodyInterface $jsonBody)
-    {
+    public function __construct(
+        private readonly DraftBodyInterface $body,
+        private readonly JsonBodyInterface $jsonBody
+    ) {
     }
 
     /**
@@ -43,8 +44,9 @@ class PreviewDraftBody
      */
     public function read(RequestInterface $request): array
     {
-        $content = $request instanceof PlainTextRequestInterface ? $request->getContent() : '';
-        if (strlen((string) $content) > self::MAX_BODY_BYTES) {
+        try {
+            $this->body->read($request);
+        } catch (DraftBodyTooLargeException) {
             throw new TooLargeBodyException(__('The draft is larger than a preview reads.'));
         }
 

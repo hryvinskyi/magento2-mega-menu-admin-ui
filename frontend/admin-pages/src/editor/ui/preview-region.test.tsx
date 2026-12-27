@@ -14,13 +14,13 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { useState } from 'preact/hooks';
 import { act, cleanup, fireEvent, render, screen, type RenderResult } from '@testing-library/preact';
 import { KitProvider, PageProvider } from '@hryvinskyi/admin-ui';
+import type { FrameFinding, PreviewFrames } from 'Hryvinskyi_StorefrontPreviewAdminUi/preview-editor';
 import { DRAFT_REVISION, editorData, editorWording } from '../../test/editor-document-fixtures.ts';
 import { editorFacts, testKit, testPage } from '../../test/editor-harness.tsx';
 import { fakeTime } from '../../test/fake-time.ts';
 import { changed, drafted, saved } from '../../test/preview-fixtures.ts';
 import type { DraftOnScreen, EditorEvent } from '../application/editor-state.ts';
-import type { FrameFinding, PreviewFrames } from '../application/ports.ts';
-import { chosenPreview, LOAD_DEADLINE_MS, SWAP_FADE_MS, type StorePreview } from '../application/preview.ts';
+import { chosenPreview, type StorePreview } from '../application/preview.ts';
 import type { AddressAsk, PreviewAddressing } from '../application/view-as.ts';
 import { PreviewRegion } from './PreviewRegion.tsx';
 import { useViewAs } from './use-view-as.ts';
@@ -37,6 +37,12 @@ const PREVIEWS: readonly StorePreview[] = [
     { storeId: 1, address: ENGLISH },
     { storeId: 2, address: GERMAN },
 ];
+
+/** How long a page may take to arrive before the region says that it did not come, in milliseconds. */
+const LOAD_DEADLINE_MS = 30_000;
+
+/** How long the page swapped in fades in over the one before it, which then leaves, in milliseconds. */
+const SWAP_FADE_MS = 200;
 
 /** The width of the screen the tests draw the storefront at. */
 const SCREEN_WIDTH = 1024;

@@ -5,6 +5,18 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-27
+
+### Changed
+- `hryvinskyi/magento2-storefront-preview-admin-ui` gives the editor's origin and measures the draft that is sent for the
+  preview, and `hryvinskyi/magento2-storefront-preview` writes the token of a draft into an address. The endpoints
+  answer as before.
+- The scripts of the pages are built with the stage, the frames, the exchange of messages and the sending of drafts from
+  `hryvinskyi/magento2-storefront-preview-admin-ui`. The class names, the attributes and the messages are the same.
+
+### Removed
+- `Model\Editor\EditorOrigin`. `EditorOriginInterface` of `hryvinskyi/magento2-storefront-preview-admin-ui` replaces it.
+
 ## [1.0.0] - 2026-12-22
 
 ### Added

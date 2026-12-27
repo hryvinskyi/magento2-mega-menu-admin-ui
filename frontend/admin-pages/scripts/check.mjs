@@ -12,14 +12,15 @@
  *   node scripts/check.mjs <tsconfig> ...  the projects named
  *
  * The workspace maps the bare specifiers of what other packages publish in its own tsconfig.json — the kit's
- * declarations, the expression builder's, and the preview protocol's source — one candidate location per layout each
+ * declarations, the expression builder's, and the preview's sources — one candidate location per layout each
  * package may be installed in. Before anything is compiled, every mapped specifier must resolve to a file that exists;
  * otherwise the check stops with a message naming the specifier and every place tried, rather than the compiler's
  * "cannot find module". The sources and tests are one project; the workspace's own scripts are another, checked as
  * JavaScript with their JSDoc types. The pure modules (each `src/<page>/domain/`) are a third, checked without the DOM
  * and without the UI library: their project maps the kit's specifier to the kit's pure declarations
- * (`types/pure.d.ts`) alone, so a pure module that reached for a component, the page or the network would not
- * compile. The settings page's scripts, which the admin loads as they are written, are a fourth.
+ * (`types/pure.d.ts`) and, of the preview's sources, only the calculation that fits a page to its stage, so a pure
+ * module that reached for a component, the page or the network would not compile. The settings page's scripts, which
+ * the admin loads as they are written, are a fourth.
  *
  * The page loads one UI library, the kit's, so this workspace builds and tests against the same version: the check
  * fails when the kit pins another one. Exits non-zero when a package is missing, the versions differ, or a project
@@ -44,13 +45,16 @@ export const PROJECTS = Object.freeze([
 
 /**
  * The specifiers the workspace's tsconfig maps to what other packages publish: the kit's declarations, the expression
- * builder's, and the source of the preview protocol, which the build bundles.
+ * builder's, and the sources of the preview — its protocols and its editor's side — which the build bundles.
  */
 const PUBLISHED = Object.freeze([
     '@hryvinskyi/admin-ui',
     '@hryvinskyi/admin-ui/testing',
     'Hryvinskyi_UiFormElements/js/expression-builder/mount',
     'Hryvinskyi_MegaMenuApi/preview-protocol',
+    'Hryvinskyi_StorefrontPreview/preview-protocol',
+    'Hryvinskyi_StorefrontPreviewAdminUi/preview-editor',
+    'Hryvinskyi_StorefrontPreviewAdminUi/fit-frame',
 ]);
 
 /**

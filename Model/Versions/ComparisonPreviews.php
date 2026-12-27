@@ -13,6 +13,7 @@ use Hryvinskyi\MegaMenuAdminUi\Model\Editor\PreviewAddresses;
 use Hryvinskyi\MegaMenuApi\Api\Data\Version\DraftContentInterface;
 use Hryvinskyi\MegaMenuApi\Api\Preview\KeptDraftsInterface;
 use Hryvinskyi\MegaMenuApi\Api\Preview\PreviewVisitFactoryInterface;
+use Hryvinskyi\StorefrontPreview\Api\DraftAddressInterface;
 use Magento\Customer\Api\Data\GroupInterface;
 
 /**
@@ -28,12 +29,14 @@ class ComparisonPreviews
      * @param PreviewAddresses $addresses
      * @param PreviewVisitFactoryInterface $visits
      * @param KeptDraftsInterface $kept
+     * @param DraftAddressInterface $drafts Writes the token into an address
      * @param string $homePage The identifier of the page the frames show
      */
     public function __construct(
         private readonly PreviewAddresses $addresses,
         private readonly PreviewVisitFactoryInterface $visits,
         private readonly KeptDraftsInterface $kept,
+        private readonly DraftAddressInterface $drafts,
         private readonly string $homePage
     ) {
     }
@@ -61,11 +64,9 @@ class ComparisonPreviews
             return self::UNAVAILABLE;
         }
 
-        $prefix = $address . (str_contains($address, '?') ? '&' : '?') . 'draft=';
-
         return [
-            'regular' => $prefix . rawurlencode($this->kept->keep($menuId, $regular)),
-            'selected' => $prefix . rawurlencode($this->kept->keep($menuId, $selected)),
+            'regular' => $this->drafts->withDraft($address, $this->kept->keep($menuId, $regular)),
+            'selected' => $this->drafts->withDraft($address, $this->kept->keep($menuId, $selected)),
         ];
     }
 }

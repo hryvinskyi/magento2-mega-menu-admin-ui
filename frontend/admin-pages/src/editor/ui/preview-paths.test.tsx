@@ -74,3 +74,14 @@ it('cancels the ready frame’s show before replacing a copy reported expired by
     await channel.report(drawn('first', 'expired'));
     assert.deepEqual(events, ['keep', 'cancel', 'keep']);
 });
+
+it('says of a campaign whose first draft the engine will not read where its fault is, and nothing of the storefront', async () => {
+    const version = { ...campaignVersion(), startsAt: null, endsAt: null };
+    const editor = drawEditor(editorData({ previews, version, versions: [version] }), {
+        keeping: { keep: async () => ({ path: 'kids[0].t' }) },
+    });
+    await editor.read(treeOf(storedBar()));
+    await waitFor(() => assert.ok(screen.queryByText(/editor\.preview\.invalid/)));
+    assert.equal(editor.container.querySelectorAll('iframe').length, 0);
+    assert.ok(!screen.queryByText(/editor\.preview\.refused/));
+});

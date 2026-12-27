@@ -10,6 +10,7 @@ import { setImmediate } from 'node:timers/promises';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
 import { KitProvider } from '@hryvinskyi/admin-ui';
 import { drawn, mode, show } from 'Hryvinskyi_MegaMenuApi/preview-protocol';
+import { windowMessages } from 'Hryvinskyi_StorefrontPreviewAdminUi/preview-editor';
 import {
     campaignVersion, draftVersion, editorData, editorDocument, editorPhrases, editorUrl, editorWording, loadAnswer,
 } from '../../test/editor-document-fixtures.ts';
@@ -18,7 +19,6 @@ import { fakeTime } from '../../test/fake-time.ts';
 import { connectFrame } from '../../test/frame-channel.ts';
 import { pageEditorClient } from '../adapters/editor-client.ts';
 import { parseEditorDocument } from '../adapters/editor-document.ts';
-import { windowMessages } from '../adapters/preview.ts';
 import { EditorIsland } from './EditorIsland.tsx';
 
 afterEach(cleanup);

@@ -11,7 +11,6 @@ namespace Hryvinskyi\MegaMenuAdminUi\Test\Unit\Model\Editor;
 
 use Hryvinskyi\AdminSetupWizard\Api\Exception\InvalidWizardRequestException;
 use Hryvinskyi\MegaMenuAdminUi\Model\Editor\CustomerGroups;
-use Hryvinskyi\MegaMenuAdminUi\Model\Editor\EditorOrigin;
 use Hryvinskyi\MegaMenuAdminUi\Model\Editor\PreviewAddresses;
 use Hryvinskyi\MegaMenuAdminUi\Model\Editor\ViewAsAddress;
 use Hryvinskyi\MegaMenuAdminUi\Model\Editor\ViewAsPages;
@@ -20,6 +19,7 @@ use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidPreviewVisitException;
 use Hryvinskyi\MegaMenuApi\Api\Preview\PreviewAddressInterface;
 use Hryvinskyi\MegaMenuApi\Api\Preview\PreviewAddressProviderInterface;
 use Hryvinskyi\MegaMenuApi\Api\Preview\PreviewVisitFactoryInterface;
+use Hryvinskyi\StorefrontPreviewAdminUi\Model\EditorOrigin;
 use Magento\Customer\Api\Data\GroupInterface;
 use Magento\Customer\Api\GroupManagementInterface;
 use Magento\Framework\App\Request\Http;

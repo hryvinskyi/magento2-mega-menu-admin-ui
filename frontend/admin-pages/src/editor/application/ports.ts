@@ -164,25 +164,6 @@ export interface PublishAsking {
     takeBack(signal: AbortSignal): Promise<AskedPublish | null>;
 }
 
-/** What a preview frame that has finished loading shows, as far as the editor is allowed to read it. */
-export type FrameFinding =
-    /** A page the storefront drew. */
-    | 'drawn'
-    /** The storefront's own sentence that the mega menu is switched off in this store view. */
-    | 'switchedOff'
-    /** The browser gives this page no document of the frame: the storefront refused to be framed, or it is another origin. */
-    | 'unreadable';
-
-/** The part of a frame the editor reads: the document it shows, which is nothing when the browser keeps it back. */
-export interface FramedPage {
-    readonly contentDocument: { querySelector(selector: string): unknown } | null;
-}
-
-export interface PreviewFrames {
-    /** What a loaded frame shows. */
-    read(frame: FramedPage): FrameFinding;
-}
-
 /**
  * One thing of the shop a menu could link to, as the server found it. The reference is the whole of what goes into
  * the tree, so a screen adds it without knowing what a reference of that kind holds.
@@ -269,27 +250,6 @@ export interface GroupConverting {
      * part, and when the engine refuses the group the conversion.
      */
     linksOf(partId: string, storeId: number, signal: AbortSignal): Promise<NewPart>;
-}
-
-/** A message another document posted to this page, as the editor is handed one. */
-export interface PostedMessage {
-    /** The origin of the document that posted it. */
-    readonly origin: string;
-    /** The window it was posted from, which is how one frame of this page is told from another. */
-    readonly source: unknown;
-    /** What was posted, unread. */
-    readonly data: unknown;
-}
-
-export interface PreviewMessages {
-    /** Hears every message posted to this page until the function it answers with is called. */
-    listen(heard: (posted: PostedMessage) => void): () => void;
-}
-
-/** The window of a frame, as the editor posts a message to it. */
-export interface FrameWindow {
-    /** Posts the message, which the browser delivers only while the frame shows a page of the origin named. */
-    postMessage(message: unknown, targetOrigin: string): void;
 }
 
 export interface PictureChoosing {

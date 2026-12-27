@@ -42,6 +42,21 @@
                 "../../../magento2-mega-menu-api/frontend/preview-protocol/src/protocol.ts",
                 "../../../../../../vendor/hryvinskyi/magento2-mega-menu-api/frontend/preview-protocol/src/protocol.ts"
             ],
+            "Hryvinskyi_StorefrontPreview/preview-protocol": [
+                "../../../StorefrontPreview/frontend/preview-protocol/src/protocol.ts",
+                "../../../magento2-storefront-preview/frontend/preview-protocol/src/protocol.ts",
+                "../../../../../../vendor/hryvinskyi/magento2-storefront-preview/frontend/preview-protocol/src/protocol.ts"
+            ],
+            "Hryvinskyi_StorefrontPreviewAdminUi/preview-editor": [
+                "../../../StorefrontPreviewAdminUi/frontend/preview-editor/src/index.ts",
+                "../../../magento2-storefront-preview-admin-ui/frontend/preview-editor/src/index.ts",
+                "../../../../../../vendor/hryvinskyi/magento2-storefront-preview-admin-ui/frontend/preview-editor/src/index.ts"
+            ],
+            "Hryvinskyi_StorefrontPreviewAdminUi/fit-frame": [
+                "../../../StorefrontPreviewAdminUi/frontend/preview-editor/src/domain/fit-frame.ts",
+                "../../../magento2-storefront-preview-admin-ui/frontend/preview-editor/src/domain/fit-frame.ts",
+                "../../../../../../vendor/hryvinskyi/magento2-storefront-preview-admin-ui/frontend/preview-editor/src/domain/fit-frame.ts"
+            ],
             "Hryvinskyi_UiFormElements/js/expression-builder/mount": [
                 "../../../UiFormElements/types/mount.d.ts",
                 "../../../magento2-ui-form-elements/types/mount.d.ts",

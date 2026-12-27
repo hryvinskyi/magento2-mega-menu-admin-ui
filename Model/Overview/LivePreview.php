@@ -16,6 +16,7 @@ use Hryvinskyi\MegaMenuApi\Api\Preview\KeptDraftsInterface;
 use Hryvinskyi\MegaMenuApi\Api\Preview\PreviewVisitFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\ScheduleInterface;
 use Hryvinskyi\MegaMenuApi\Api\Version\DraftContentFactoryInterface;
+use Hryvinskyi\StorefrontPreview\Api\DraftAddressInterface;
 use Magento\Customer\Api\Data\GroupInterface;
 
 /**
@@ -41,13 +42,15 @@ class LivePreview
      * @param KeptDraftsInterface $kept
      * @param PreviewAddresses $addresses
      * @param PreviewVisitFactoryInterface $visits
+     * @param DraftAddressInterface $drafts Writes the token into an address
      */
     public function __construct(
         private readonly ScheduleInterface $schedule,
         private readonly DraftContentFactoryInterface $contents,
         private readonly KeptDraftsInterface $kept,
         private readonly PreviewAddresses $addresses,
-        private readonly PreviewVisitFactoryInterface $visits
+        private readonly PreviewVisitFactoryInterface $visits,
+        private readonly DraftAddressInterface $drafts
     ) {
     }
 
@@ -90,8 +93,6 @@ class LivePreview
         $visit = $this->visits->create(GroupInterface::NOT_LOGGED_IN_ID, $day, self::HOME, null, null);
         $address = $this->addresses->ofVisit($menuId, $storeId, $visit);
 
-        return $address === null
-            ? null
-            : $address . (str_contains($address, '?') ? '&' : '?') . 'draft=' . rawurlencode($token);
+        return $address === null ? null : $this->drafts->withDraft($address, $token);
     }
 }

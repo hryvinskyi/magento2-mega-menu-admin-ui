@@ -247,6 +247,17 @@ it('offers the family bar screens and sends the drawer, phone selection and visi
     assert.ok(frame.isConnected);
 });
 
+it('stands the page in a phone while the menu is looked at on one, and nowhere else', async () => {
+    await live();
+    const stage = document.querySelector('.mega-menu-editor__stage');
+    for (const [name, phone] of [['phone', 'true'], ['l', null]] as const) {
+        const button = document.querySelector('[data-mm-bp="' + name + '"]');
+        assert.ok(button, name);
+        fireEvent.click(button);
+        assert.equal(stage?.getAttribute('data-phone'), phone);
+    }
+});
+
 const column = async () => {
     const editor = drawEditor(editorData({ previews, partKinds: [
         describedItem(), describedKind({ code: 'col', places: ['panel'], placeOfChildren: 'column' }),

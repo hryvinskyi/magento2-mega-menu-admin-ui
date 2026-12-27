@@ -136,3 +136,24 @@ it('reopens the selected tab after closing Phone on desktop and leaves Try to th
     click('[data-mm-bp="l"]');
     assert.ok(!sent.some(message => message.type === 'open' && message.partId !== null));
 });
+
+it('opens Add a block from the page on the stage while the next one loads', async () => {
+    const shown = await preview({ keeping: { keep: async () => ({ token: 'current' }) } });
+    await shown.tick(300);
+    await shown.report(drawn('current', 'shown'));
+    select('editor.version.storeView', '2');
+    await connectFrame(shown.editor.container);
+    await shown.report(addBlockAsked('column'));
+    assert.ok(screen.queryByRole('heading', { name: editorWording('editor.addBlock.title') }));
+});
+
+it('keeps the place of the preview when the address of its first page could not be signed', async () => {
+    const editor = drawEditor(editorData({
+        previews: [{ storeId: 1, address: 'https://one.test/menu' }], may: { change: false, publish: false },
+    }), { addressing: { addressOf: async () => { throw new Error('Unavailable'); } } });
+    await editor.read(treeOf(storedTree([])));
+    select('editor.viewAs.group', '2');
+    await settle();
+    assert.ok(screen.queryByText(editorWording('editor.preview.visitFailed')));
+    assert.ok(!document.querySelector('.mega-menu-editor__stage')?.hasAttribute('hidden'));
+});

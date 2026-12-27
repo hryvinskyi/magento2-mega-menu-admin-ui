@@ -56,6 +56,7 @@ import {
     type StoreView,
 } from '@hryvinskyi/admin-ui';
 import type { FromThePreview, PreviewMode } from 'Hryvinskyi_MegaMenuApi/preview-protocol';
+import type { PreviewFrames, PreviewMessages } from 'Hryvinskyi_StorefrontPreviewAdminUi/preview-editor';
 import { pagesIn, type EditorDocument, type EditorFacts, type LiveMenu } from '../adapters/editor-document.ts';
 import type { Clock, Timers } from '../application/autosave.ts';
 import { changedSettings, draftOf, selectedPart, unsaved, type DraftOnScreen } from '../application/editor-state.ts';
@@ -71,8 +72,6 @@ import type {
     IconFinding,
     PictureChoosing,
     PictureFiles,
-    PreviewFrames,
-    PreviewMessages,
     ThingSearching,
 } from '../application/ports.ts';
 import type { DisplayRulePorts } from '../application/display-rules.ts';
@@ -90,7 +89,7 @@ import { PHONE } from '../domain/column-widths.ts';
 import { locate } from '../domain/tree.ts';
 import type { Place } from '../domain/placement.ts';
 import { dayLooked } from '../domain/view-as.ts';
-import type { LiveControls } from './use-live-preview.ts';
+import type { LiveControls } from './use-preview.ts';
 import type { Checking } from '../application/checks.ts';
 import { ChecksCard } from './ChecksCard.tsx';
 import type { CheckRoutes } from './check-words.ts';

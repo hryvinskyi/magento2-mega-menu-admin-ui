@@ -5,12 +5,13 @@
  */
 
 /**
- * How the storefront render in the preview is fitted to the stage that holds it, and the screen it is drawn for.
+ * The screen the storefront render in the preview is drawn for, and how a phone stands on the stage that holds it.
  *
  * The theme chooses its layout from the width it is drawn at, so the storefront is drawn at the width of a screen —
  * whatever the stage's width is — and the whole frame is scaled down to the stage: the person sees that screen's
  * menu, smaller, or the phone drawer when requested. The viewport keeps its height as the stage scales.
  */
+import type { FrameFit } from 'Hryvinskyi_StorefrontPreviewAdminUi/fit-frame';
 import { onScreen, PHONE } from './column-widths.ts';
 import { isObject } from './field-values.ts';
 import { firstSubmenu } from '../../shared/domain/submenu.ts';
@@ -28,40 +29,6 @@ const DESKTOP_WIDTH = 1280;
 
 /** The narrowest screen the preview draws by itself: a small desktop's. */
 const DESKTOP_FROM = 1024;
-
-/** What the stage makes of the render. */
-export interface FrameFit {
-    /** Between 0 and 1: the render is never made bigger than it is drawn. */
-    readonly scale: number;
-    /** How tall the render is drawn, so that, scaled, it fills the stage. */
-    readonly frameHeight: number;
-    /** How far from the stage's left edge the render stands: a render narrower than the stage stands in its middle. */
-    readonly left: number;
-    /** The scale as a whole percentage, as the stage's foot reads it. */
-    readonly percent: number;
-}
-
-/**
- * How a render is scaled to the stage, how tall it is drawn, and where it stands.
- *
- * A stage that has no width yet scales the render to nothing.
- *
- * @param stageWidth The stage's inner width, in pixels.
- * @param renderWidth The width of the screen the storefront is drawn at.
- * @param frameHeight The unscaled viewport height, in pixels.
- */
-export function fitFrame(stageWidth: number, renderWidth: number, frameHeight: number): FrameFit {
-    const scale = Number.isFinite(stageWidth) && renderWidth > 0
-        ? Math.min(1, Math.max(0, stageWidth / renderWidth))
-        : 0;
-
-    return {
-        scale,
-        frameHeight,
-        left: Math.max(0, Math.floor((stageWidth - renderWidth * scale) / 2)),
-        percent: Math.round(scale * 100),
-    };
-}
 
 export interface InspectorScreens {
     readonly code: string;

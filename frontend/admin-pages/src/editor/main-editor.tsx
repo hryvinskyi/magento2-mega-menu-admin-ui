@@ -13,6 +13,7 @@
  * It is also where another page of the module finds the checks of a stored draft: `storedDraftChecks`.
  */
 import { createPageClient, startIsland, type JsonClient, type Logger } from '@hryvinskyi/admin-ui';
+import { windowMessages } from 'Hryvinskyi_StorefrontPreviewAdminUi/preview-editor';
 import { browserClock, browserTimers } from './adapters/browser-time.ts';
 import { canvasMeasure } from '../shared/adapters/canvas-measure.ts';
 import { pageChecks } from './adapters/checks.ts';
@@ -28,7 +29,7 @@ import { pageIconFinding } from './adapters/icon-client.ts';
 import { amdMediaBrowser, mediaBrowserPictures, pageModuleLoader } from './adapters/media-picture.ts';
 import { pagePictureFiles } from './adapters/picture-files-client.ts';
 import { pageThingSearch } from './adapters/editor-search.ts';
-import { framedPages, windowMessages } from './adapters/preview.ts';
+import { framedPages } from './adapters/preview.ts';
 import { amdRuleBuilders } from './adapters/rule-builder.ts';
 import { pageRuleClient } from './adapters/rule-client.ts';
 import { pageViewAsClient } from './adapters/view-as-client.ts';

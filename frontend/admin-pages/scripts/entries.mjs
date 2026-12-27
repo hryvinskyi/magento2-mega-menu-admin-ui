@@ -40,17 +40,35 @@ export const PAGES = Object.freeze([
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const config = createRequire(import.meta.url)('../tsconfig.json');
-/** @type {string[]} */
-const protocol = config.compilerOptions.paths['Hryvinskyi_MegaMenuApi/preview-protocol'];
+
+/** The sources of the preview that other packages publish: the menu's protocol, the shared one and its editor's side. */
+const PREVIEW = [
+    'Hryvinskyi_MegaMenuApi/preview-protocol',
+    'Hryvinskyi_StorefrontPreview/preview-protocol',
+    'Hryvinskyi_StorefrontPreviewAdminUi/preview-editor',
+];
+
+/**
+ * The directories a published source may stand in, one for each layout its package may be installed in
+ *
+ * @param {string} specifier
+ * @returns {string[]}
+ */
+function directoriesOf(specifier) {
+    /** @type {string[]} */
+    const places = config.compilerOptions.paths[specifier];
+
+    return places.map((place) => dirname(place));
+}
 
 export default {
     root,
     tsconfig: 'tsconfig.json',
     shared: SHARED.map((specifier) => ({ specifier })),
     // Versions loads the editor's module only to run its checks, so their copies of this code share no state. Each
-    // needs its own changes, scheduling and preview messages.
+    // needs its own changes, scheduling and preview, whose state is that of the frames on its own page.
     // The overview's domain is calculations without state: the list of menus measures a bar with the same ones.
-    bundledIntoEach: ['src/shared', 'src/overview/domain', ...protocol.map(path => dirname(path))],
+    bundledIntoEach: ['src/shared', 'src/overview/domain', ...PREVIEW.flatMap(directoriesOf)],
     refused: [
         {
             label: 'the UI library',

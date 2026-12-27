@@ -16,7 +16,8 @@
  */
 import type { JSX } from 'preact';
 import { Notice, usePage, type MessageRole, type Tone, type Translator } from '@hryvinskyi/admin-ui';
-import type { FrameVerdict, PreviewStanding, PreviewStandingKind, StageSaying } from '../application/preview.ts';
+import type { FrameVerdict, StageSaying } from 'Hryvinskyi_StorefrontPreviewAdminUi/preview-editor';
+import type { PreviewStanding, PreviewStandingKind } from '../application/preview.ts';
 
 export interface PreviewStripsProps {
     readonly standing: PreviewStanding;

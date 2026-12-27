@@ -18,7 +18,7 @@ import type { MenuDesign } from '../domain/menu-design.ts';
 import type { Part } from '../domain/tree.ts';
 import { checkContext } from './check-context.ts';
 import { checkSummary, type CheckRoutes } from './check-words.ts';
-import type { LiveControls } from './use-live-preview.ts';
+import type { LiveControls } from './use-preview.ts';
 
 type Report = Exclude<Awaited<ReturnType<typeof inspectDraft>>, 'expired'>;
 type Status = 'waiting' | 'busy' | 'failed' | 'ready';

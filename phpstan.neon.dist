@@ -14,3 +14,4 @@ parameters:
         - ../../../../dev/tests/integration/framework
     scanFiles:
         - Test/phpstan/generated/FileFactory.stub
+        - Test/phpstan/generated/ForwardFactory.stub

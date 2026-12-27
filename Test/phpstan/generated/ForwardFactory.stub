@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Magento\Backend\Model\View\Result;
+
+/** Signature of the forward result factory before Magento generates it. */
+class ForwardFactory
+{
+    /**
+     * Create a forward result.
+     *
+     * @param array<string, mixed> $data Constructor arguments keyed by name
+     * @return Forward
+     */
+    public function create(array $data = []): Forward
+    {
+        throw new \BadMethodCallException('Declaration for static analysis only.');
+    }
+}

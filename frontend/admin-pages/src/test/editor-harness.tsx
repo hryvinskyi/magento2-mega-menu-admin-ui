@@ -13,8 +13,8 @@
 import type { ComponentChildren } from 'preact';
 import { fireEvent, render, screen, within, type RenderResult } from '@testing-library/preact';
 import { createTranslator, KitProvider, PageProvider, type Kit, type Logger, type Page } from '@hryvinskyi/admin-ui';
+import { windowMessages, type FrameFinding, type PreviewFrames } from 'Hryvinskyi_StorefrontPreviewAdminUi/preview-editor';
 import { parseEditorDocument, type EditorFacts } from '../editor/adapters/editor-document.ts';
-import { windowMessages } from '../editor/adapters/preview.ts';
 import type {
     BlockReading,
     GroupViewing,
@@ -24,10 +24,8 @@ import type {
     DraftLoading,
     DraftSaving,
     FoundPage,
-    FrameFinding,
     LoadedDraft,
     MenuPublishing,
-    PreviewFrames,
     PublishAnswer,
     PublishInput,
     SaveAnswer,

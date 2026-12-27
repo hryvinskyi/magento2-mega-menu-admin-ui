@@ -9,12 +9,12 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenuAdminUi\Test\Unit\Model\Editor;
 
-use Hryvinskyi\MegaMenuAdminUi\Model\Editor\EditorOrigin;
 use Hryvinskyi\MegaMenuAdminUi\Model\Editor\PreviewAddresses;
 use Hryvinskyi\MegaMenuApi\Api\Data\Preview\PreviewVisitInterface;
 use Hryvinskyi\MegaMenuApi\Api\Preview\PreviewAddressInterface;
 use Hryvinskyi\MegaMenuApi\Api\Preview\PreviewAddressProviderInterface;
 use Hryvinskyi\MegaMenuApi\Api\Preview\PreviewVisitFactoryInterface;
+use Hryvinskyi\StorefrontPreviewAdminUi\Model\EditorOrigin;
 use Magento\Framework\App\Request\Http;
 use PHPUnit\Framework\TestCase;
 
@@ -48,6 +48,31 @@ class PreviewAddressesTest extends TestCase
                 ['storeId' => 1, 'address' => 'https://shop.test/preview/7/1?o=https://admin.shop.test&day=2026-12-10'],
             ],
             $previews
+        );
+    }
+
+    public function testTheGuestVisitsThePageTheShopNamesAsItsHomePage(): void
+    {
+        $writer = $this->createStub(PreviewAddressInterface::class);
+        $writer->method('urlOf')->willReturnCallback(
+            static fn (int $menuId, int $storeId, string $origin, PreviewVisitInterface $as): string
+                => 'https://shop.test/preview?page=' . $as->getPageType()
+        );
+        $visits = $this->createStub(PreviewVisitFactoryInterface::class);
+        $visits->method('create')->willReturnCallback(
+            fn (int $group, string $day, string $page): PreviewVisitInterface
+                => $this->createConfiguredStub(PreviewVisitInterface::class, ['getPageType' => $page])
+        );
+        $addresses = new PreviewAddresses(
+            $this->origin(),
+            $this->createConfiguredStub(PreviewAddressProviderInterface::class, ['writer' => $writer]),
+            $visits,
+            'landing'
+        );
+
+        self::assertSame(
+            [['storeId' => 1, 'address' => 'https://shop.test/preview?page=landing']],
+            $addresses->of(self::MENU, [1], [1 => '2026-12-10'])
         );
     }
 

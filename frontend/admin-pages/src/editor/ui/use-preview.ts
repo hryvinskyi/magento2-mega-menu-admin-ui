@@ -4,49 +4,133 @@
  * GitHub: https://github.com/hryvinskyi
  */
 
+/**
+ * The storefront's preview of the menu on the screen: the drafts, the frames and the messages between them are the
+ * preview's own, and what is the menu's goes into it here — its protocol, the store view and the visit it is drawn
+ * for, what a draft is kept as, and who hears that the newest one is on the stage.
+ */
 import type { RefObject } from 'preact';
-import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'preact/hooks';
-import { cancel, open, show, type FromThePreview } from 'Hryvinskyi_MegaMenuApi/preview-protocol';
-import { instructions, type WantedPreview } from '../application/live-preview.ts';
-import { originOf } from '../application/preview-messages.ts';
-import { useLivePreview, type LiveControls } from './use-live-preview.ts';
-import { usePreviewMessages, type PreviewListening } from './use-preview-messages.ts';
-import type { Timers } from '../application/autosave.ts';
-import type { DraftOnScreen } from '../application/editor-state.ts';
-import type { FrameFinding, FramedPage, PreviewFrames } from '../application/ports.ts';
+import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
-    chosenPreview,
-    drawnFrom,
-    firstStage,
-    LOAD_DEADLINE_MS,
-    previewStage,
-    previewStanding,
-    stageSays,
-    SWAP_FADE_MS,
-    type PreviewDrawing,
-    type PreviewStanding,
-    type StageEvent,
+    cancel, mode, open, readFromThePreview, show, type FromThePreview, type ToThePreview,
+} from 'Hryvinskyi_MegaMenuApi/preview-protocol';
+import {
+    usePreview as useStorefrontPreview,
+    type DraftKeeping as PreviewedDraftKeeping,
+    type LoadedFrame,
+    type PreviewFrames,
+    type PreviewMessages,
     type StageFrames,
     type StageSaying,
-    type StorePreview,
+} from 'Hryvinskyi_StorefrontPreviewAdminUi/preview-editor';
+import type { Timers } from '../application/autosave.ts';
+import { rereadCampaign, type CampaignPreview } from '../application/campaign-preview.ts';
+import type { DraftOnScreen } from '../application/editor-state.ts';
+import {
+    instructions, refusedByPlace, type DraftKeeping, type DrawnDraft, type WantedPreview,
+} from '../application/live-preview.ts';
+import type { DraftContent } from '../application/ports.ts';
+import {
+    chosenPreview, drawnFrom, previewStanding, type PreviewStanding, type StorePreview,
 } from '../application/preview.ts';
-import type { Viewed } from '../application/view-as.ts';
+import type { AddressAsk, PreviewAddressing, Viewed } from '../application/view-as.ts';
+import type { Tree } from '../domain/tree.ts';
 
-/** The stage after any event: the application's transitions, as the hook's reducer. */
-const reduceStage = (stage: StageFrames, event: StageEvent): StageFrames => previewStage(stage, event);
+export interface LiveControls {
+    /** The menu on the screen is a campaign, which the storefront shows only from a kept draft. */
+    readonly campaign?: boolean;
+    /** The campaign on the screen of an admin who may not change it, with the copy the shop made of it. */
+    readonly persisted?: CampaignPreview | undefined;
+    readonly visitFailed?: boolean;
+    readonly keeping: DraftKeeping | null;
+    /** The place of a fault the engine found in a tree, in the words the person knows it by. */
+    readonly whereIs: (path: string, tree: Tree) => string;
+    readonly wanted: WantedPreview;
+    readonly onDrawn?: ((answer: DrawnDraft | null, replace?: () => void) => void) | undefined;
+    readonly addressing: PreviewAddressing | null;
+    readonly visit: AddressAsk | null;
+    readonly signing: boolean;
+}
+
+/** What the preview tells the screen, and where the screen hears it. */
+export interface PreviewListening {
+    /** The messages posted to this page. */
+    readonly messages: PreviewMessages;
+    /** Hands the screen what the preview said. */
+    readonly said: (saying: FromThePreview) => void;
+}
 
 export interface PreviewControls {
     /** The store view the frame is drawn for; null when the shop has no preview. */
     readonly chosen: StorePreview | null;
-    /** The address the frame draws: the visit's own when one is handed in, else the store view's; none without a preview. */
-    readonly address: string | null;
     /** The frames on the stage. */
     readonly stage: StageFrames;
     readonly standing: PreviewStanding;
+    /** Why the last draft was not drawn, until one is: the place at fault, null when none is known. */
     readonly refusal: string | null | undefined;
     readonly says: StageSaying;
     /** The page of the drawing under `key` has loaded: finds out what it shows. */
-    loaded(key: string, frame: FramedPage): void;
+    readonly loaded: (key: string, frame: LoadedFrame) => void;
+}
+
+const TALK = { read: readFromThePreview, show, cancel, mode };
+
+/** The messages of the menu's own that say what a person did in the frame. */
+const ACTS: readonly FromThePreview['type'][] = ['addBlockAsked'];
+
+/** A page nothing is heard on. */
+const SILENCE: PreviewMessages = { listen: () => () => undefined };
+
+/** How the storefront stands for a region that follows what is saved and says nothing about its parts. */
+const AS_IT_COMES: WantedPreview = {
+    mode: 'edit', phone: false, top: null, selected: null, label: '', category: undefined, manual: false,
+};
+
+/** How long the draft stands unchanged before it is checked. */
+const QUIET_MS = 1000;
+
+/** How the drafts on the screen are kept; null for a preview that shows what is saved. */
+function keepingOf(live: LiveControls | undefined, storeId: number | null): PreviewedDraftKeeping<DraftContent> | null {
+    if (live?.persisted) {
+        return rereadCampaign(live.persisted);
+    }
+
+    return live?.keeping && storeId !== null ? refusedByPlace(live.keeping, live.whereIs) : null;
+}
+
+/** The draft once it has stood unchanged for long enough to be checked. */
+function useQuiet(content: DraftContent, keeping: DraftKeeping | null | undefined, timers: Timers): DraftContent | null {
+    const [quiet, setQuiet] = useState<DraftContent | null>(null);
+    useLayoutEffect(
+        () => (keeping ? timers.after(QUIET_MS, () => setQuiet(content)) : undefined),
+        [content, keeping, timers]
+    );
+
+    return quiet;
+}
+
+/** Leaving the phone resizes the frame, which closes what was open. It is opened again after the new layout has run. */
+function useOpenAgainAfterPhone(wanted: WantedPreview, connected: boolean, tell: (message: ToThePreview) => void): void {
+    const wasPhone = useRef(wanted.phone);
+    const latest = useRef(wanted);
+    latest.current = wanted;
+    useLayoutEffect(() => {
+        const returning = wasPhone.current && !wanted.phone;
+        wasPhone.current = wanted.phone;
+        if (!returning || !connected || wanted.mode !== 'edit') {
+            return undefined;
+        }
+        let frame = requestAnimationFrame(() => {
+            frame = requestAnimationFrame(() => {
+                const { top, category } = latest.current;
+                if (top) {
+                    tell(open(top, category));
+                }
+            });
+        });
+
+        return () => cancelAnimationFrame(frame);
+    }, [wanted.phone, wanted.mode, connected, tell]);
 }
 
 export function usePreview(
@@ -58,180 +142,62 @@ export function usePreview(
     viewed: Viewed | null = null,
     live?: LiveControls,
     listening?: PreviewListening | null,
-    box?: RefObject<HTMLElement>
+    box?: RefObject<HTMLDivElement>
 ): PreviewControls {
     const chosen = chosenPreview(previews, picked);
     const storeId = chosen?.storeId ?? null;
-    const waiting = live?.signing || live?.visitFailed;
-    const visit = JSON.stringify([storeId, live?.visit ?? viewed?.key]);
-    const loop = useLivePreview(draft, live, timers, storeId, visit);
-    const { progress, token, ready, wanted } = loop.state;
-    const awaitingCopy = live?.campaign && !token;
-    const address = !chosen || waiting || awaitingCopy
-        ? null : (loop.signed?.address ?? viewed?.address ?? chosen.address);
-    const revision = live ? 0 : draft.revision;
-    const key = JSON.stringify([visit, revision, loop.signed?.serial]);
-    const drawing = useMemo((): PreviewDrawing | null => {
-        if (!address || !originOf(address)) {
-            return null;
-        }
-        const page = new URL(address);
-        if (token) {
-            page.searchParams.set('draft', token);
-        }
-        return { key, address: token ? page.href : address, revision };
-    }, [address, key, revision, token]);
-    const [stage, dispatch] = useReducer(reduceStage, drawing, firstStage);
-    const [landed, setLanded] = useState<{ key: string; finding: FrameFinding } | null>(null);
-    const current = stage.next ?? stage.shown?.drawing;
-    const unused = useRef<HTMLElement>(null);
-    const pending = useRef<string | null>(null);
-    const hidden = useRef<FromThePreview<'partsHidden'> | null>(null);
-    const active = !!drawing && key === current?.key && stage.asked === key;
-    const tell = usePreviewMessages(listening && {
-        messages: listening.messages,
-        said: answer => {
-            if (answer.type === 'partClicked' || answer.type === 'addBlockAsked') {
-                listening.said(answer);
-                return;
-            }
-            if (!active) return;
-            if (answer.type === 'drawn' && pending.current === answer.token) {
-                // The page can report expiry while the fragment requested on ready is still in flight.
-                if (answer.outcome !== 'shown') tell(cancel());
-                pending.current = null;
-                if (answer.outcome === 'shown' && hidden.current) listening.said(hidden.current);
-                hidden.current = null;
-            }
-            if (answer.type === 'partsHidden' || answer.type === 'submenuShown') {
-                if (pending.current && answer.type === 'partsHidden') {
-                    hidden.current = answer;
-                    return;
-                }
-                if (token && progress.kind !== 'drawn' && !pending.current) return;
-            }
-            loop.hear(answer);
-            listening.said(answer);
-        },
-    }, current ? originOf(current.address) : null, box ?? unused, live?.wanted.mode ?? wanted.mode);
-    const previous = useRef<{ ready: number; wanted: WantedPreview; token: string | null } | null>(null);
-    const send = progress.kind === 'showing' || progress.kind === 'drawn' ? token : null;
-    const { ready: replay, dispatch: follow } = loop;
-    const retry = useRef(false);
-    useLayoutEffect(() => {
-        if (pending.current && (!active || pending.current !== send)) {
-            tell(cancel());
-            pending.current = null;
-            hidden.current = null;
-        }
-    }, [active, send, tell]);
-
-    useLayoutEffect(() => {
-        if (waiting && stage.asked !== null) {
-            dispatch({ type: 'withdraw' });
-            follow({ type: 'visit' });
-            previous.current = null;
-            setLanded(null);
-            return;
-        }
-        if (stage.missed && progress.kind === 'posting') {
-            retry.current = true;
-        }
-        const resume = stage.missed && retry.current && progress.kind === 'showing';
-        if (drawing && (stage.asked !== drawing.key || resume)) {
-            retry.current = false;
-            dispatch({ type: 'draw', drawing, retry: resume });
-            follow({ type: 'visit' });
-            if (stage.shown?.drawing.key === drawing.key) {
-                replay();
-            }
-            previous.current = null;
-            setLanded(null);
-        }
-    }, [drawing, stage, progress.kind, follow, replay, waiting]);
-
-    useLayoutEffect(() => {
-        if (!ready || !active) {
-            return;
-        }
-        const before = previous.current?.ready === ready ? previous.current : null;
-        for (const message of instructions(wanted, before?.wanted)) {
-            if (!before || message.type !== 'mode') tell(message);
-        }
-        if (send && send !== before?.token && progress.kind === 'showing') {
-            pending.current = send;
-            hidden.current = null;
-            tell(show(send));
-        }
-        previous.current = { ready, wanted, token: send };
-    }, [ready, active, wanted, send, tell, progress.kind]);
-
-    // Resizing the frame resets the drawer path. Reveal the selection after the new layout has run.
-    const wasPhone = useRef(wanted.phone);
-    const latest = useRef(wanted);
-    latest.current = wanted;
-    useLayoutEffect(() => {
-        const returning = wasPhone.current && !wanted.phone;
-        wasPhone.current = wanted.phone;
-        if (!returning || !active || !ready || wanted.mode !== 'edit') return;
-        let frame = requestAnimationFrame(() => {
-            frame = requestAnimationFrame(() => {
-                const { top, category } = latest.current;
-                if (top) tell(open(top, category));
-            });
+    const { tree, design, placement } = draft;
+    const content = useMemo((): DraftContent => ({ tree, design, placement }), [tree, design, placement]);
+    const { visit, addressing, persisted } = live ?? {};
+    const wanted = live?.wanted ?? AS_IT_COMES;
+    const waiting = live?.signing === true || live?.visitFailed === true;
+    const { stage, says, refusal, drawn, connected, tell, loaded } =
+        useStorefrontPreview<DraftContent, WantedPreview, FromThePreview>({
+            talk: TALK,
+            acts: ACTS,
+            kept: persisted?.token,
+            frames,
+            messages: listening?.messages ?? SILENCE,
+            timers,
+            box,
+            draft: content,
+            keeping: keepingOf(live, storeId),
+            page: {
+                key: JSON.stringify([storeId, visit ?? viewed?.key]),
+                address: !chosen || waiting ? null : viewed?.address ?? chosen.address,
+                asking: live?.signing,
+                revision: live ? 0 : draft.revision,
+                onlyWithDraft: live?.campaign,
+            },
+            signAgain: addressing && visit ? (signal) => addressing.addressOf(visit, signal) : null,
+            wanted,
+            instructions,
+            said: listening?.said,
         });
-        return () => cancelAnimationFrame(frame);
-    }, [wanted.phone, wanted.mode, active, ready, tell]);
 
-    // A tokenised page can initially contain a saved fallback. Keep it covered until the fragment is acknowledged.
+    const quiet = useQuiet(content, live?.keeping, timers);
+    const publish = live?.onDrawn;
     useLayoutEffect(() => {
-        if (stage.next && stage.next.key === key && landed?.key === key) {
-            if (progress.kind === 'refused') {
-                dispatch({ type: 'late', key });
-            } else if (progress.kind === 'drawn' && ready) {
-                dispatch({ type: 'loaded', key, finding: landed.finding === 'unreadable' ? 'drawn' : landed.finding });
-            }
-        }
-    }, [stage.next, key, landed, progress.kind, ready]);
-
-    const loading = stage.next?.key ?? null;
-    useEffect(() => {
-        if (loading === null) {
+        if (!publish || drawn === null || quiet !== content || storeId === null) {
             return undefined;
         }
+        const { token, barRoom } = drawn.saying;
+        publish({ token, storeId, ...(barRoom && { barRoom }) }, drawn.keepAgain ?? undefined);
 
-        return timers.after(LOAD_DEADLINE_MS, () => dispatch({ type: 'late', key: loading }));
-    }, [loading, timers]);
+        return () => publish(null);
+    }, [publish, drawn, quiet, content, storeId]);
 
-    const leaving = stage.leaving?.key ?? null;
-    useEffect(() => {
-        if (leaving === null) {
-            return undefined;
-        }
+    useOpenAgainAfterPhone(wanted, connected, tell);
 
-        return timers.after(SWAP_FADE_MS, () => dispatch({ type: 'faded', key: leaving }));
-    }, [leaving, timers]);
+    // While no page may be asked for, whoever signs its address or finds the fault in the draft says why
+    const pageless = waiting || (stage.asked === null && typeof refusal?.reason === 'string');
 
-    const invalid = progress.kind === 'refused' && progress.path !== undefined;
-    const awaitingPage = waiting || (awaitingCopy && (loop.updating || invalid));
     return {
         chosen,
-        address,
         stage,
         standing: live ? { kind: 'current' } : previewStanding(draft, drawnFrom(stage, draft.revision)),
-        refusal: loop.state.refusal,
-        says: {
-            ...stageSays(stage),
-            ...(awaitingPage && !stage.shown && { verdict: 'loading' }),
-            updating: !live?.visitFailed && (stage.next !== null || loop.slow),
-        },
-        loaded(key, frame) {
-            const finding = frames.read(frame);
-            if (live?.campaign || (live?.keeping && (token || stage.shown || finding === 'unreadable'))) {
-                setLanded({ key, finding });
-            } else {
-                dispatch({ type: 'loaded', key, finding });
-            }
-        },
+        refusal: refusal === null ? undefined : refusal.reason,
+        says: pageless && stage.shown === null ? { ...says, verdict: 'loading' } : says,
+        loaded,
     };
 }

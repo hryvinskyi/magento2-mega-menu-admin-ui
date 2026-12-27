@@ -39,6 +39,9 @@ class LinkedCategory implements LinkedTargetInterface
     {
         $own = $this->categoriesOf($storeId);
         $category = $own[$reference] ?? null;
+        if ($category === null) {
+            return $this->outsideTheStoreView($reference);
+        }
         $holder = $category;
         while ($holder !== null) {
             if (!$holder->isActive()) {
@@ -48,15 +51,26 @@ class LinkedCategory implements LinkedTargetInterface
             }
             $holder = $own[$holder->getParentId()] ?? null;
         }
+
+        return ['state' => self::ABSENT, 'name' => $category->getName(), 'switched' => $reference];
+    }
+
+    /**
+     * Why a category that the store view's catalogue does not have is not shown there
+     *
+     * @param string $reference
+     * @return TargetShape Absent when the catalogue of another store view has it, gone when none does
+     */
+    private function outsideTheStoreView(string $reference): array
+    {
         foreach ($this->storeViews->all() as $storeView) {
-            $category ??= $this->categoriesOf($storeView['id'])[$reference] ?? null;
+            $category = $this->categoriesOf($storeView['id'])[$reference] ?? null;
+            if ($category !== null) {
+                return ['state' => self::ABSENT, 'name' => $category->getName(), 'switched' => $reference];
+            }
         }
 
-        return [
-            'state' => $category === null ? self::GONE : self::ABSENT,
-            'name' => $category?->getName() ?? '',
-            'switched' => $reference,
-        ];
+        return ['state' => self::GONE, 'name' => '', 'switched' => $reference];
     }
 
     /**

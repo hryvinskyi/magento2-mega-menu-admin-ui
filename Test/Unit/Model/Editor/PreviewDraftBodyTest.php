@@ -12,6 +12,7 @@ namespace Hryvinskyi\MegaMenuAdminUi\Test\Unit\Model\Editor;
 use Hryvinskyi\AdminSetupWizard\Api\Http\JsonBodyInterface;
 use Hryvinskyi\MegaMenuAdminUi\Model\Editor\PreviewDraftBody;
 use Hryvinskyi\MegaMenuAdminUi\Model\Editor\Refusal\TooLargeBodyException;
+use Hryvinskyi\StorefrontPreviewAdminUi\Model\DraftBody;
 use Magento\Framework\App\PlainTextRequestInterface;
 use Magento\Framework\App\RequestInterface;
 use PHPUnit\Framework\TestCase;
@@ -30,7 +31,9 @@ class PreviewDraftBodyTest extends TestCase
         $jsonBody = $this->createMock(JsonBodyInterface::class);
         $jsonBody->expects(self::once())->method('read')->willReturn($decoded);
 
-        self::assertSame($decoded, (new PreviewDraftBody($jsonBody))->read($this->request(self::BOUND)));
+        $body = new PreviewDraftBody(new DraftBody(), $jsonBody);
+
+        self::assertSame($decoded, $body->read($this->request(self::BOUND)));
     }
 
     public function testABodyOneByteOver512KilobytesIsRefusedAsTooLargeWithoutBeingDecoded(): void
@@ -40,7 +43,7 @@ class PreviewDraftBodyTest extends TestCase
 
         $this->expectException(TooLargeBodyException::class);
 
-        (new PreviewDraftBody($jsonBody))->read($this->request(self::BOUND + 1));
+        (new PreviewDraftBody(new DraftBody(), $jsonBody))->read($this->request(self::BOUND + 1));
     }
 
     /**

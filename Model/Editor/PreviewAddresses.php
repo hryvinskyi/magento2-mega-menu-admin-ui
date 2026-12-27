@@ -13,6 +13,7 @@ use Hryvinskyi\MegaMenuApi\Api\Data\Preview\PreviewVisitInterface;
 use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidPreviewVisitException;
 use Hryvinskyi\MegaMenuApi\Api\Preview\PreviewAddressProviderInterface;
 use Hryvinskyi\MegaMenuApi\Api\Preview\PreviewVisitFactoryInterface;
+use Hryvinskyi\StorefrontPreviewAdminUi\Api\EditorOriginInterface;
 use Magento\Customer\Api\Data\GroupInterface;
 
 /**
@@ -28,13 +29,13 @@ use Magento\Customer\Api\Data\GroupInterface;
 class PreviewAddresses
 {
     /**
-     * @param EditorOrigin $origin
+     * @param EditorOriginInterface $origin
      * @param PreviewAddressProviderInterface $provider
      * @param PreviewVisitFactoryInterface $visits
      * @param string $homePage
      */
     public function __construct(
-        private readonly EditorOrigin $origin,
+        private readonly EditorOriginInterface $origin,
         private readonly PreviewAddressProviderInterface $provider,
         private readonly PreviewVisitFactoryInterface $visits,
         private readonly string $homePage

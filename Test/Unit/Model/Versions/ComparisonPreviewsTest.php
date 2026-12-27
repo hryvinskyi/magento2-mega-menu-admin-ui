@@ -14,6 +14,7 @@ use Hryvinskyi\MegaMenuAdminUi\Model\Versions\ComparisonPreviews;
 use Hryvinskyi\MegaMenuApi\Api\Data\Version\DraftContentInterface;
 use Hryvinskyi\MegaMenuApi\Api\Preview\KeptDraftsInterface;
 use Hryvinskyi\MegaMenuApi\Api\Preview\PreviewVisitFactoryInterface;
+use Hryvinskyi\StorefrontPreview\Model\Address\DraftAddress;
 use PHPUnit\Framework\TestCase;
 
 class ComparisonPreviewsTest extends TestCase
@@ -28,6 +29,7 @@ class ComparisonPreviewsTest extends TestCase
             $addresses,
             $this->createStub(PreviewVisitFactoryInterface::class),
             $kept,
+            new DraftAddress(),
             'home'
         );
         self::assertSame(['regular' => null, 'selected' => null], $previews->of(

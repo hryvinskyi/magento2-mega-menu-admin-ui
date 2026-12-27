@@ -5,35 +5,15 @@
  */
 
 /**
- * How a storefront render drawn at a screen's width is scaled down to the stage that holds it, and which screen's
- * width the storefront is drawn at while no screen has been picked.
+ * Which screen's width the storefront is drawn at while no screen has been picked.
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { DEFAULT_DESIGN, type MenuDesign } from './menu-design.ts';
-import { fitFrame, inspectorScreens, previewWidth, type FrameFit } from './preview-frame.ts';
+import { inspectorScreens, previewWidth } from './preview-frame.ts';
 import { panelGrid } from './column-widths.ts';
 import { treeOf } from '../../test/editor-fixtures.ts';
 import type { ThemedStore, ThemeFamily } from './theme-family.ts';
-
-describe('how a render is fitted to the stage', () => {
-    const fits: readonly (readonly [string, number, FrameFit])[] = [
-        [
-            'a narrow stage scales the whole screen without changing the viewport height',
-            826,
-            { scale: 826 / 1024, frameHeight: 640, left: 0, percent: 81 },
-        ],
-        ['a stage exactly as wide as the render shows it at its own size', 1024, { scale: 1, frameHeight: 640, left: 0, percent: 100 }],
-        ['a stage wider than the render never scales it up, and stands it in the middle', 1100, { scale: 1, frameHeight: 640, left: 38, percent: 100 }],
-        ['a stage with no width yet shows nothing rather than a render of an endless height', 0, { scale: 0, frameHeight: 640, left: 0, percent: 0 }],
-    ];
-
-    for (const [what, stage, fit] of fits) {
-        it(what, () => {
-            assert.deepEqual(fitFrame(stage, 1024, 640), fit);
-        });
-    }
-});
 
 const colours = { ink: '#333333', bar: '#ffffff', panel: '#ffffff', soft: '#6d6d6d', accent: '#c4281c' };
 

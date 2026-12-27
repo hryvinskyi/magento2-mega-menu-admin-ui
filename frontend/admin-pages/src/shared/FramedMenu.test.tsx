@@ -67,3 +67,18 @@ it('an item picked in the menu is heard from the frame alone', async () => {
     await say(barItemPicked('bags'));
     assert.deepEqual(heard.picked, ['bags']);
 });
+
+it('the menu fills its element, also one that is wider than the screen it is drawn at', async t => {
+    t.mock.getter(HTMLElement.prototype, 'clientWidth', () => 2432);
+    draw();
+    assert.equal(screen.getByTitle<HTMLElement>(words.title).style.transform, 'scale(2)');
+});
+
+it('a menu the shop has not drawn in twenty seconds is said not to be there', t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    draw();
+    act(() => t.mock.timers.tick(19_999));
+    assert.equal(screen.queryAllByRole('alert').length, 0);
+    act(() => t.mock.timers.tick(1));
+    assert.match(screen.getByRole('alert').textContent ?? '', /Not drawn/);
+});
